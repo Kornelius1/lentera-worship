@@ -93,10 +93,6 @@ pub fn ndi_open_download() -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
-// ---------------------------------------------------------------------------
-// Discovery: finder hidup terus di thread latar, daftar diperbarui otomatis.
-// ---------------------------------------------------------------------------
-
 #[cfg(feature = "ndi")]
 mod worker {
     use super::{prepare_dll_path, NdiSource};
@@ -209,38 +205,56 @@ pub async fn ndi_discover() -> Result<Vec<NdiSource>, String> {
     Err("NDI_DISABLED".into())
 }
 
-
-// ---------------------------------------------------------------------------
-// Preview: satu stream per (jendela, slot). Frame dikirim sebagai JPEG mentah.
-// ---------------------------------------------------------------------------
-
 #[cfg(feature = "ndi")]
 mod preview {
     use super::{prepare_dll_path, runtime_dir};
-    use grafton_ndi::{Finder, FinderOptions, Receiver, ReceiverOptions, NDI};
+    use grafton_ndi::{
+        Finder, FinderOptions, FrameSync, Receiver, ReceiverBandwidth, ReceiverColorFormat,
+        ReceiverOptions, ScanType, NDI,
+    };
+    use jpeg_encoder::{ColorType, Encoder, SamplingFactor};
     use std::collections::HashMap;
-    use std::sync::atomic::{AtomicU64, Ordering};
-    use std::sync::{LazyLock, Mutex};
+    use std::path::PathBuf;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::mpsc::Sender;
+    use std::sync::{Arc, LazyLock, Mutex};
     use std::time::{Duration, Instant};
     use tauri::ipc::{Channel, InvokeResponseBody};
 
-    static COUNTER: AtomicU64 = AtomicU64::new(0);
-    static GENS: LazyLock<Mutex<HashMap<String, u64>>> = LazyLock::new(Default::default);
+    const PREVIEW_FPS: u64 = 30;
+    const LOW_BW_MAX_W: usize = 640;
 
-    fn is_current(key: &str, g: u64) -> bool {
-        GENS.lock().unwrap().get(key) == Some(&g)
+    struct Sub {
+        max_w: usize,
+        chan: Channel<InvokeResponseBody>,
     }
 
-    /// Hapus entri hanya bila masih milik generasi ini (jangan hapus stream yang lebih baru).
-    fn release(key: &str, g: u64) {
-        let mut m = GENS.lock().unwrap();
-        if m.get(key) == Some(&g) {
-            m.remove(key);
+    struct Hub {
+        subs: Mutex<HashMap<String, Sub>>,
+        closed: AtomicBool,
+    }
+
+    static HUBS: LazyLock<Mutex<HashMap<String, Arc<Hub>>>> = LazyLock::new(Default::default);
+
+    pub fn stop(key: &str) {
+        let hubs: Vec<Arc<Hub>> = HUBS.lock().unwrap().values().cloned().collect();
+        for h in hubs {
+            h.subs.lock().unwrap().remove(key);
         }
     }
 
-    pub fn stop(key: &str) {
-        GENS.lock().unwrap().remove(key);
+    fn try_close(hkey: &str, hub: &Arc<Hub>) -> bool {
+        let mut hubs = HUBS.lock().unwrap();
+        let subs = hub.subs.lock().unwrap();
+        if subs.is_empty() {
+            hub.closed.store(true, Ordering::Release);
+            if hubs.get(hkey).is_some_and(|h| Arc::ptr_eq(h, hub)) {
+                hubs.remove(hkey);
+            }
+            true
+        } else {
+            false
+        }
     }
 
     pub fn start(
@@ -250,76 +264,36 @@ mod preview {
         on_frame: Channel<InvokeResponseBody>,
     ) -> Result<(), String> {
         let dir = runtime_dir().ok_or("NDI_RUNTIME_MISSING")?;
-        let my_gen = COUNTER.fetch_add(1, Ordering::SeqCst) + 1;
-        GENS.lock().unwrap().insert(key.clone(), my_gen);
-        let min_gap = Duration::from_millis(if max_w > 480 { 33 } else { 66 });
-        let (tx, rx) = std::sync::mpsc::channel::<Result<(), String>>();
 
-        let thread_key = key.clone();
+        let low = max_w <= LOW_BW_MAX_W;
+        let hkey = format!("{name}#{}", low as u8);
+
+        let sub = Sub { max_w, chan: on_frame };
+
+        let hub = {
+            let mut hubs = HUBS.lock().unwrap();
+            if let Some(h) = hubs.get(&hkey) {
+                if !h.closed.load(Ordering::Acquire) {
+                    h.subs.lock().unwrap().insert(key, sub);
+                    return Ok(());
+                }
+            }
+            let hub = Arc::new(Hub {
+                subs: Mutex::new(HashMap::from([(key, sub)])),
+                closed: AtomicBool::new(false),
+            });
+            hubs.insert(hkey.clone(), hub.clone());
+            hub
+        };
+
+        let (tx, rx) = std::sync::mpsc::channel::<Result<(), String>>();
+        let (hk2, n2, h2) = (hkey.clone(), name.clone(), hub.clone());
         std::thread::Builder::new()
             .name("ndi-preview".into())
-            .spawn(move || {
-                let key = thread_key;
-                let setup_fail = |e: String| {
-                    release(&key, my_gen);
-                    let _ = tx.send(Err(e));
-                };
-                prepare_dll_path(&dir);
-
-                let ndi = match NDI::new() {
-                    Ok(n) => n,
-                    Err(e) => return setup_fail(e.to_string()),
-                };
-                let opts = FinderOptions::builder().show_local_sources(true).build();
-                let finder = match Finder::new(&ndi, &opts) {
-                    Ok(f) => f,
-                    Err(e) => return setup_fail(e.to_string()),
-                };
-
-                let mut found = None;
-                for _ in 0..4 {
-                    if !is_current(&key, my_gen) {
-                        return setup_fail("PREVIEW_CANCELLED".into());
-                    }
-                    let _ = finder.wait_for_sources(Duration::from_millis(1000));
-                    if let Ok(list) = finder.sources(Duration::from_millis(0)) {
-                        found = list.into_iter().find(|s| s.name == name);
-                        if found.is_some() {
-                            break;
-                        }
-                    }
-                }
-                let Some(source) = found else {
-                    return setup_fail("SOURCE_NOT_FOUND".into());
-                };
-
-                let recv_opts = ReceiverOptions::builder(source).build();
-                let receiver = match Receiver::new(&ndi, &recv_opts) {
-                    Ok(r) => r,
-                    Err(e) => return setup_fail(e.to_string()),
-                };
-                let _ = tx.send(Ok(()));
-
-                let mut last_sent = Instant::now() - Duration::from_secs(1);
-                while is_current(&key, my_gen) {
-                    let frame = match receiver.capture_video(Duration::from_millis(200)) {
-                        Ok(f) => f,
-                        Err(_) => continue,
-                    };
-                    if last_sent.elapsed() < min_gap {
-                        continue;
-                    }
-                    if let Some(jpg) = to_jpeg(&frame, max_w) {
-                        if on_frame.send(InvokeResponseBody::Raw(jpg)).is_err() {
-                            break; // frontend sudah tidak ada
-                        }
-                        last_sent = Instant::now();
-                    }
-                }
-                release(&key, my_gen);
-            })
+            .spawn(move || run(hk2, n2, low, h2, dir, tx))
             .map_err(|e| {
-                release(&key, my_gen);
+                hub.closed.store(true, Ordering::Release);
+                HUBS.lock().unwrap().remove(&hkey);
                 e.to_string()
             })?;
 
@@ -327,64 +301,160 @@ mod preview {
             .map_err(|_| "PREVIEW_TIMEOUT".to_string())?
     }
 
-    /// Asumsi: data BGRA, 4 byte per piksel, stride = width * 4.
-    fn to_jpeg(frame: &grafton_ndi::VideoFrame, max_w: usize) -> Option<Vec<u8>> {
-        let (w, h) = (frame.width as usize, frame.height as usize);
+    fn run(
+        hkey: String,
+        name: String,
+        low: bool,
+        hub: Arc<Hub>,
+        dir: PathBuf,
+        tx: Sender<Result<(), String>>,
+    ) {
+        let fail = |e: String| {
+            hub.closed.store(true, Ordering::Release);
+            let mut hubs = HUBS.lock().unwrap();
+            if hubs.get(&hkey).is_some_and(|h| Arc::ptr_eq(h, &hub)) {
+                hubs.remove(&hkey);
+            }
+            let _ = tx.send(Err(e));
+        };
+        prepare_dll_path(&dir);
+
+        let ndi = match NDI::new() {
+            Ok(n) => n,
+            Err(e) => return fail(e.to_string()),
+        };
+        let opts = FinderOptions::builder().show_local_sources(true).build();
+        let finder = match Finder::new(&ndi, &opts) {
+            Ok(f) => f,
+            Err(e) => return fail(e.to_string()),
+        };
+
+        let mut found = None;
+        for _ in 0..4 {
+            if hub.subs.lock().unwrap().is_empty() {
+                return fail("PREVIEW_CANCELLED".into());
+            }
+            let _ = finder.wait_for_sources(Duration::from_millis(1000));
+            if let Ok(list) = finder.sources(Duration::from_millis(0)) {
+                found = list.into_iter().find(|s| s.name == name);
+                if found.is_some() {
+                    break;
+                }
+            }
+        }
+        let Some(source) = found else {
+            return fail("SOURCE_NOT_FOUND".into());
+        };
+
+        let recv_opts = ReceiverOptions::builder(source)
+            .color(ReceiverColorFormat::BGRX_BGRA)
+            .bandwidth(if low {
+                ReceiverBandwidth::Lowest
+            } else {
+                ReceiverBandwidth::Highest
+            })
+            .build();
+        let receiver = match Receiver::new(&ndi, &recv_opts) {
+            Ok(r) => r,
+            Err(e) => return fail(e.to_string()),
+        };
+        let sync = match FrameSync::new(receiver) {
+            Ok(s) => s,
+            Err(_) => return fail("FRAMESYNC_FAILED".into()),
+        };
+        let _ = tx.send(Ok(()));
+
+        let tick = Duration::from_micros(1_000_000 / PREVIEW_FPS);
+        let mut next = Instant::now();
+        while !try_close(&hkey, &hub) {
+            grab(&sync, |w, h, data| publish(&hub, w, h, data));
+
+            next += tick;
+            let now = Instant::now();
+            if next > now {
+                std::thread::sleep(next - now);
+            } else {
+                next = now;
+            }
+        }
+    }
+
+    fn grab(sync: &FrameSync, f: impl FnOnce(usize, usize, &[u8])) {
+        let Some(v) = sync.capture_video(ScanType::Progressive) else {
+            return;
+        };
+        f(v.width() as usize, v.height() as usize, v.data());
+    }
+
+    fn publish(hub: &Hub, w: usize, h: usize, data: &[u8]) {
+        let mut widths: Vec<usize> = {
+            let subs = hub.subs.lock().unwrap();
+            subs.values().map(|s| s.max_w).collect()
+        };
+        if widths.is_empty() {
+            return;
+        }
+        widths.sort_unstable();
+        widths.dedup();
+
+        let mut jpgs: HashMap<usize, Vec<u8>> = HashMap::new();
+        for mw in widths {
+            if let Some(j) = encode(w, h, data, mw) {
+                jpgs.insert(mw, j);
+            }
+        }
+
+        let mut subs = hub.subs.lock().unwrap();
+        subs.retain(|_, s| {
+            let Some(j) = jpgs.get(&s.max_w) else { return true };
+            s.chan.send(InvokeResponseBody::Raw(j.clone())).is_ok()
+        });
+    }
+
+    fn encode(w: usize, h: usize, data: &[u8], max_w: usize) -> Option<Vec<u8>> {
         let stride = w * 4;
-        let data = &frame.data;
         if w == 0 || h == 0 || data.len() < stride * h {
             return None;
         }
         let ow = w.min(max_w.max(16));
         let oh = (h * ow / w).max(1);
+        let quality = if ow > 1280 { 85 } else if ow > 640 { 78 } else { 70 };
 
-        let mut rgb = Vec::with_capacity(ow * oh * 3);
+        let mut out = Vec::with_capacity(ow * oh / 6);
+        let mut enc = Encoder::new(&mut out, quality);
+        enc.set_sampling_factor(SamplingFactor::F_2_2);
+
         if ow == w {
-            // Tanpa resize: konversi BGRA -> RGB langsung per baris.
-            for y in 0..h {
-                let row = &data[y * stride..y * stride + stride];
-                for px in row.chunks_exact(4) {
-                    rgb.extend_from_slice(&[px[2], px[1], px[0]]);
-                }
-            }
-        } else {
-            // Resize box filter (rata-rata blok piksel): jauh lebih halus
-            // daripada nearest-neighbor, teks dan garis tipis tidak bergerigi.
-            for y in 0..oh {
-                let y0 = y * h / oh;
-                let y1 = (((y + 1) * h / oh).max(y0 + 1)).min(h);
-                for x in 0..ow {
-                    let x0 = x * w / ow;
-                    let x1 = (((x + 1) * w / ow).max(x0 + 1)).min(w);
-                    let (mut r, mut g, mut b) = (0u32, 0u32, 0u32);
-                    for sy in y0..y1 {
-                        let row = sy * stride;
-                        for sx in x0..x1 {
-                            let i = row + sx * 4;
-                            b += data[i] as u32;
-                            g += data[i + 1] as u32;
-                            r += data[i + 2] as u32;
-                        }
-                    }
-                    let n = ((y1 - y0) * (x1 - x0)) as u32;
-                    rgb.extend_from_slice(&[(r / n) as u8, (g / n) as u8, (b / n) as u8]);
-                }
-            }
+            enc.encode(&data[..stride * h], w as u16, h as u16, ColorType::Bgra)
+                .ok()?;
+            return Some(out);
         }
 
-        // Kualitas lebih tinggi untuk output besar (audience), lebih ringan untuk preview.
-        let quality = if max_w > 1280 {
-            90
-        } else if max_w > 480 {
-            80
-        } else {
-            70
-        };
-
-        let mut out = Vec::new();
-        jpeg_encoder::Encoder::new(&mut out, quality)
-            .encode(&rgb, ow as u16, oh as u16, jpeg_encoder::ColorType::Rgb)
-            .ok()?;
+        let xr: Vec<(usize, usize)> = (0..ow)
+            .map(|x| {
+                let x0 = x * w / ow;
+                (x0, (((x + 1) * w / ow).max(x0 + 1)).min(w))
+            })
+            .collect();
+        let mut rgb = Vec::with_capacity(ow * oh * 3);
+        for y in 0..oh {
+            let y0 = y * h / oh;
+            let y1 = (((y + 1) * h / oh).max(y0 + 1)).min(h);
+            for &(x0, x1) in &xr {
+                let (mut r, mut g, mut b) = (0u32, 0u32, 0u32);
+                for sy in y0..y1 {
+                    let row = sy * stride;
+                    for px in data[row + x0 * 4..row + x1 * 4].chunks_exact(4) {
+                        b += px[0] as u32;
+                        g += px[1] as u32;
+                        r += px[2] as u32;
+                    }
+                }
+                let n = ((y1 - y0) * (x1 - x0)) as u32;
+                rgb.extend_from_slice(&[(r / n) as u8, (g / n) as u8, (b / n) as u8]);
+            }
+        }
+        enc.encode(&rgb, ow as u16, oh as u16, ColorType::Rgb).ok()?;
         Some(out)
     }
 }
