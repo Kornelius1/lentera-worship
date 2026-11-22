@@ -49,6 +49,7 @@
 
   const readyMedia = (el) =>
     new Promise((res) => {
+      if (el.tagName === "CANVAS") return res();
       if (el.tagName === "IMG") {
         if (!el.getAttribute("src"))
           res(); // belum ada sumber (kamera live)
@@ -86,8 +87,9 @@
       v.removeAttribute("src");
       v.load();
     });
-    const cams = [...root.querySelectorAll("img[data-live]")];
-    if (root.matches && root.matches("img[data-live]")) cams.push(root);
+    const LIVE = "img[data-live], canvas[data-live]";
+    const cams = [...root.querySelectorAll(LIVE)];
+    if (root.matches && root.matches(LIVE)) cams.push(root);
     cams.forEach((im) => {
       im.dataset.dead = "1";
       if (im._stopNdi) {
@@ -255,14 +257,10 @@
       inp.ndi &&
       window.NdiSource
     ) {
-      const el = document.createElement("img");
+      const el = document.createElement("canvas"); // bukan "img"
       el.dataset.live = "1";
       el.style.cssText = `position:absolute;inset:0;width:100%;height:100%;object-fit:${objectFitFor(layer.scale)};`;
-      el._stopNdi = window.NdiSource.attach(el, inp.ndi, {
-        width: 1920,
-        slot: "aud-fg",
-      });
-      return el;
+      el._stopNdi = window.NdiSource.attach(el, inp.ndi, { width: 1920 });
     }
     if (preview || inp.media !== "video" || inp.ndi || !window.CamSource) {
       const el = document.createElement("div");
@@ -272,7 +270,8 @@
       el.textContent = "Input: " + (inp.name || "Video");
       return el;
     }
-    const el = document.createElement("img");
+    const el = document.createElement("canvas");
+    el.dataset.live = "1";
     el.style.cssText = `position:absolute;inset:0;width:100%;height:100%;object-fit:${objectFitFor(layer.scale)};`;
     attachCam(el, inp.label, () => false);
     return el;
@@ -574,11 +573,10 @@
         inp.ndi &&
         window.NdiSource
       ) {
-        el = document.createElement("img");
+        el = document.createElement("canvas");
         el.dataset.live = "1";
         el._stopNdi = window.NdiSource.attach(el, inp.ndi, {
           width: 1920,
-          slot: "aud-bg",
         });
       } else if (
         preview ||
