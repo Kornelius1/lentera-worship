@@ -14,6 +14,7 @@ mod background;
 mod lib_commands;
 mod bible;
 mod data_dir;
+mod ipc_bench;
 // mod lyrics;
 use pro_parser::{parse_pro_file, parse_pro_file_with, MediaResolver, Slide};
 
@@ -227,9 +228,10 @@ pub fn run() {
             commands::new_window,
             commands::launch_file,
             commands::is_isolated,
-            ndi::ndi_discover,
             ndi::ndi_status,
             ndi::ndi_open_download,
+            ndi::ndi_discover,
+            ndi::ndi_set_config,
             ndi::ndi_preview_start,
             ndi::ndi_preview_stop,
             camera::cam_list,
@@ -256,6 +258,7 @@ pub fn run() {
             bible::commands::bible_import_usfm,
             bible::commands::bible_download_usfm,
             bible::commands::bible_remove,
+            ipc_bench::ipc_bench,
             // lyrics::lyrics_status,
             // lyrics::lyrics_set_key,
             // lyrics::lyrics_test,
