@@ -30,7 +30,7 @@ tauri-plugin-log = "2"
 tauri-plugin-dialog = "2"
 zip = { version = "2", default-features = false, features = ["deflate"] }
 prost-reflect = "0.14"
-grafton-ndi = { version = "0.9", optional = true }
+grafton-ndi = { version = "0.11", optional = true }
 uuid = { version = "1", features = ["v4"] }
 natord = "1"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
@@ -41,7 +41,7 @@ tokio = { version = "1", features = ["net", "sync"] }
 tokio-stream = { version = "0.1", features = ["sync"] }
 futures-util = "0.3"
 bytes = "1"
-jpeg-encoder = "0.6"
+jpeg-encoder = { version = "0.6", features = ["simd"] }
 tauri-plugin-opener = "2.7.3"
 
 [dev-dependencies]
@@ -52,7 +52,11 @@ httpmock = "0.7"
 winreg = "0.52"
 
 [profile.dev]
-opt-level = 2
+opt-level = 3
 
 [profile.dev.package."*"]
 opt-level = 3
+
+[profile.release]
+lto = true
+codegen-units = 1

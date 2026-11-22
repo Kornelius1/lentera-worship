@@ -64,24 +64,22 @@ const disposeBg = () => {
 };
 
 function inputBgEl(bg) {
-  const img = document.createElement("img");
-  img.dataset.live = "1";
-  img.style.cssText =
-    `position:absolute;inset:0;width:100%;height:100%;` +
-    `object-fit:${bg.scale === "fit" ? "contain" : "cover"};display:block`;
-  if (typeof bg.input?.ndi === "string" && bg.input.ndi && window.NdiSource) {
-    bgDispose = window.NdiSource.attach(img, bg.input.ndi, {
-      width: 640,
-      slot: "pv-bg",
-    });
+  const fit = bg.scale === "fit" ? "contain" : "cover";
+  const isNdi =
+    typeof bg.input?.ndi === "string" && bg.input.ndi && window.NdiSource;
+  const el = document.createElement(isNdi ? "canvas" : "img");
+  el.dataset.live = "1";
+  el.style.cssText = `position:absolute;inset:0;width:100%;height:100%;object-fit:${fit};display:block`;
+  if (isNdi) {
+    bgDispose = window.NdiSource.attach(el, bg.input.ndi, { width: 640 });
   } else {
     window.CamSource.url(bg.input.label)
       .then((u) => {
-        img.src = u;
+        el.src = u;
       })
       .catch((e) => console.warn("Failed to preview camera:", e));
   }
-  return img;
+  return el;
 }
 
 function backgroundEl(bg) {
@@ -135,14 +133,11 @@ function layerEl(l) {
     el.append(t);
   } else if (l.kind === "input") {
     if (typeof l.input?.ndi === "string" && l.input.ndi && window.NdiSource) {
-      const img = document.createElement("img");
-      img.dataset.live = "1";
-      img.style.cssText = `position:absolute;inset:0;width:100%;height:100%;object-fit:${FIT[l.scale] || "contain"};display:block`;
-      img._stopNdi = window.NdiSource.attach(img, l.input.ndi, {
-        width: 640,
-        slot: "pv-fg",
-      });
-      el.append(img);
+      const cv = document.createElement("canvas");
+      cv.dataset.live = "1";
+      cv.style.cssText = `position:absolute;inset:0;width:100%;height:100%;object-fit:${FIT[l.scale] || "contain"};display:block`;
+      cv._stopNdi = window.NdiSource.attach(cv, l.input.ndi, { width: 640 });
+      el.append(cv);
     } else if (l.input?.media === "video" && !l.input.ndi && window.CamSource) {
       const img = document.createElement("img");
       img.dataset.live = "1";
@@ -241,7 +236,7 @@ function buildStage(slide) {
   const media = fresh.flatMap((e) => [...e.querySelectorAll("img, video")]);
   const dropOld = () =>
     old.forEach((c) => {
-      c.querySelectorAll("img[data-live]").forEach((im) => {
+      c.querySelectorAll("img[data-live], canvas[data-live]").forEach((im) => {
         im.dataset.dead = "1";
         im._stopNdi?.();
       });
@@ -437,5 +432,7 @@ export function initPreview() {
   on("slide:shown", () => renderPreview());
   on("blank:changed", () => renderPreview({ keep: true }));
   pvUi();
-  window.__TAURI__.event.listen("output-changed", () => renderPreview({ keep: true }));
+  window.__TAURI__.event.listen("output-changed", () =>
+    renderPreview({ keep: true }),
+  );
 }
