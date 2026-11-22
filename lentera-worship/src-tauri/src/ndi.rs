@@ -207,6 +207,9 @@ pub async fn ndi_discover() -> Result<Vec<NdiSource>, String> {
 
 #[cfg(feature = "ndi")]
 mod preview {
+    use fast_image_resize::images::{Image, ImageRef};
+    use fast_image_resize::{FilterType, PixelType, ResizeAlg, ResizeOptions, Resizer};
+    use std::cell::RefCell;
     use super::{prepare_dll_path, runtime_dir};
     use grafton_ndi::{
         Finder, FinderOptions, FrameSync, Receiver, ReceiverBandwidth, ReceiverColorFormat,
@@ -223,6 +226,10 @@ mod preview {
 
     const PREVIEW_FPS: u64 = 30;
     const LOW_BW_MAX_W: usize = 640;
+
+    thread_local! {
+        static RESIZER: RefCell<Resizer> = RefCell::new(Resizer::new());
+    }
 
     struct Sub {
         max_w: usize,
@@ -412,51 +419,35 @@ mod preview {
     }
 
     fn encode(w: usize, h: usize, data: &[u8], max_w: usize) -> Option<Vec<u8>> {
-        let stride = w * 4;
-        if w == 0 || h == 0 || data.len() < stride * h {
-            return None;
-        }
-        let ow = w.min(max_w.max(16));
-        let oh = (h * ow / w).max(1);
-        let quality = if ow > 1280 { 85 } else if ow > 640 { 78 } else { 70 };
-
-        let mut out = Vec::with_capacity(ow * oh / 6);
-        let mut enc = Encoder::new(&mut out, quality);
-        enc.set_sampling_factor(SamplingFactor::F_2_2);
-
-        if ow == w {
-            enc.encode(&data[..stride * h], w as u16, h as u16, ColorType::Bgra)
-                .ok()?;
-            return Some(out);
-        }
-
-        let xr: Vec<(usize, usize)> = (0..ow)
-            .map(|x| {
-                let x0 = x * w / ow;
-                (x0, (((x + 1) * w / ow).max(x0 + 1)).min(w))
-            })
-            .collect();
-        let mut rgb = Vec::with_capacity(ow * oh * 3);
-        for y in 0..oh {
-            let y0 = y * h / oh;
-            let y1 = (((y + 1) * h / oh).max(y0 + 1)).min(h);
-            for &(x0, x1) in &xr {
-                let (mut r, mut g, mut b) = (0u32, 0u32, 0u32);
-                for sy in y0..y1 {
-                    let row = sy * stride;
-                    for px in data[row + x0 * 4..row + x1 * 4].chunks_exact(4) {
-                        b += px[0] as u32;
-                        g += px[1] as u32;
-                        r += px[2] as u32;
-                    }
-                }
-                let n = ((y1 - y0) * (x1 - x0)) as u32;
-                rgb.extend_from_slice(&[(r / n) as u8, (g / n) as u8, (b / n) as u8]);
-            }
-        }
-        enc.encode(&rgb, ow as u16, oh as u16, ColorType::Rgb).ok()?;
-        Some(out)
+    let stride = w * 4;
+    if w == 0 || h == 0 || data.len() < stride * h {
+        return None;
     }
+    let ow = w.min(max_w.max(16));
+    let oh = (h * ow / w).max(1);
+    let quality = if ow > 1280 { 85 } else if ow > 640 { 78 } else { 70 };
+
+    let mut out = Vec::with_capacity(ow * oh / 6);
+    let mut enc = Encoder::new(&mut out, quality);
+    enc.set_sampling_factor(SamplingFactor::F_2_2);
+
+    if ow == w {
+        enc.encode(&data[..stride * h], w as u16, h as u16, ColorType::Bgra)
+            .ok()?;
+        return Some(out);
+    }
+
+    let src = ImageRef::new(w as u32, h as u32, &data[..stride * h], PixelType::U8x4).ok()?;
+    let mut dst = Image::new(ow as u32, oh as u32, PixelType::U8x4);
+    let opts = ResizeOptions::new().resize_alg(ResizeAlg::Convolution(FilterType::Bilinear));
+    RESIZER
+        .with(|r| r.borrow_mut().resize(&src, &mut dst, &opts))
+        .ok()?;
+
+    enc.encode(dst.buffer(), ow as u16, oh as u16, ColorType::Bgra)
+        .ok()?;
+    Some(out)
+}
 }
 
 #[cfg(feature = "ndi")]
