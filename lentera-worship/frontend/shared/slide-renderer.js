@@ -1,13 +1,22 @@
-// slide-renderer.js
-// Menggambar slide ke stage (audience), thumbnail, dan background persisten.
 (function () {
-  const ROTATION_SIGN = -1; // jika rotasi miring ke arah salah, ubah ke 1
+  const ROTATION_SIGN = -1;
 
   const OUT = { w: 1920, h: 1080 };
   function setOutput(w, h) {
     if (!(w > 0 && h > 0)) return;
     OUT.w = w;
     OUT.h = h;
+  }
+
+  const NDI_STEPS = [480, 640, 960, 1280, 1920, 2560];
+
+  function ndiWidth(fraction = 1) {
+    const scale = Math.min(
+      window.innerWidth / OUT.w,
+      window.innerHeight / OUT.h,
+    );
+    const px = OUT.w * fraction * scale * (window.devicePixelRatio || 1);
+    return NDI_STEPS.find((s) => s >= px) ?? NDI_STEPS[NDI_STEPS.length - 1];
   }
 
   const TEXT_DEFAULTS = {
@@ -51,8 +60,7 @@
     new Promise((res) => {
       if (el.tagName === "CANVAS") return res();
       if (el.tagName === "IMG") {
-        if (!el.getAttribute("src"))
-          res(); // belum ada sumber (kamera live)
+        if (!el.getAttribute("src")) res();
         else if (el.decode) el.decode().then(res, res);
         else if (el.complete) res();
         else el.onload = el.onerror = res;
@@ -63,22 +71,67 @@
       }
     });
 
-  // ---------- kamera live ----------
+  const camRefs = new Map();
+
+  function camRetain(name) {
+    camRefs.set(name, (camRefs.get(name) || 0) + 1);
+  }
+
+  function camRelease(name) {
+    const left = (camRefs.get(name) || 0) - 1;
+    if (left > 0) {
+      camRefs.set(name, left);
+      return;
+    }
+    camRefs.delete(name);
+    if (window.CamSource) window.CamSource.release(name);
+  }
+
   function attachCam(el, name, stale) {
     el.dataset.live = "1";
+    el.dataset.cam = name;
+    camRetain(name);
     window.CamSource.url(name)
       .then((u) => {
-        if (el.dataset.dead === "1" || stale()) {
-          window.CamSource.release(name); // elemen sudah dibuang sebelum kamera siap
+        if (el.dataset.dead === "1") {
+          if (!camRefs.get(name)) window.CamSource.release(name);
           return;
         }
-        el.dataset.cam = name;
+        if (stale()) return;
         el.src = u;
       })
       .catch((err) => console.warn("Failed to open input:", err));
   }
 
-  // hentikan video dan lepas kamera di dalam root sebelum dibuang
+  const isNdi = (inp) =>
+    typeof inp.ndi === "string" && inp.ndi !== "" && !!window.NdiSource;
+
+  function ndiCanvas(inp, fraction, css) {
+    const el = document.createElement("canvas");
+    el.dataset.live = "1";
+    if (css) el.style.cssText = css;
+    el._stopNdi = window.NdiSource.attach(el, inp.ndi, {
+      width: ndiWidth(fraction),
+    });
+    return el;
+  }
+
+  const PLACEHOLDER_LAYER =
+    "position:absolute;inset:0;display:flex;align-items:center;justify-content:center;" +
+    "background:#0b2a5a;color:#9db4d8;font:14px sans-serif;text-align:center;";
+  const PLACEHOLDER_BG =
+    "display:flex;align-items:center;justify-content:center;background:#0b2a5a;" +
+    "color:#9db4d8;font:12px sans-serif;text-align:center;padding:4px;";
+
+  function placeholder(inp, css) {
+    const el = document.createElement("div");
+    el.style.cssText = css;
+    el.textContent = "Input: " + (inp.name || "Video");
+    return el;
+  }
+
+  const LIVE = "img[data-live], canvas[data-live]";
+
   const stopVideos = (root) => {
     const vids =
       root.tagName === "VIDEO" ? [root] : [...root.querySelectorAll("video")];
@@ -87,30 +140,28 @@
       v.removeAttribute("src");
       v.load();
     });
-    const LIVE = "img[data-live], canvas[data-live]";
-    const cams = [...root.querySelectorAll(LIVE)];
-    if (root.matches && root.matches(LIVE)) cams.push(root);
-    cams.forEach((im) => {
+    const live = [...root.querySelectorAll(LIVE)];
+    if (root.matches && root.matches(LIVE)) live.push(root);
+    live.forEach((im) => {
       im.dataset.dead = "1";
       if (im._stopNdi) {
         im._stopNdi();
         delete im._stopNdi;
       }
-      if (im.dataset.cam && window.CamSource) {
-        window.CamSource.release(im.dataset.cam);
+      const cam = im.dataset.cam;
+      if (cam) {
         delete im.dataset.cam;
+        camRelease(cam);
       }
       im.removeAttribute("src");
     });
   };
 
-  // ---------- transisi (foreground dan background terpisah) ----------
   const T = { fg: "fade", bg: "fade", msFg: 300, msBg: 300 };
   function setTransition(t) {
     if (!t || typeof t !== "object") return;
     const n = { ...t };
     if (n.ms != null) {
-      // format lama: satu durasi untuk keduanya
       n.msFg ??= n.ms;
       n.msBg ??= n.ms;
       delete n.ms;
@@ -121,7 +172,7 @@
   const EASE_OUT = "cubic-bezier(.22,1,.36,1)";
   const EASE_IO = "cubic-bezier(.65,0,.35,1)";
   const EASE_IN = "cubic-bezier(.64,0,.78,0)";
-  const DIP_COLOR = "#000"; // ganti ke #fff untuk dip to white
+  const DIP_COLOR = "#000";
 
   const FX = {
     cut: null,
@@ -170,7 +221,7 @@
       out: null,
       ein: EASE_IO,
     },
-    dip: { dip: true }, // black fade: lama memudar ke hitam, lalu baru muncul dari hitam
+    dip: { dip: true },
   };
 
   const play = (el, kf, ms, easing, delay = 0) =>
@@ -185,7 +236,7 @@
 
   const afterPaint = () =>
     new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-  // dua tahap berurutan; durasi dibagi dua
+
   async function dipTransition(host, olds, incoming, ms, stale) {
     const half = Math.max(1, ms / 2);
     const veil = document.createElement("div");
@@ -197,7 +248,6 @@
 
     await play(veil, [{ opacity: 0 }, { opacity: 1 }], half, EASE_IN);
     if (stale()) {
-      // sudah ada render lebih baru yang mengurus yang lama
       veil.remove();
       incoming.style.visibility = "";
       return false;
@@ -212,15 +262,19 @@
     return true;
   }
 
-  // ---------- layer ----------
+  function toUrl(path) {
+    const t = window.__TAURI__;
+    const conv = t && t.core && t.core.convertFileSrc;
+    return conv ? conv(path) : path;
+  }
+
+  const REMOTE_SRC = /^(https?:|asset:|http:\/\/asset\.localhost|blob:|data:)/i;
+
   function mediaElement(layer, mode) {
     const isVideo = layer.kind === "video";
     const el = document.createElement(isVideo ? "video" : "img");
     const rawSrc = layer.src || layer.path || "";
-    const resolvedSrc =
-      /^(https?:|asset:|http:\/\/asset\.localhost|blob:|data:)/i.test(rawSrc)
-        ? rawSrc
-        : toUrl(rawSrc);
+    const resolvedSrc = REMOTE_SRC.test(rawSrc) ? rawSrc : toUrl(rawSrc);
     el.src =
       isVideo && mode && resolvedSrc ? resolvedSrc + "#t=0.1" : resolvedSrc;
     el.style.position = "absolute";
@@ -251,33 +305,20 @@
 
   function inputElement(layer, preview) {
     const inp = layer.input || {};
-    if (
-      !preview &&
-      typeof inp.ndi === "string" &&
-      inp.ndi &&
-      window.NdiSource
-    ) {
-      const el = document.createElement("canvas"); // bukan "img"
-      el.dataset.live = "1";
-      el.style.cssText = `position:absolute;inset:0;width:100%;height:100%;object-fit:${objectFitFor(layer.scale)};`;
-      el._stopNdi = window.NdiSource.attach(el, inp.ndi, { width: 1920 });
+    const css = `position:absolute;inset:0;width:100%;height:100%;object-fit:${objectFitFor(layer.scale)};`;
+
+    if (!preview && isNdi(inp)) {
+      return ndiCanvas(inp, (layer.rect ? layer.rect.w : 100) / 100, css);
     }
     if (preview || inp.media !== "video" || inp.ndi || !window.CamSource) {
-      const el = document.createElement("div");
-      el.style.cssText =
-        "position:absolute;inset:0;display:flex;align-items:center;justify-content:center;" +
-        "background:#0b2a5a;color:#9db4d8;font:14px sans-serif;text-align:center;";
-      el.textContent = "Input: " + (inp.name || "Video");
-      return el;
+      return placeholder(inp, PLACEHOLDER_LAYER);
     }
-    const el = document.createElement("canvas");
-    el.dataset.live = "1";
-    el.style.cssText = `position:absolute;inset:0;width:100%;height:100%;object-fit:${objectFitFor(layer.scale)};`;
+    const el = document.createElement("img");
+    el.style.cssText = css;
     attachCam(el, inp.label, () => false);
     return el;
   }
 
-  // posisi, ukuran, rotasi, opasitas: dipakai juga oleh jalur cepat editor
   function applyLayerBox(wrap, layer) {
     positionBox(wrap, layer.rect);
     wrap.style.zIndex = String(layer.z);
@@ -360,7 +401,6 @@
     }
   }
 
-  // ---------- layar audience (foreground) ----------
   let renderSeq = 0;
   async function renderSlide(stage, payload) {
     const seq = ++renderSeq;
@@ -383,10 +423,8 @@
     }
 
     const group = document.createElement("div");
-    group.style.cssText =
-      "position:absolute;inset:0;isolation:isolate;will-change:transform,opacity;";
+    group.style.cssText = "position:absolute;inset:0;isolation:isolate;";
 
-    // isi slide: ukuran asli slide, diskalakan fit ke kanvas output
     const k = Math.min(OUT.w / w, OUT.h / h);
     const tx = (OUT.w - w * k) / 2;
     const ty = (OUT.h - h * k) / 2;
@@ -423,14 +461,15 @@
       return;
     }
 
-    const seq2 =
+    const textOnly =
       group.dataset.txt === "1" &&
       olds.every((o) => o.dataset.txt === "1") &&
       fx.in[0].opacity === 0 &&
       !!fx.out;
 
+    group.style.willChange = "transform,opacity";
     const jobs = [];
-    if (seq2) {
+    if (textOnly) {
       const half = T.msFg / 2;
       olds.forEach((o) => jobs.push(play(o, fx.out, half, fx.eout)));
       jobs.push(play(group, fx.in, half, fx.ein, half));
@@ -440,8 +479,9 @@
         olds.forEach((o) => jobs.push(play(o, fx.out, T.msFg, fx.eout)));
     }
     await Promise.all(jobs);
+    group.style.willChange = "";
 
-    if (stale()) return; // render yang lebih baru yang membersihkan
+    if (stale()) return;
     group.getAnimations().forEach((a) => a.cancel());
     drop();
   }
@@ -456,7 +496,6 @@
     stage.style.top = (window.innerHeight - h * scale) / 2 + "px";
   }
 
-  // ---------- thumbnail (tanpa transisi) ----------
   function renderThumbnail(host, payload, opts) {
     const w = payload.width || 1366;
     const h = payload.height || 768;
@@ -485,7 +524,6 @@
       host._ro.observe(host);
     }
 
-    // tukar stage setelah media siap, supaya tidak ada jeda kosong (kedip)
     host._olds = host._olds || [];
     if (prevStage) host._olds.push(prevStage);
     const seq = (host._seq = (host._seq || 0) + 1);
@@ -511,18 +549,9 @@
     });
   }
 
-  // ---------- background persisten ----------
   const bgState = new WeakMap();
 
-  function toUrl(path) {
-    const t = window.__TAURI__;
-    const conv = t && t.core && t.core.convertFileSrc;
-    return conv ? conv(path) : path;
-  }
-
   function resetBackground(layer) {
-    const st = bgState.get(layer);
-    if (st && st.dispose) st.dispose();
     stopVideos(layer);
     layer.replaceChildren();
     layer.style.opacity = "";
@@ -538,6 +567,43 @@
       el.muted = preview ? true : bg.mute;
       if (!preview && el.paused && (bg.loop || !el.ended)) playSafe(el);
     }
+  }
+
+  function backgroundElement(layer, bg, preview, manual, stale) {
+    if (bg.kind === "color") {
+      const el = document.createElement("div");
+      el.style.background = bg.src;
+      return el;
+    }
+
+    if (bg.kind === "input") {
+      const inp = bg.input || {};
+      if (!preview && isNdi(inp)) return ndiCanvas(inp, 1);
+      if (preview || inp.media !== "video" || inp.ndi || !window.CamSource) {
+        return placeholder(inp, PLACEHOLDER_BG);
+      }
+      const el = document.createElement("img");
+      attachCam(el, inp.label, stale);
+      return el;
+    }
+
+    const el = document.createElement(bg.kind === "video" ? "video" : "img");
+    if (bg.kind === "video") {
+      el.playsInline = true;
+      if (preview) {
+        el.muted = true;
+        el.preload = manual ? "auto" : "metadata";
+      } else {
+        el.autoplay = true;
+        el.preload = "auto";
+      }
+    }
+    el.addEventListener("error", () => {
+      if (!stale()) resetBackground(layer);
+    });
+    const url = toUrl(bg.src);
+    el.src = bg.kind === "video" && preview ? url + "#t=0.1" : url;
+    return el;
   }
 
   function renderBackground(layer, bg, opts) {
@@ -556,66 +622,11 @@
     }
 
     const oldEls = [...layer.children];
-    const oldState = prev;
     const state = { key };
     bgState.set(layer, state);
     const stale = () => bgState.get(layer) !== state;
 
-    let el;
-    if (bg.kind === "color") {
-      el = document.createElement("div");
-      el.style.background = bg.src;
-    } else if (bg.kind === "input") {
-      const inp = bg.input || {};
-      if (
-        !preview &&
-        typeof inp.ndi === "string" &&
-        inp.ndi &&
-        window.NdiSource
-      ) {
-        el = document.createElement("canvas");
-        el.dataset.live = "1";
-        el._stopNdi = window.NdiSource.attach(el, inp.ndi, {
-          width: 1920,
-        });
-      } else if (
-        preview ||
-        inp.media !== "video" ||
-        inp.ndi ||
-        !window.CamSource
-      ) {
-        el = document.createElement("div");
-        el.style.cssText =
-          "display:flex;align-items:center;justify-content:center;background:#0b2a5a;" +
-          "color:#9db4d8;font:12px sans-serif;text-align:center;padding:4px;";
-        el.textContent = "Input: " + (inp.name || "Video");
-      } else {
-        el = document.createElement("img");
-        attachCam(el, inp.label, stale);
-      }
-    } else {
-      el = document.createElement(bg.kind === "video" ? "video" : "img");
-      if (bg.kind === "video") {
-        el.playsInline = true;
-        if (preview) {
-          el.muted = true;
-          el.preload = manual ? "auto" : "metadata";
-        } else {
-          el.autoplay = true;
-          el.preload = "auto";
-        }
-      }
-      el.addEventListener("error", () => {
-        if (!stale()) resetBackground(layer);
-      });
-      const url = toUrl(bg.src);
-      el.src = bg.kind === "video" && preview ? url + "#t=0.1" : url;
-    }
-
-    if (!el) {
-      el = document.createElement("div");
-      el.style.background = "#111";
-    }
+    const el = backgroundElement(layer, bg, preview, manual, stale);
     el.style.position = "absolute";
     el.style.inset = "0";
     el.style.width = "100%";
@@ -624,19 +635,15 @@
     layer.appendChild(el);
     applyBackgroundSettings(layer, el, bg, preview);
 
+    const drop = () =>
+      oldEls.forEach((o) => {
+        stopVideos(o);
+        o.remove();
+      });
+
     const finish = () => {
       if (stale()) return;
       el.style.opacity = "";
-      const disposeOld = () => {
-        if (oldState && oldState.dispose) oldState.dispose();
-      };
-      const drop = () => {
-        oldEls.forEach((o) => {
-          stopVideos(o);
-          o.remove();
-        });
-        disposeOld();
-      };
 
       const fx = FX[T.bg];
       if (preview || !fx || !T.msBg || !oldEls.length) {
@@ -648,9 +655,7 @@
 
       layer.style.overflow = "hidden";
       if (fx.dip) {
-        dipTransition(layer, oldEls, el, T.msBg, stale).then((done) => {
-          if (done) disposeOld();
-        });
+        dipTransition(layer, oldEls, el, T.msBg, stale);
         return;
       }
       const jobs = [play(el, fx.in, T.msBg, fx.ein)];
