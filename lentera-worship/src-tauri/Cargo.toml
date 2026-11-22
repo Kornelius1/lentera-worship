@@ -20,6 +20,7 @@ protoc-bin-vendored = "3"
 [features]
 default = []
 ndi = ["dep:grafton-ndi", "dep:fast_image_resize"]
+ndi-stats = ["ndi"]
 
 [dependencies]
 serde_json = "1.0"
