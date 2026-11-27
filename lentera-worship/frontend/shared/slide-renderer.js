@@ -148,6 +148,10 @@
         im._stopNdi();
         delete im._stopNdi;
       }
+      if (im._stopAlpha) {
+        im._stopAlpha();
+        delete im._stopAlpha;
+      }
       const cam = im.dataset.cam;
       if (cam) {
         delete im.dataset.cam;
@@ -348,6 +352,22 @@
     }
   }
 
+  function alphaElement(layer, preview) {
+    if (preview || !window.AlphaSource || !layer.path) {
+      const ph = document.createElement("div");
+      ph.style.cssText = PLACEHOLDER_LAYER;
+      ph.textContent = "Video alpha";
+      return ph;
+    }
+    const el = document.createElement("canvas");
+    el.dataset.live = "1";
+    el.style.cssText = `position:absolute;inset:0;width:100%;height:100%;object-fit:${objectFitFor(layer.scale)};`;
+    el._stopAlpha = window.AlphaSource.attach(el, layer.path, {
+      mode: Number(layer.alpha_mode) || 0,
+    });
+    return el;
+  }
+
   function layerElement(layer, preview) {
     const wrap = document.createElement("div");
     applyLayerBox(wrap, layer);
@@ -357,6 +377,10 @@
       case "video":
       case "image":
         if (!layer.src) return null;
+        if (layer.kind === "video" && layer.alpha_mode != null) {
+          wrap.appendChild(alphaElement(layer, preview));
+          break;
+        }
         wrap.appendChild(mediaElement(layer, preview));
         break;
       case "input":

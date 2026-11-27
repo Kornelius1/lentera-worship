@@ -89,6 +89,7 @@ message Graphics_Element {
   double opacity = 5;
   Graphics_Fill fill = 9;
   Graphics_Text text = 13;
+  bool hidden = 16;
 }
 
 message Graphics_Fill {
@@ -113,7 +114,42 @@ message Graphics_Size {
 }
 
 message Graphics_Text {
+  Graphics_Text_Attributes attributes = 3;
   bytes rtf_data = 5;
+  int32 vertical_alignment = 6;
+  int32 scale_behavior = 7;
+  Graphics_EdgeInsets margins = 8;
+  Graphics_Shadow shadow = 4;
+}
+
+message Graphics_Text_Attributes {
+  Graphics_Text_Attributes_Font font = 1;
+  Color text_solid_fill = 3;
+  Graphics_Text_Attributes_Paragraph paragraph_style = 6;
+  double kerning = 7;
+  double stroke_width = 11;
+  Color stroke_color = 12;
+}
+
+message Graphics_Text_Attributes_Font {
+  string name = 1;
+  double size = 2;
+  bool italic = 4;
+  bool bold = 8;
+  string family = 9;
+  string face = 10;
+}
+
+message Graphics_Text_Attributes_Paragraph {
+  int32 alignment = 1;
+  double line_height_multiple = 5;
+}
+
+message Graphics_EdgeInsets {
+  double left = 1;
+  double right = 2;
+  double top = 3;
+  double bottom = 4;
 }
 
 message Group {
@@ -199,6 +235,7 @@ message PresentationSlide {
 
 message Slide {
   repeated Slide_Element elements = 1;
+  Color background_color = 5;
   Graphics_Size size = 6;
 }
 
@@ -216,4 +253,13 @@ message URL_LocalRelativePath {
 
 message UUID {
   string string = 1;
+}
+
+message Graphics_Shadow {
+  double angle = 2;
+  double offset = 3;
+  double radius = 4;
+  Color color = 5;
+  double opacity = 6;
+  bool enable = 7;
 }

@@ -1,6 +1,7 @@
 use std::fs::{self, File};
 use std::io::{self, BufReader};
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 mod pro_parser;
 mod commands;
@@ -17,6 +18,22 @@ mod data_dir;
 mod ipc_bench;
 // mod lyrics;
 use pro_parser::{parse_pro_file, parse_pro_file_with, MediaResolver, Slide};
+
+static ALPHA_RUNNING: AtomicBool = AtomicBool::new(false);
+
+#[tauri::command]
+fn alpha_play(path: String, eight_bit: Option<bool>) -> Result<(), String> {
+    if ALPHA_RUNNING.swap(true, Ordering::SeqCst) {
+        return Err("pemutar alpha sudah berjalan".into());
+    }
+    std::thread::spawn(move || {
+        if let Err(e) = lentera_player::run(path, eight_bit.unwrap_or(false)) {
+            eprintln!("{e}");
+        }
+        ALPHA_RUNNING.store(false, Ordering::SeqCst);
+    });
+    Ok(())
+}
 
 #[derive(serde::Serialize)]
 struct LoadResult {
@@ -217,6 +234,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            alpha_play,
             toggle_audience,
             load_presentation_bundle,
             commands::export_session,
