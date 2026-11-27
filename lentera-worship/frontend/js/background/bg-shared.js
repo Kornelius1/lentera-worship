@@ -1,6 +1,6 @@
 // State bersama + helper kecil untuk panel background. Tanpa DOM.
 // cur dan tileSel ada di objek `ps` karena modul ES tidak bisa meng-assign variabel hasil impor.
-import { baseName } from "../utils.js";
+import { baseName } from "../core/utils.js";
 
 export const ps = {
   cur: null, // background yang sedang tayang

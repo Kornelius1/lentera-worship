@@ -1,9 +1,9 @@
-import { state as S } from "./state.js";
-import { on } from "./bus.js";
+import { state as S } from "../core/state.js";
+import { on } from "../core/bus.js";
 import { MEDIA_FILTER, kindOf } from "./media.js";
-import { itemName } from "./store.js";
-import { createTree } from "./tree.js";
-import { previewTile, air } from "./background/bg-actions.js";
+import { itemName } from "../core/store.js";
+import { createTree } from "../ui/tree.js";
+import { previewTile, air } from "../background/bg-actions.js";
 import * as G from "./groups.js";
 
 export function initExplorer() {

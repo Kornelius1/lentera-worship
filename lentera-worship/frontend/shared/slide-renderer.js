@@ -118,7 +118,7 @@
 
   const PLACEHOLDER_LAYER =
     "position:absolute;inset:0;display:flex;align-items:center;justify-content:center;" +
-    "background:#0b2a5a;color:#9db4d8;font:14px sans-serif;text-align:center;";
+    "background:transparent;color:#9db4d8;font:14px sans-serif;text-align:center;";
   const PLACEHOLDER_BG =
     "display:flex;align-items:center;justify-content:center;background:#0b2a5a;" +
     "color:#9db4d8;font:12px sans-serif;text-align:center;padding:4px;";
@@ -353,7 +353,27 @@
   }
 
   function alphaElement(layer, preview) {
-    if (preview || !window.AlphaSource || !layer.path) {
+    const srcPath = layer.path || layer.src;
+    if (preview) {
+      const img = document.createElement("img");
+      img.style.cssText =
+        "position:absolute;inset:0;width:100%;height:100%;object-fit:" +
+        objectFitFor(layer.scale) +
+        ";display:block;";
+      const inv =
+        window.__TAURI__ &&
+        window.__TAURI__.core &&
+        window.__TAURI__.core.invoke;
+      if (inv && srcPath) {
+        inv("video_frame_preview", { path: srcPath })
+          .then((filePath) => {
+            img.src = toUrl(filePath);
+          })
+          .catch(() => {});
+      }
+      return img;
+    }
+    if (!window.AlphaSource || !srcPath) {
       const ph = document.createElement("div");
       ph.style.cssText = PLACEHOLDER_LAYER;
       ph.textContent = "Video alpha";
@@ -362,12 +382,12 @@
     const el = document.createElement("canvas");
     el.dataset.live = "1";
     el.style.cssText = `position:absolute;inset:0;width:100%;height:100%;object-fit:${objectFitFor(layer.scale)};`;
-    el._stopAlpha = window.AlphaSource.attach(el, layer.path, {
+    el._stopAlpha = window.AlphaSource.attach(el, srcPath, {
       mode: Number(layer.alpha_mode) || 0,
     });
     return el;
   }
-
+  
   function layerElement(layer, preview) {
     const wrap = document.createElement("div");
     applyLayerBox(wrap, layer);

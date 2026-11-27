@@ -1,6 +1,6 @@
 // Zoom thumbnail + navigasi keyboard (panah, Home, End) pada grid slide.
 // Tidak mengimpor sorter.js (hindari impor melingkar): showSlide dioper sebagai parameter.
-import { $ } from "../utils.js";
+import { $ } from "../core/utils.js";
 
 function initZoom(grid) {
   const zoomInput = $("zoom");

@@ -1,7 +1,7 @@
 // Menu klik kanan (tile dan area kosong) + color picker.
-import { $ } from "../utils.js";
-import { showPopup } from "../tree.js";
-import * as G from "../groups.js";
+import { $ } from "../core/utils.js";
+import { showPopup } from "../ui/tree.js";
+import * as G from "../library/groups.js";
 import { chooseFiles } from "./bg-dropzone.js";
 import { selectTile, editItem } from "./bg-actions.js";
 

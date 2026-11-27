@@ -1,9 +1,9 @@
-import { $ } from './utils.js';
-import { state } from './state.js';
-import { showSlide, toggleBlank } from './sorter/sorter.js';
-import { importFile } from "./sorter/bundle-import.js";
+import { $ } from '../core/utils.js';
+import { state } from '../core/state.js';
+import { showSlide, toggleBlank } from '../sorter/sorter.js';
+import { importFile } from "../sorter/bundle-import.js";
 import { closeMenus } from './menu.js';
-import { openBible } from './bible.js';
+import { openBible } from '../bible/bible.js';
 
 export function initToolbar() {
   $('tb-bible').addEventListener('click', openBible);

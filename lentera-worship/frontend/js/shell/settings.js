@@ -1,10 +1,11 @@
-import { loadOutput, saveOutput } from "../shared/output-state.js";
-import { buildIpcBench } from "./ipc-bench.js";
+import { loadOutput, saveOutput } from "../../shared/output-state.js";
+import { buildIpcBench } from "../core/ipc-bench.js";
+import { loadDialog } from "../ui/partials.js";
 
 const invoke = (cmd, args) => window.__TAURI__.core.invoke(cmd, args);
 const listen = (ev, cb) => window.__TAURI__.event.listen(ev, cb);
 
-const dlg = document.getElementById("settings-dlg");
+const dlg = await loadDialog("settings-dlg", "partials/settings-dlg.html");
 const preset = document.getElementById("out-preset");
 const custom = document.getElementById("out-custom");
 const ow = document.getElementById("out-w");
@@ -142,12 +143,7 @@ async function initNdi() {
     "div",
     { id: "ndi-settings" },
     el("h3", { text: "NDI" }),
-    el(
-      "label",
-      { class: "row" },
-      el("span", { text: "Max frame rate" }),
-      sel,
-    ),
+    el("label", { class: "row" }, el("span", { text: "Max frame rate" }), sel),
     el("small", {
       class: "muted",
       text: "Applies to NDI inputs only. Video files play at their own frame rate.",
@@ -160,7 +156,7 @@ async function initNdi() {
     ),
     panel,
   );
-  
+
   dlg.insertBefore(section, dlg.querySelector(".cf-btns"));
   section.append(buildIpcBench());
 

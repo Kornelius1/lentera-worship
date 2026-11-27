@@ -1,10 +1,10 @@
 // Panel Properties: Ratakan, Rotasi, Opasitas untuk layer terpilih.
-import { $, clamp, round } from "./utils.js";
-import { state, curLayer } from "./state.js";
-import { on } from "./events.js";
-import { scheduleEmit } from "./audience.js";
-import { renderThumb, refreshThumbBackgrounds } from "./sorter/sorter.js";
-import { renderPreviewSoon } from "./preview.js";
+import { $, clamp, round } from "../core/utils.js";
+import { state, curLayer } from "../core/state.js";
+import { on } from "../core/events.js";
+import { scheduleEmit } from "../stage/audience.js";
+import { renderThumb, refreshThumbBackgrounds } from "../sorter/sorter.js";
+import { renderPreviewSoon } from "../stage/preview.js";
 
 function alignLayer(l, how) {
   const r = (l.rect ||= { x: 0, y: 0, w: 100, h: 100 });

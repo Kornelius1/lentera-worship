@@ -1,14 +1,13 @@
-// Tag pada kartu slide: badge warna, menu klik kanan, sinkronisasi event.
-import { state } from "../state.js";
-import { emit, on } from "../bus.js";
-import { showPopup } from "../tree.js";
-import { mergeTags, textOn, resolveTag } from "../tags.js";
-import { openEditor } from "../editor.js";
+import { state } from "../core/state.js";
+import { emit, on } from "../core/bus.js";
+import { showPopup } from "../ui/tree.js";
+import { mergeTags, textOn, resolveTag } from "../library/tags.js";
+import { openEditor } from "../editor/index.js";
 
 export const tagOf = (s) => {
-  if (s.tag === null) return null; // sengaja tanpa tag
+  if (s.tag === null) return null;
   const raw =
-    s.tag !== undefined ? s.tag : s.group_name ? { name: s.group_name } : null; // undefined = belum lewat library
+    s.tag !== undefined ? s.tag : s.group_name ? { name: s.group_name } : null;
   return raw ? resolveTag(raw.name) : null;
 };
 
@@ -28,7 +27,7 @@ export function decorateCard(card, slide) {
   b.textContent = tag.name;
   b.style.background = color;
   b.style.color = textOn(color);
-  card.appendChild(b); // di card, bukan di thumb: thumbnail dirender ulang oleh SlideRenderer
+  card.appendChild(b);
 }
 
 export function openTagMenu(e, i) {
@@ -52,7 +51,7 @@ export function openTagMenu(e, i) {
         ...choices.map((t) => ({
           label: t.name,
           color: t.color,
-          dot: t.name.toLowerCase() === cur, // titik = tag yang sedang dipilih
+          dot: t.name.toLowerCase() === cur,
           run: () => set(t),
         })),
         { sep: true },
@@ -66,7 +65,6 @@ export function openTagMenu(e, i) {
   showPopup(entries, { x: e.clientX, y: e.clientY });
 }
 
-/** Pasang listener event tag. Dipanggil sekali dari initSorter(). */
 export function initSorterTags() {
   on("tag:applied", ({ itemId, tag }) => {
     const i = state.slides.findIndex((s) => s.itemId === itemId);

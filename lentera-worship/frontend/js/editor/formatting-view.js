@@ -21,10 +21,11 @@ export function buildView() {
   const row = el("label", "fmt-row");
   row.append(el("span", "fmt-lbl", "Transparency"), v.sel);
   v.sum = el("div", "cf-msg fmt-sum");
+  v.play = el("button", "cf-btn", "Test Alpha Player");
   v.close = el("button", "cf-btn", "Close");
   v.ok = el("button", "cf-btn", "OK");
   const foot = el("div", "fmt-foot");
-  foot.append(v.sum, v.close, v.ok);
+  foot.append(v.sum, v.play, v.close, v.ok);
   v.box.append(el("div", "cf-title", "Formatting"), row, foot);
   v.overlay.appendChild(v.box);
   return v;

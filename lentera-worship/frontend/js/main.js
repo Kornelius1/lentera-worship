@@ -1,13 +1,14 @@
-// Entry point: inisialisasi semua modul. Tidak ada logika bisnis di sini.
 import {
   onBackgroundChange,
   setBackgroundVisible,
   isBackgroundVisible,
   onBackgroundVisible,
 } from "../shared/background-state.js";
-import { state } from "./state.js";
-import { initMenu } from "./menu.js";
-import { initToolbar, initShortcuts } from "./toolbar.js";
+import { state } from "./core/state.js";
+import { listen } from "./core/tauri.js";
+import { initWindowControls } from "./shell/window-controls.js";
+import { initMenu } from "./shell/menu.js";
+import { initToolbar, initShortcuts } from "./shell/toolbar.js";
 import {
   initSorter,
   refreshThumbBackgrounds,
@@ -17,74 +18,43 @@ import {
   initPreview,
   renderPreview,
   refreshPreviewBackground,
-} from "./preview.js";
-import { initProperties } from "./properties.js";
-import { initLibrary, renderLibrary, lib, refreshGrid } from "./library.js";
-import { initBackgroundPanel, syncPanel } from "./background-panel.js";
-import { loadGroups } from "./groups.js";
-import { initExplorer } from "./explorer.js";
-import { syncCamsSoon } from "./cam-usage.js";
-import { on } from "./bus.js";
-import { broadcastMessage } from "./message-state.js";
-import { initMessagePanel } from "./message-panel.js";
-import { initResizer } from "./resizer.js";
-import { initTransitionUi } from "./transition-ui.js";
+} from "./stage/preview.js";
+import { initProperties } from "./shell/properties.js";
+import {
+  initLibrary,
+  renderLibrary,
+  lib,
+  refreshGrid,
+} from "./library/library.js";
+import {
+  initBackgroundPanel,
+  syncPanel,
+} from "./background/background-panel.js";
+import { loadGroups } from "./library/groups.js";
+import { initExplorer } from "./library/explorer.js";
+import { syncCamsSoon } from "./stage/cam-usage.js";
+import { on } from "./core/bus.js";
+import { broadcastMessage } from "./stage/message-state.js";
+import { initMessagePanel } from "./stage/message-panel.js";
+import { initResizer } from "./ui/resizer.js";
+import { initSliders, fillAll } from "./ui/sliders.js";
+import { initTransitionUi } from "./stage/transition-ui.js";
 import { setTransition } from "../shared/transition-state.js";
-import "./songs.js";
-import "./song-import.js";
-import "./settings.js";
+import "./songs/songs.js";
+import "./songs/song-import.js";
+import "./shell/settings.js";
 import { loadOutput, saveOutput } from "../shared/output-state.js";
-import { emitPayload, toPayload } from "./audience.js";
-import { openLaunchFile, initSessionTracking } from "./session.js";
-
-/* ---- Slider: isi --fill supaya trek yang terisi ikut posisi gagang ---- */
-const setFill = (el) => {
-  const min = parseFloat(el.min) || 0;
-  const max = parseFloat(el.max) || 100;
-  const pct = max > min ? ((el.value - min) / (max - min)) * 100 : 0;
-  el.style.setProperty("--fill", pct + "%");
-};
-const fillAll = (root = document) =>
-  root.querySelectorAll('input[type="range"]').forEach(setFill);
+import { emitPayload, toPayload } from "./stage/audience.js";
+import { openLaunchFile, initSessionTracking } from "./core/session.js";
 
 const applyOutputRatio = () => {
   const o = loadOutput();
-  // dibatasi supaya LED wall 32:9 tidak membuat tile terlalu pipih
   const r = Math.min(Math.max(o.w / o.h, 1), 2.4);
   document.documentElement.style.setProperty("--out-ar", String(r));
 };
 
-const win = window.__TAURI__.window.getCurrentWindow();
-const maxBtn = document.getElementById("win-max");
-document.getElementById("win-min").onclick = () => win.minimize();
-maxBtn.onclick = () => win.toggleMaximize();
-document.getElementById("win-close").onclick = () => win.close();
-const syncMax = async () =>
-  maxBtn.classList.toggle("maxed", await win.isMaximized());
-
-// slider digeser pengguna
-document.addEventListener("input", (e) => {
-  if (e.target.matches('input[type="range"]')) setFill(e.target);
-});
-// slider yang nilainya diubah lewat kode (el.value = ...) tidak memicu "input",
-// jadi dengarkan juga "change" dan panggil window.fillSliders() bila perlu
-document.addEventListener("change", (e) => {
-  if (e.target.matches('input[type="range"]')) setFill(e.target);
-});
-window.fillSliders = fillAll;
-
-// slider yang dibuat JS belakangan (panel Message, dialog, dll.), dibatasi
-// lewat requestAnimationFrame supaya tidak berjalan di setiap perubahan DOM
-let fillQueued = false;
-new MutationObserver(() => {
-  if (fillQueued) return;
-  fillQueued = true;
-  requestAnimationFrame(() => {
-    fillQueued = false;
-    fillAll();
-  });
-}).observe(document.body, { childList: true, subtree: true });
-
+initWindowControls();
+initSliders();
 initMenu();
 initToolbar();
 initShortcuts();
@@ -96,10 +66,8 @@ initLibrary();
 initMessagePanel();
 initResizer();
 initTransitionUi();
-fillAll();
 applyOutputRatio();
 
-// Listener dipasang sebelum membaca disk, agar event yang datang saat startup tidak terlewat.
 await onBackgroundChange((bg) => {
   state.bg = bg;
   refreshPreviewBackground();
@@ -107,25 +75,24 @@ await onBackgroundChange((bg) => {
   syncCamsSoon();
 });
 
-await onBackgroundVisible((v) => {
+await onBackgroundVisible(() => {
   refreshPreviewBackground();
   syncPanel(state.bg);
 });
 
 await loadGroups();
 
-// Semua yang bergantung pada grup dan background dipanggil setelah keduanya dimuat.
 initExplorer();
 initBackgroundPanel();
 
-window.__TAURI__.event.listen("audience-ready", () => {
+listen("audience-ready", () => {
   saveOutput(loadOutput());
   setTransition({});
   setBackgroundVisible(isBackgroundVisible());
   broadcastMessage();
 });
 
-window.__TAURI__.event.listen("output-changed", () => {
+listen("output-changed", () => {
   applyOutputRatio();
   state.slides.forEach((_, i) => renderThumb(i));
   const i = state.liveIndex;
@@ -133,22 +100,6 @@ window.__TAURI__.event.listen("output-changed", () => {
     emitPayload(toPayload(state.slides[i]));
 });
 
-let wasMax = false;
-window.addEventListener("keydown", async (e) => {
-  if (e.key !== "F11") return;
-  e.preventDefault();
-  if (await win.isFullscreen()) {
-    await win.setFullscreen(false);
-    if (wasMax) await win.maximize();
-  } else {
-    wasMax = await win.isMaximized();
-    if (wasMax) await win.unmaximize();
-    await win.setFullscreen(true);
-  }
-});
-
-window.addEventListener("resize", syncMax);
-syncMax();
 syncPanel(state.bg);
 refreshThumbBackgrounds();
 renderLibrary();

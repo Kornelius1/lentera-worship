@@ -4,7 +4,7 @@ import { styleOf } from "./fields.js";
 import { ed, L, q, fireEd } from "./session.js";
 import { boxStyle, renderPreview } from "./canvas.js";
 import { push } from "./history.js";
-import { state } from "../state.js";
+import { state } from "../core/state.js";
 import { loadOutput } from "../../shared/output-state.js";
 
 const readTxt = (txt) =>
