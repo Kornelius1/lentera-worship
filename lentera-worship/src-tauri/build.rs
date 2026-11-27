@@ -14,6 +14,7 @@ fn main() {
     println!("cargo:rerun-if-changed=icons/icon.png");
     println!("cargo:rerun-if-changed=tauri.conf.json");
     println!("cargo:rerun-if-changed=tauri.ndi.conf.json");
+    println!("cargo:rerun-if-changed=src/pro_parser/schema.proto");
 
     tauri_build::build();
 }

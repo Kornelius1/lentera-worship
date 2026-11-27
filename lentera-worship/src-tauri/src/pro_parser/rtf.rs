@@ -1,4 +1,9 @@
 //! RTF → teks biasa. Mandiri: tidak bergantung modul lain.
+mod style;
+mod tables;
+
+#[allow(unused_imports)]
+pub(super) use style::{parse_rtf_style, RtfAlign};
 
 fn cp1252(b: u8) -> char {
     match b {
