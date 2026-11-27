@@ -103,7 +103,7 @@ pub(super) fn norm(s: &str) -> String {
         .collect()
 }
 
-fn book_keys(b: &BookDef) -> Vec<String> {
+pub(super) fn book_keys(b: &BookDef) -> Vec<String> {
     [b.id, b.id_name, b.en_name]
         .into_iter()
         .chain(b.abbr.iter().copied())

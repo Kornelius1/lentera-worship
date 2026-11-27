@@ -20,6 +20,7 @@ import {
   closeHelp,
   helpOpen,
 } from "./shortcuts.js";
+import { openFormatting } from "./formatting.js";
 
 let ro = null; // ResizeObserver kanvas
 
@@ -207,6 +208,7 @@ const SKELETON = `
     <button class="ed-btn" data-a="redo" title="Redo (Ctrl+Y)">Redo</button>
     <span class="ed-vr"></span>
     <button class="ed-btn" data-a="bg" aria-pressed="true" title="Show / hide background">Background</button>
+    <button class="ed-btn" data-a="format" title="Formatting">Formatting</button>
     <span class="ed-vr"></span>
     <button class="ed-btn" data-a="help" title="Keyboard shortcuts (F1)">?</button>
     <span class="ed-vr"></span>
@@ -293,7 +295,8 @@ export function openEditor(i) {
       ed.showBg = !ed.showBg;
       btn.setAttribute("aria-pressed", String(ed.showBg));
       renderPreview();
-    } else if (a === "help") toggleHelp();
+    } else if (a === "format") openFormatting();
+    else if (a === "help") toggleHelp();
   });
 
   document.body.appendChild(root);
