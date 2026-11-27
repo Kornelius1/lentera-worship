@@ -1,7 +1,7 @@
 // Tampilan panel background: grid tile, tombol mata, sinkronisasi, zoom.
-import { $ } from "../utils.js";
+import { $ } from "../core/utils.js";
 import { isBackgroundVisible } from "../../shared/background-state.js";
-import * as G from "../groups.js";
+import * as G from "../library/groups.js";
 import { ps, toBg, isLive, label } from "./bg-shared.js";
 
 const SR = window.SlideRenderer;

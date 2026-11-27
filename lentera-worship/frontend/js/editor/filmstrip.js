@@ -1,5 +1,5 @@
 // Filmstrip kiri: thumbnail semua slide dalam grup yang sedang diedit.
-import { state } from "../state.js";
+import { state } from "../core/state.js";
 import { el } from "./dom.js";
 import { ed, q, onEd, fireEd } from "./session.js";
 import { payloadFor } from "./canvas.js";

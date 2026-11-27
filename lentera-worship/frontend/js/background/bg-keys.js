@@ -1,6 +1,6 @@
-import { $ } from "../utils.js";
-import * as G from "../groups.js";
-import { askConfirm } from "../confirm.js";
+import { $ } from "../core/utils.js";
+import * as G from "../library/groups.js";
+import { askConfirm } from "../ui/confirm.js";
 import { label } from "./bg-shared.js";
 
 export function initBgKeys() {

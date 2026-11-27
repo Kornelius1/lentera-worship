@@ -1,12 +1,12 @@
 import { state } from "./state.js";
 import { setStatus } from "./utils.js";
 import { invoke, openDialog, saveDialog } from "./tauri.js";
-import { setBackground } from "../shared/background-state.js";
-import { applySlides } from "./sorter/sorter.js";
-import { lib } from "./library.js";
-import * as G from "./groups.js";
+import { setBackground } from "../../shared/background-state.js";
+import { applySlides } from "../sorter/sorter.js";
+import { lib } from "../library/library.js";
+import * as G from "../library/groups.js";
 import { emit, on } from "./bus.js";
-import { askSave } from "./confirm.js";
+import { askSave } from "../ui/confirm.js";
 
 const EXT = "lentera";
 const FILTERS = [{ name: "Lentera Worship session", extensions: [EXT] }];

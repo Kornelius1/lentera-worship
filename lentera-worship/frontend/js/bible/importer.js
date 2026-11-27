@@ -1,5 +1,5 @@
-import { invoke, openDialog } from "../tauri.js";
-import { setStatus } from "../utils.js";
+import { invoke, openDialog } from "../core/tauri.js";
+import { setStatus } from "../core/utils.js";
 import { CATALOG } from "./catalog.js";
 import { resolveLang } from "./lang/index.js";
 import { mk } from "./view.js";

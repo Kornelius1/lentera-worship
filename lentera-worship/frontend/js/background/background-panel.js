@@ -1,29 +1,29 @@
 // Panel background: pintu masuk. Bagian lain ada di js/background/*
-import { on } from "./bus.js";
-import { $ } from "./utils.js";
+import { on } from "../core/bus.js";
+import { $ } from "../core/utils.js";
 import {
   clearBackground,
   setBackgroundVisible,
   isBackgroundVisible,
-} from "../shared/background-state.js";
-import * as G from "./groups.js";
-import { ps } from "./background/bg-shared.js";
+} from "../../shared/background-state.js";
+import * as G from "../library/groups.js";
+import { ps } from "./bg-shared.js";
 import {
   applyTile,
   refreshArea,
   syncEye,
   syncSettings,
   initBgZoom,
-} from "./background/bg-view.js";
-import { previewTile, air } from "./background/bg-actions.js";
-import { initDropzone } from "./background/bg-dropzone.js";
-import { initBgKeys } from "./background/bg-keys.js";
-import { initBgMenu } from "./background/bg-menu.js";
-import { initGridNav } from "./grid-nav.js";
+} from "./bg-view.js";
+import { previewTile, air } from "./bg-actions.js";
+import { initDropzone } from "./bg-dropzone.js";
+import { initBgKeys } from "./bg-keys.js";
+import { initBgMenu } from "./bg-menu.js";
+import { initGridNav } from "../ui/grid-nav.js";
 
 // Kompatibilitas: library.js dan background-state.js masih mengimpor dari file ini.
-export { pick } from "./background/bg-actions.js";
-export { syncPanel } from "./background/bg-view.js";
+export { pick } from "./bg-actions.js";
+export { syncPanel } from "./bg-view.js";
 
 // ---------- init (panggil SETELAH loadGroups) ----------
 export function initBackgroundPanel() {

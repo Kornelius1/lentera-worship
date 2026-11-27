@@ -1,8 +1,8 @@
-import { getBackground } from "../shared/background-state.js";
-import { debounce } from "./utils.js";
-import { state } from "./state.js";
-import { lib } from "./library.js";
-import * as G from "./groups.js";
+import { getBackground } from "../../shared/background-state.js";
+import { debounce } from "../core/utils.js";
+import { state } from "../core/state.js";
+import { lib } from "../library/library.js";
+import * as G from "../library/groups.js";
 
 const wantedCams = () => {
   const wanted = new Set();

@@ -1,7 +1,7 @@
 // Import bundel (.probundle / .zip / .pro). Hanya memanggil applySlides di akhir.
-import { $ } from "../utils.js";
-import { emit } from "../bus.js";
-import { invoke, openDialog } from "../tauri.js";
+import { $ } from "../core/utils.js";
+import { emit } from "../core/bus.js";
+import { invoke, openDialog } from "../core/tauri.js";
 import { applySlides } from "./sorter.js";
 
 function showMessage(text, color) {

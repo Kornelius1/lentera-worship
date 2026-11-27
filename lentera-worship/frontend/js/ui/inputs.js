@@ -1,6 +1,7 @@
-import { invoke } from "./tauri.js";
-import { syncCamsSoon } from "./cam-usage.js";
-import { ensureNdiTermsIfEnabled } from "./ndi-terms.js";
+import { invoke } from "../core/tauri.js";
+import { syncCamsSoon } from "../stage/cam-usage.js";
+import { ensureNdiTermsIfEnabled } from "../stage/ndi-terms.js";
+import { loadDialog } from "./partials.js";
 
 const NDI_ERRORS = {
   NDI_DISABLED: "This build does not include NDI.",
@@ -8,10 +9,10 @@ const NDI_ERRORS = {
 };
 
 const $ = (id) => document.getElementById(id);
-const dlg = $("inputs-dlg");
+const dlg = await loadDialog("inputs-dlg", "partials/inputs-dlg.html");
 
 let drafts = [];
-const runtime = new Map(); // id -> { url }
+const runtime = new Map();
 let selId = null,
   nextId = 1,
   onDone = null;
@@ -19,7 +20,6 @@ let devs = { cams: [] };
 let ndiEnabled = false;
 const cur = () => drafts.find((i) => i.id === selId);
 
-/* ---------- Device ---------- */
 async function listDevices() {
   const cams = (await invoke("cam_list").catch(() => []))
     .filter((c) => !/^NDI Webcam/i.test(c.name))
@@ -39,8 +39,6 @@ const fill = (sel, list, first) => {
       .join("");
 };
 
-/* ---------- Buka dialog ---------- */
-// Parameter dipertahankan supaya pemanggil di tree.js tidak perlu diubah.
 export async function openInputDialog(_kind, done) {
   onDone = done;
   drafts = [];
@@ -97,7 +95,6 @@ $("in-rm").onclick = () => {
   loadFields();
 };
 
-/* ---------- Field <-> model ---------- */
 function chooseCam(it, d) {
   it.deviceId = d.deviceId;
   if (/^Input \d+$/.test(it.name) && d.label) it.name = d.label;
@@ -181,7 +178,6 @@ bind(
   },
 );
 
-/* ---------- Selesai / batal ---------- */
 const labelOf = (list, id) => list.find((d) => d.deviceId === id)?.label ?? "";
 const toConfig = (it) => ({
   media: "video",
@@ -203,9 +199,8 @@ $("in-close").onclick = async () => {
   await new Promise((r) => setTimeout(r, 150));
   configs.forEach((c) => done?.(c));
 };
-$("in-cancel").onclick = () => dlg.close(); // event "close" membersihkan preview dan onDone
+$("in-cancel").onclick = () => dlg.close();
 
-// dipicu juga oleh Esc
 dlg.addEventListener("close", () => {
   [...runtime.keys()].forEach(teardown);
   showCam("");
@@ -213,7 +208,6 @@ dlg.addEventListener("close", () => {
   syncCamsSoon();
 });
 
-/* ---------- Runtime preview (hanya selama dialog terbuka) ---------- */
 function teardown(id) {
   runtime.delete(id);
 }
@@ -249,7 +243,6 @@ async function apply(it) {
   }
 }
 
-/* ---------- NDI ---------- */
 const NDI_NOTE =
   '<small style="color:#888">NDI® is a registered trademark of Vizrt NDI AB. ' +
   '<a href="#" id="in-ndi-site">ndi.video</a></small>';

@@ -1,6 +1,6 @@
 // Definisi field Properties + helper nilai layer. Tambah/ubah field di SINI saja.
 // Panel Properties kecil di samping layar nanti bisa memakai subset FIELDS yang sama.
-import { baseName } from "../utils.js";
+import { baseName } from "../core/utils.js";
 
 const SR = window.SlideRenderer;
 

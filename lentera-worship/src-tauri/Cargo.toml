@@ -56,7 +56,7 @@ winreg = "0.52"
 
 [profile.dev]
 opt-level = 3
-debug-assertions = false
+debug-assertions = true
 overflow-checks = false
 
 [profile.dev.package."*"]

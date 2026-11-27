@@ -1,4 +1,5 @@
-import { setStatus } from "../utils.js";
+import { setStatus } from "../core/utils.js";
+import { playAlpha } from "../core/tauri.js";
 import { ed, L, fireEd } from "./session.js";
 import { isVideo } from "./fields.js";
 import { renderPreview } from "./canvas.js";
@@ -15,6 +16,7 @@ export function openFormatting() {
 
   const v = buildView();
   v.sel.value = l.alpha_mode == null ? "" : String(l.alpha_mode);
+  v.play.disabled = !l.path;
   document.body.appendChild(v.overlay);
   v.sel.focus();
 
@@ -32,6 +34,15 @@ export function openFormatting() {
   v.overlay.addEventListener("keydown", (e) => e.stopPropagation());
   v.overlay.addEventListener("mousedown", (e) => {
     if (e.target === v.overlay) finish();
+  });
+  v.play.addEventListener("click", async () => {
+    if (!l.path) return;
+    const mode = v.sel.value === "" ? null : Number(v.sel.value);
+    try {
+      await playAlpha(l.path, mode, false);
+    } catch (err) {
+      setStatus(String(err));
+    }
   });
   v.close.addEventListener("click", finish);
   v.ok.addEventListener("click", () => {

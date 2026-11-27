@@ -3,11 +3,11 @@ import {
   setBackground,
   patchBackground,
 } from "../../shared/background-state.js";
-import * as G from "../groups.js";
+import * as G from "../library/groups.js";
 import { ps, toBg, isLive } from "./bg-shared.js";
 import { refreshArea, syncSettings } from "./bg-view.js";
-import { state } from "../state.js";
-import { refreshPreviewBackground } from "../preview.js";
+import { state } from "../core/state.js";
+import { refreshPreviewBackground } from "../stage/preview.js";
 
 export const selectTile = (it) => {
   ps.tileSel = it.id;
