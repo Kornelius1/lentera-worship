@@ -1,13 +1,13 @@
-import { state } from "./state.js";
-import { emit, on } from "./bus.js";
-import { $, setStatus } from "./utils.js";
+import { state } from "../core/state.js";
+import { emit, on } from "../core/bus.js";
+import { $, setStatus } from "../core/utils.js";
 import { LIB_FILTER, libKindOf } from "./media.js";
-import { createTree } from "./tree.js";
-import { pick } from "./background-panel.js";
-import { showGroupSlides, showSlide, initBlankDeck } from "./sorter/sorter.js";
+import { createTree } from "../ui/tree.js";
+import { pick } from "../background/background-panel.js";
+import { showGroupSlides, showSlide, initBlankDeck } from "../sorter/sorter.js";
 import { resolveTag } from "./tags.js";
-import { itemName } from "./store.js";
-import { createRemoteStore } from "./remote-store.js";
+import { itemName } from "../core/store.js";
+import { createRemoteStore } from "../core/remote-store.js";
 
 export const lib = createRemoteStore({ name: "lib", prefix: "library" });
 

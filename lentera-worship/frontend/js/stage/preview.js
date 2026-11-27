@@ -1,12 +1,12 @@
 // Panel preview: renderer sendiri (video/gambar/teks/background) + kontrol transport.
 // Tidak memakai SR.renderThumbnail supaya video ikut diputar seperti di layar audience.
-import { $, clamp, debounce } from "./utils.js";
-import { state } from "./state.js";
-import { on } from "./events.js";
+import { $, clamp, debounce } from "../core/utils.js";
+import { state } from "../core/state.js";
+import { on } from "../core/events.js";
 import { toPayload } from "./audience.js";
-import { convertFileSrc } from "./tauri.js";
-import { isBackgroundVisible } from "../shared/background-state.js";
-import { loadOutput } from "../shared/output-state.js";
+import { convertFileSrc } from "../core/tauri.js";
+import { isBackgroundVisible } from "../../shared/background-state.js";
+import { loadOutput } from "../../shared/output-state.js";
 
 const SR = window.SlideRenderer;
 const pvHost = $("pv-host");

@@ -1,4 +1,4 @@
-import { $ } from "./utils.js";
+import { $ } from "../core/utils.js";
 import * as Msg from "./message-state.js";
 
 const KEY = "pc.msg.quick";

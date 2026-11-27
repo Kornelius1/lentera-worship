@@ -1,5 +1,5 @@
-import { buildMediaLayer } from "../layers.js";
-import { itemName } from "../store.js";
+import { buildMediaLayer } from "./layers.js";
+import { itemName } from "../core/store.js";
 import { loadOutput } from "../../shared/output-state.js";
 
 export function createBlankSlide(slideNumber = 1) {
@@ -29,6 +29,6 @@ export function itemToSlide(it, g, n) {
     layers:
       it.kind === "slide"
         ? (it.layers ?? orig?.layers ?? [])
-        : [buildMediaLayer(it)],
+        : [buildMediaLayer(it)].filter(Boolean),
   };
 }

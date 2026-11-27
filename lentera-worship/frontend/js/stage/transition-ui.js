@@ -1,5 +1,5 @@
-import { $ } from "./utils.js";
-import { loadTransition, setTransition } from "../shared/transition-state.js";
+import { $ } from "../core/utils.js";
+import { loadTransition, setTransition } from "../../shared/transition-state.js";
 
 const MS = [150, 300, 500, 800];
 const nearest = (v) =>

@@ -1,6 +1,6 @@
 // Kanvas tengah: render pratinjau slide, overlay seleksi, dan interaksi drag/resize/rotate.
-import { state } from "../state.js";
-import { toPayload } from "../audience.js";
+import { state } from "../core/state.js";
+import { toPayload } from "../stage/audience.js";
 import { el } from "./dom.js";
 import { isText } from "./fields.js";
 import { ed, L, q, fireEd } from "./session.js";

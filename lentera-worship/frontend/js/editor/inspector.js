@@ -16,7 +16,7 @@ import {
 import { ed, L, q, onEd, fireEd } from "./session.js";
 import { renderOverlay, renderPreview, updateGeometry } from "./canvas.js";
 import { push } from "./history.js";
-import { round } from "../utils.js";
+import { round } from "../core/utils.js";
 
 const closedSecs = new Set(); // bagian yang sedang dilipat; diingat antar render
 

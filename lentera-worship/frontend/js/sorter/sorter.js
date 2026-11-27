@@ -1,20 +1,21 @@
 // Panel tengah: grid slide, kartu, slide aktif, reorder.
 // Bagian lain dipisah ke: slide-model.js, sorter-tags.js, sorter-nav.js, bundle-import.js
-import { $ } from "../utils.js";
-import { state } from "../state.js";
-import { emit, on } from "../bus.js";
+import { $ } from "../core/utils.js";
+import { state } from "../core/state.js";
+import { emit, on } from "../core/bus.js";
 import {
   emitPayload,
   toPayload,
   setBlanked,
   emitBlank,
   cancelScheduledEmit,
-} from "../audience.js";
+} from "../stage/audience.js";
 import { createBlankSlide, itemToSlide } from "./slide-model.js";
 import { decorateCard, openTagMenu, initSorterTags } from "./sorter-tags.js";
 import { initSorterNav } from "./sorter-nav.js";
-import { initGridNav } from "../grid-nav.js";
-import { syncCamsSoon } from "../cam-usage.js";
+import { initGridNav } from "../ui/grid-nav.js";
+import { syncCamsSoon } from "../stage/cam-usage.js";
+import { openEditor } from "../editor/index.js";
 
 // Kompatibilitas: file lain yang masih mengimpor createBlankSlide dari sorter.js tetap jalan.
 // Setelah semua impor diubah ke slide-model.js, baris ini boleh dihapus.

@@ -1,8 +1,8 @@
 // Tambah file ke panel background: dialog file, klik area drop, drag & drop dari OS.
-import { $ } from "../utils.js";
-import { openDialog, listen } from "../tauri.js";
-import { MEDIA_FILTER } from "../media.js";
-import * as G from "../groups.js";
+import { $ } from "../core/utils.js";
+import { openDialog, listen } from "../core/tauri.js";
+import { MEDIA_FILTER } from "../library/media.js";
+import * as G from "../library/groups.js";
 import { selectTile } from "./bg-actions.js";
 
 function dropFiles(paths) {

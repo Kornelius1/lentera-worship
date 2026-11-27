@@ -1,4 +1,4 @@
-import { createStore, uid } from "./store.js";
+import { createStore, uid } from "../core/store.js";
 import { kindOf } from "./media.js";
 
 export const store = createStore({
