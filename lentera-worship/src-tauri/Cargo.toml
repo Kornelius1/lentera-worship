@@ -45,7 +45,6 @@ futures-util = "0.3"
 bytes = "1"
 jpeg-encoder = { version = "0.6", features = ["simd"] }
 tauri-plugin-opener = "2.7.3"
-lentera_player = { path = "../lentera_player" }
 
 [dev-dependencies]
 tokio = { version = "1", features = ["macros", "rt"] }

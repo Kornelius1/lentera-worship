@@ -1,0 +1,174 @@
+use std::sync::Arc;
+
+use winit::application::ApplicationHandler;
+use winit::dpi::LogicalSize;
+use winit::event::WindowEvent;
+use winit::event_loop::{ActiveEventLoop, ControlFlow};
+use winit::window::{Fullscreen, Window, WindowId};
+
+use crate::protocol::Cmd;
+use crate::renderer::Gpu;
+use crate::scene::Scene;
+
+pub enum Command {
+    Proto(Cmd),
+}
+
+pub struct App {
+    window: Option<Arc<Window>>,
+    gpu: Option<Gpu>,
+    scene: Scene,
+    fullscreen: bool,
+    monitor: usize,
+    shown: bool,
+}
+
+impl App {
+    pub fn new() -> Self {
+        Self {
+            window: None,
+            gpu: None,
+            scene: Scene::new(),
+            fullscreen: false,
+            monitor: 0,
+            shown: false,
+        }
+    }
+
+    fn apply_screen(&self, event_loop: &ActiveEventLoop) {
+        let Some(w) = &self.window else {
+            return;
+        };
+        let monitor = event_loop.available_monitors().nth(self.monitor);
+        if self.fullscreen {
+            w.set_fullscreen(Some(Fullscreen::Borderless(monitor)));
+        } else {
+            w.set_fullscreen(None);
+            if let Some(m) = monitor {
+                w.set_outer_position(m.position());
+            }
+        }
+    }
+
+    fn handle(&mut self, event_loop: &ActiveEventLoop, cmd: Cmd) {
+        match cmd {
+            Cmd::SetSlide(slide) => {
+                if let Some(gpu) = &self.gpu {
+                    self.scene.set_slide(gpu, slide);
+                }
+            }
+            Cmd::Blank => self.scene.clear_slide(),
+            Cmd::SetBackground { background } => {
+                if let Some(gpu) = &self.gpu {
+                    self.scene.set_background(gpu, background);
+                }
+            }
+            Cmd::BackgroundVisible { visible } => self.scene.set_background_visible(visible),
+            Cmd::SetMessage { .. } => println!("info: pesan belum didukung"),
+            Cmd::SetTransition(_) => {}
+            Cmd::SetOutput(o) => self.scene.set_output(o.w, o.h),
+            Cmd::Monitor { index } => {
+                self.monitor = index;
+                self.apply_screen(event_loop);
+            }
+            Cmd::Fullscreen { on } => {
+                self.fullscreen = on;
+                self.apply_screen(event_loop);
+            }
+            Cmd::Show { on } => {
+                self.shown = on;
+                if let Some(w) = &self.window {
+                    if on {
+                        let _ = w.request_inner_size(LogicalSize::new(1280.0, 720.0));
+                    }
+                    w.set_visible(on);
+                }
+            }
+            Cmd::Quit => event_loop.exit(),
+        }
+        if let Some(w) = &self.window {
+            w.request_redraw();
+        }
+    }
+}
+
+impl ApplicationHandler<Command> for App {
+    fn resumed(&mut self, event_loop: &ActiveEventLoop) {
+        if self.window.is_some() {
+            return;
+        }
+        let attrs = Window::default_attributes()
+            .with_title("lentera_player")
+            .with_inner_size(LogicalSize::new(1280.0, 720.0))
+            .with_decorations(false)
+            .with_visible(false);
+        match event_loop.create_window(attrs) {
+            Ok(w) => {
+                let window = Arc::new(w);
+                self.gpu = Some(Gpu::new(window.clone()));
+                self.window = Some(window);
+            }
+            Err(e) => {
+                println!("error: jendela gagal dibuat: {e}");
+                event_loop.exit();
+            }
+        }
+    }
+
+    fn user_event(&mut self, event_loop: &ActiveEventLoop, cmd: Command) {
+        match cmd {
+            Command::Proto(c) => self.handle(event_loop, c),
+        }
+    }
+
+    fn window_event(&mut self, event_loop: &ActiveEventLoop, _id: WindowId, event: WindowEvent) {
+        match event {
+            WindowEvent::CloseRequested => {
+                self.shown = false;
+                if let Some(w) = &self.window {
+                    w.set_visible(false);
+                }
+            }
+            WindowEvent::Resized(size) => {
+                if let Some(gpu) = self.gpu.as_mut() {
+                    gpu.resize(size.width, size.height);
+                }
+                if let Some(w) = &self.window {
+                    w.request_redraw();
+                }
+            }
+            WindowEvent::RedrawRequested => {
+                if !self.shown {
+                    return;
+                }
+                let (Some(gpu), Some(window)) = (self.gpu.as_mut(), self.window.as_ref()) else {
+                    return;
+                };
+                let size = window.inner_size();
+                let (w, h) = (size.width.max(1), size.height.max(1));
+                self.scene.advance(gpu);
+                let (items, scissor) = self.scene.build_items(w, h);
+                match gpu.render(scissor, &items) {
+                    Ok(()) => {}
+                    Err(wgpu::SurfaceError::Lost) | Err(wgpu::SurfaceError::Outdated) => {
+                        gpu.resize(w, h);
+                    }
+                    Err(wgpu::SurfaceError::OutOfMemory) => event_loop.exit(),
+                    Err(_) => {}
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
+        if self.shown && self.scene.has_video() {
+            event_loop.set_control_flow(ControlFlow::Poll);
+            if let Some(w) = &self.window {
+                w.request_redraw();
+            }
+        } else {
+            event_loop.set_control_flow(ControlFlow::Wait);
+        }
+    }
+}

@@ -1,1 +1,6 @@
 /target/
+/target_temp/
+/node_modules/
+/extracted_cache/
+/temp/
+/manifests/
