@@ -3,12 +3,8 @@ use crate::store_ops::Outcome;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 use std::{
-    collections::HashMap,
-    fs,
-    io::Read,
-    path::{Path, PathBuf},
-    process::{Command, Stdio},
-    sync::{Mutex, OnceLock},
+    path::{Path},
+    sync::{Mutex},
 };
 use tauri::{Manager, State};
 
@@ -32,98 +28,6 @@ pub struct Reply<T: Serialize> {
 pub struct TagArg {
     name: String,
     color: String,
-}
-
-fn frame_cache() -> &'static Mutex<HashMap<String, String>> {
-    static CACHE: OnceLock<Mutex<HashMap<String, String>>> = OnceLock::new();
-    CACHE.get_or_init(|| Mutex::new(HashMap::new()))
-}
-
-fn hash_path(s: &str) -> String {
-    let mut h: u64 = 0xcbf29ce484222325;
-    for b in s.as_bytes() {
-        h ^= *b as u64;
-        h = h.wrapping_mul(0x100000001b3);
-    }
-    format!("{h:016x}")
-}
-
-fn extract_rgba_frame(path: &str) -> Result<String, String> {
-    let info = lentera_player::decoder::probe(path)?;
-    let size = info.frame_bytes(4);
-
-    let mut child = Command::new("ffmpeg")
-        .args(["-v", "error", "-ss", "0.1", "-i"])
-        .arg(path)
-        .args([
-            "-frames:v",
-            "1",
-            "-an",
-            "-f",
-            "rawvideo",
-            "-pix_fmt",
-            "rgba",
-            "-",
-        ])
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .map_err(|e| format!("ffmpeg gagal dijalankan: {e}"))?;
-
-    let mut stdout = child
-        .stdout
-        .take()
-        .ok_or("ffmpeg stdout tidak tersedia")?;
-    let mut buf = vec![0u8; size];
-    stdout
-        .read_exact(&mut buf)
-        .map_err(|e| format!("gagal baca frame rgba: {e}"))?;
-
-    let status = child
-        .wait()
-        .map_err(|e| format!("gagal tunggu ffmpeg: {e}"))?;
-    if !status.success() {
-        return Err("ffmpeg keluar dengan status error".into());
-    }
-
-    let dir = std::env::temp_dir().join("lentera_worship_frames");
-    fs::create_dir_all(&dir).map_err(|e| format!("gagal buat folder temp: {e}"))?;
-
-    let out_file = dir.join(format!(
-        "{}_{}x{}.rgba",
-        hash_path(path),
-        info.width,
-        info.height
-    ));
-    fs::write(&out_file, &buf).map_err(|e| format!("gagal tulis frame: {e}"))?;
-
-    Ok(out_file.to_string_lossy().into_owned())
-}
-
-#[tauri::command]
-pub async fn video_frame_preview(path: String) -> Result<String, String> {
-    if path.trim().is_empty() {
-        return Err("path kosong".into());
-    }
-    if let Ok(cache) = frame_cache().lock() {
-        if let Some(cached) = cache.get(&path) {
-            if PathBuf::from(cached).is_file() {
-                return Ok(cached.clone());
-            }
-        }
-    }
-
-    let target = path.clone();
-    let file_path = tauri::async_runtime::spawn_blocking(move || extract_rgba_frame(&target))
-        .await
-        .map_err(|e| e.to_string())??;
-
-    if let Ok(mut cache) = frame_cache().lock() {
-        cache.insert(path, file_path.clone());
-    }
-
-    Ok(file_path)
 }
 
 fn mutate<T: Serialize>(

@@ -27,6 +27,8 @@
         "enable": true,
         "scope": [
           "$APPDATA/**",
+          "$APPCACHE/**",
+          "$LOCALDATA/**",
           "$TEMP/**",
           "$DOWNLOAD/**",
           "$VIDEO/**",

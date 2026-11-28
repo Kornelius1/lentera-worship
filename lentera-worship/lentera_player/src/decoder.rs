@@ -44,7 +44,7 @@ fn parse_rate(s: &str) -> f64 {
         30.0
     }
 }
-
+    
 pub fn probe(path: &str) -> Result<ClipInfo, String> {
     let out = Command::new("ffprobe")
         .args([
