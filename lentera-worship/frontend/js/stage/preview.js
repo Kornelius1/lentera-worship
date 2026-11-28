@@ -4,7 +4,7 @@ import { $, clamp, debounce } from "../core/utils.js";
 import { state } from "../core/state.js";
 import { on } from "../core/events.js";
 import { toPayload } from "./audience.js";
-import { convertFileSrc } from "../core/tauri.js";
+import { convertFileSrc, invoke } from "../core/tauri.js";
 import { isBackgroundVisible } from "../../shared/background-state.js";
 import { loadOutput } from "../../shared/output-state.js";
 
@@ -102,6 +102,19 @@ function backgroundEl(bg) {
 
 const VALIGN = { top: "flex-start", middle: "center", bottom: "flex-end" };
 
+function alphaFrameEl(l) {
+  const img = document.createElement("img");
+  img.style.cssText = `position:absolute;inset:0;width:100%;height:100%;object-fit:${FIT[l.scale] || "contain"};display:block`;
+  if (l.path) {
+    invoke("video_frame_preview", { path: l.path })
+      .then((p) => {
+        img.src = convertFileSrc(p);
+      })
+      .catch(() => {});
+  }
+  return img;
+}
+
 function layerEl(l) {
   const el = document.createElement("div");
   const r = l.rect;
@@ -111,12 +124,16 @@ function layerEl(l) {
 
   if (l.kind === "video" || l.kind === "image") {
     if (!l.src) return null;
-    el.append(
-      mediaEl(l.kind, l.src, {
-        loop: l.looped,
-        fit: FIT[l.scale] || "contain",
-      }),
-    );
+    if (l.kind === "video" && l.alpha_mode != null) {
+      el.append(alphaFrameEl(l));
+    } else {
+      el.append(
+        mediaEl(l.kind, l.src, {
+          loop: l.looped,
+          fit: FIT[l.scale] || "contain",
+        }),
+      );
+    }
   } else if (l.kind === "color") {
     el.style.background = l.color || "transparent";
   } else if (l.kind === "text") {

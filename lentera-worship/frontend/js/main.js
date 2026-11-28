@@ -46,6 +46,7 @@ import "./shell/settings.js";
 import { loadOutput, saveOutput } from "../shared/output-state.js";
 import { emitPayload, toPayload } from "./stage/audience.js";
 import { openLaunchFile, initSessionTracking } from "./core/session.js";
+import { initNativeBridge } from "./stage/native-bridge.js";
 
 const applyOutputRatio = () => {
   const o = loadOutput();
@@ -109,5 +110,6 @@ fillAll();
 on("groups-changed", syncCamsSoon);
 on("lib-changed", syncCamsSoon);
 
+await initNativeBridge();
 await initSessionTracking();
 await openLaunchFile();
