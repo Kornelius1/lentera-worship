@@ -15,7 +15,7 @@ import {
   syncSettings,
   initBgZoom,
 } from "./bg-view.js";
-import { previewTile, air } from "./bg-actions.js";
+import { air } from "./bg-actions.js";
 import { initDropzone } from "./bg-dropzone.js";
 import { initBgKeys } from "./bg-keys.js";
 import { initBgMenu } from "./bg-menu.js";
@@ -36,10 +36,11 @@ export function initBackgroundPanel() {
   on("item-updated", (it) => applyTile(it));
 
   const items = () => G.selectedGroup()?.items || [];
+
   initGridNav($("bg-slides"), {
     sel: ".bgt",
     cur: () => items().findIndex((i) => i.id === ps.tileSel),
-    preview: (i) => previewTile(items()[i]),
+    preview: (i) => air(items()[i]),
     air: (i) => air(items()[i]),
   });
 
