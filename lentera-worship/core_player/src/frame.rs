@@ -24,15 +24,17 @@ pub fn run(path: &str, out: &str, premultiplied: bool) -> Result<(), String> {
     let decoder = Decoder::start(path, &info, 2)?;
     let plane = info.plane_bytes();
     let mut best: Option<(u64, Vec<u8>)> = None;
-    for n in 0..900 {
+    let target = (info.width as u64 * info.height as u64 / 7) * 4095 / 8;
+    for n in 0..240 {
         let Ok(buf) = decoder.frames.recv() else {
             break;
         };
-        if n % 5 != 0 {
+        if n % 8 != 0 {
             decoder.give_back(buf);
             continue;
         }
         let score = alpha_score(&buf, plane);
+        let enough = score >= target;
         match best.take() {
             Some((s, old)) if s >= score => {
                 decoder.give_back(buf);
@@ -43,6 +45,9 @@ pub fn run(path: &str, out: &str, premultiplied: bool) -> Result<(), String> {
                 best = Some((score, buf));
             }
             None => best = Some((score, buf)),
+        }
+        if enough {
+            break;
         }
     }
     let (_, buf) = best.ok_or("klip tidak menghasilkan frame")?;
