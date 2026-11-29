@@ -7,6 +7,8 @@ use tauri::Manager;
 
 use tauri::{AppHandle, Emitter, State};
 
+static FRAME_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 struct Running {
     child: Child,
     stdin: ChildStdin,
@@ -54,7 +56,7 @@ fn spawn(app: &AppHandle) -> Result<Running, String> {
     let mut cmd = Command::new(exe_path()?);
     cmd.stdin(Stdio::piped())
         .stdout(Stdio::piped())
-        .stderr(Stdio::null());
+        .stderr(Stdio::piped());
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -65,6 +67,17 @@ fn spawn(app: &AppHandle) -> Result<Running, String> {
         .map_err(|e| format!("gagal menjalankan pemutar: {e}"))?;
     let stdin = child.stdin.take().ok_or("stdin pemutar tidak tersedia")?;
     let stdout = child.stdout.take().ok_or("stdout pemutar tidak tersedia")?;
+    if let Some(stderr) = child.stderr.take() {
+        let h = app.clone();
+        std::thread::spawn(move || {
+            for line in BufReader::new(stderr).lines() {
+                let Ok(line) = line else {
+                    break;
+                };
+                let _ = h.emit("player-status", format!("error: {line}"));
+            }
+        });
+    }
     let handle = app.clone();
     std::thread::spawn(move || {
         for line in BufReader::new(stdout).lines() {
@@ -142,6 +155,7 @@ pub async fn video_frame_preview(app: AppHandle, path: String) -> Result<String,
     let exe = exe_path()?;
     let (src, dst) = (path.clone(), out.clone());
     let result = tauri::async_runtime::spawn_blocking(move || {
+        let _guard = FRAME_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let mut cmd = Command::new(exe);
         cmd.arg("--frame").arg(&src).arg(&dst);
         #[cfg(windows)]
