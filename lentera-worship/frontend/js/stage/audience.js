@@ -24,7 +24,12 @@ export function toPayload(slide) {
       const candidate = l.path && l.status === "OK" ? l.path : (l.src ?? null);
       const src =
         !candidate || isUrl(candidate) ? candidate : convertFileSrc(candidate);
-      return { ...l, src };
+      const isMov =
+        l.kind === "video" &&
+        typeof l.path === "string" &&
+        /\.mov$/i.test(l.path);
+      const alpha_mode = l.alpha_mode == null && isMov ? 0 : l.alpha_mode;
+      return { ...l, src, alpha_mode };
     });
   const firstMedia = layers.find((l) => l.src);
   return {
