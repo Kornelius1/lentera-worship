@@ -269,7 +269,6 @@ export function showGroupSlides(g) {
     g ? g.name : "",
   );
   syncCamsSoon();
-  
 }
 
 export function initSorter() {
@@ -278,7 +277,7 @@ export function initSorter() {
   initGridNav(grid, {
     sel: ".card",
     cur: () => state.activeIndex,
-    preview: (i) => showSlide(i, false),
+    preview: (i) => showSlide(i),
     air: (i) => showSlide(i),
   });
 
