@@ -411,46 +411,96 @@ impl Gpu {
         }
     }
 
+    fn write_draws(&self, items: &[DrawItem]) -> usize {
+        let count = items.len().min(MAX_DRAWS as usize);
+        if count == 0 {
+            return 0;
+        }
+        let mut data = vec![0u8; count * STRIDE as usize];
+        for (i, it) in items.iter().take(count).enumerate() {
+            let extra = match &it.kind {
+                Kind::Solid(c) => *c,
+                Kind::Video { mode, opacity, .. } => [*opacity, *mode as f32, 0.0, 0.0],
+                Kind::Image { opacity, .. } => [*opacity, 0.0, 0.0, 0.0],
+            };
+            let v: [f32; 16] = [
+                it.corners[0][0],
+                it.corners[0][1],
+                it.corners[1][0],
+                it.corners[1][1],
+                it.corners[2][0],
+                it.corners[2][1],
+                it.corners[3][0],
+                it.corners[3][1],
+                it.uv[0],
+                it.uv[1],
+                it.uv[2],
+                it.uv[3],
+                extra[0],
+                extra[1],
+                extra[2],
+                extra[3],
+            ];
+            let base = i * STRIDE as usize;
+            for (j, f) in v.iter().enumerate() {
+                data[base + j * 4..base + j * 4 + 4].copy_from_slice(&f.to_ne_bytes());
+            }
+        }
+        self.queue.write_buffer(&self.draw_buf, 0, &data);
+        count
+    }
+
+    fn draw_pass(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        view: &wgpu::TextureView,
+        scissor: (u32, u32, u32, u32),
+        items: &[DrawItem],
+        count: usize,
+    ) {
+        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: None,
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view,
+                resolve_target: None,
+                ops: wgpu::Operations {
+                    load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                    store: wgpu::StoreOp::Store,
+                },
+            })],
+            depth_stencil_attachment: None,
+            timestamp_writes: None,
+            occlusion_query_set: None,
+        });
+        pass.set_scissor_rect(scissor.0, scissor.1, scissor.2, scissor.3);
+        for (i, it) in items.iter().take(count).enumerate() {
+            let offset = (i as u64 * STRIDE) as u32;
+            match &it.kind {
+                Kind::Solid(_) => {
+                    pass.set_pipeline(&self.solid);
+                    pass.set_bind_group(0, &self.draw_group, &[offset]);
+                }
+                Kind::Video { tex, .. } => {
+                    pass.set_pipeline(&self.video);
+                    pass.set_bind_group(0, &self.draw_group, &[offset]);
+                    pass.set_bind_group(1, &tex.bind_group, &[]);
+                }
+                Kind::Image { tex, .. } => {
+                    pass.set_pipeline(&self.image);
+                    pass.set_bind_group(0, &self.draw_group, &[offset]);
+                    pass.set_bind_group(1, &tex.bind_group, &[]);
+                }
+            }
+            pass.draw(0..6, 0..1);
+        }
+    }
+
     pub fn render(
         &mut self,
         scissor: (u32, u32, u32, u32),
         items: &[DrawItem],
     ) -> Result<(), wgpu::SurfaceError> {
-        let count = items.len().min(MAX_DRAWS as usize);
-        if count > 0 {
-            let mut data = vec![0u8; count * STRIDE as usize];
-            for (i, it) in items.iter().take(count).enumerate() {
-                let extra = match &it.kind {
-                    Kind::Solid(c) => *c,
-                    Kind::Video { mode, opacity, .. } => [*opacity, *mode as f32, 0.0, 0.0],
-                    Kind::Image { opacity, .. } => [*opacity, 0.0, 0.0, 0.0],
-                };
-                let v: [f32; 16] = [
-                    it.corners[0][0],
-                    it.corners[0][1],
-                    it.corners[1][0],
-                    it.corners[1][1],
-                    it.corners[2][0],
-                    it.corners[2][1],
-                    it.corners[3][0],
-                    it.corners[3][1],
-                    it.uv[0],
-                    it.uv[1],
-                    it.uv[2],
-                    it.uv[3],
-                    extra[0],
-                    extra[1],
-                    extra[2],
-                    extra[3],
-                ];
-                let base = i * STRIDE as usize;
-                for (j, f) in v.iter().enumerate() {
-                    data[base + j * 4..base + j * 4 + 4].copy_from_slice(&f.to_ne_bytes());
-                }
-            }
-            self.queue.write_buffer(&self.draw_buf, 0, &data);
-        }
-
+        let count = self.write_draws(items);
         let frame = self.surface.get_current_texture()?;
         let view = frame
             .texture
@@ -458,45 +508,103 @@ impl Gpu {
         let mut encoder = self
             .device
             .create_command_encoder(&wgpu::CommandEncoderDescriptor { label: None });
-        {
-            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: None,
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: &view,
-                    resolve_target: None,
-                    ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
-                        store: wgpu::StoreOp::Store,
-                    },
-                })],
-                depth_stencil_attachment: None,
-                timestamp_writes: None,
-                occlusion_query_set: None,
-            });
-            pass.set_scissor_rect(scissor.0, scissor.1, scissor.2, scissor.3);
-            for (i, it) in items.iter().take(count).enumerate() {
-                let offset = (i as u64 * STRIDE) as u32;
-                match &it.kind {
-                    Kind::Solid(_) => {
-                        pass.set_pipeline(&self.solid);
-                        pass.set_bind_group(0, &self.draw_group, &[offset]);
-                    }
-                    Kind::Video { tex, .. } => {
-                        pass.set_pipeline(&self.video);
-                        pass.set_bind_group(0, &self.draw_group, &[offset]);
-                        pass.set_bind_group(1, &tex.bind_group, &[]);
-                    }
-                    Kind::Image { tex, .. } => {
-                        pass.set_pipeline(&self.image);
-                        pass.set_bind_group(0, &self.draw_group, &[offset]);
-                        pass.set_bind_group(1, &tex.bind_group, &[]);
-                    }
-                }
-                pass.draw(0..6, 0..1);
-            }
-        }
+        self.draw_pass(&mut encoder, &view, scissor, items, count);
         self.queue.submit(Some(encoder.finish()));
         frame.present();
+        Ok(())
+    }
+
+    pub fn render_offscreen(
+        &self,
+        w: u32,
+        h: u32,
+        scissor: (u32, u32, u32, u32),
+        items: &[DrawItem],
+        path: &str,
+    ) -> Result<(), String> {
+        let count = self.write_draws(items);
+        let extent = wgpu::Extent3d {
+            width: w,
+            height: h,
+            depth_or_array_layers: 1,
+        };
+        let tex = self.device.create_texture(&wgpu::TextureDescriptor {
+            label: None,
+            size: extent,
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: self.config.format,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+            view_formats: &[],
+        });
+        let view = tex.create_view(&wgpu::TextureViewDescriptor::default());
+        let bpr = (w * 4 + 255) / 256 * 256;
+        let buf = self.device.create_buffer(&wgpu::BufferDescriptor {
+            label: None,
+            size: (bpr * h) as u64,
+            usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let mut encoder = self
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor { label: None });
+        self.draw_pass(&mut encoder, &view, scissor, items, count);
+        encoder.copy_texture_to_buffer(
+            wgpu::TexelCopyTextureInfo {
+                texture: &tex,
+                mip_level: 0,
+                origin: wgpu::Origin3d::ZERO,
+                aspect: wgpu::TextureAspect::All,
+            },
+            wgpu::TexelCopyBufferInfo {
+                buffer: &buf,
+                layout: wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(bpr),
+                    rows_per_image: Some(h),
+                },
+            },
+            extent,
+        );
+        self.queue.submit(Some(encoder.finish()));
+        let slice = buf.slice(..);
+        let (tx, rx) = std::sync::mpsc::channel();
+        slice.map_async(wgpu::MapMode::Read, move |r| {
+            let _ = tx.send(r);
+        });
+        let _ = self.device.poll(wgpu::PollType::Wait);
+        rx.recv()
+            .map_err(|e| e.to_string())?
+            .map_err(|e| e.to_string())?;
+        let data = slice.get_mapped_range();
+        let bgr = matches!(
+            self.config.format,
+            wgpu::TextureFormat::Bgra8Unorm | wgpu::TextureFormat::Bgra8UnormSrgb
+        );
+        let mut rgb = Vec::with_capacity((w * h * 3) as usize);
+        for y in 0..h {
+            let start = (y * bpr) as usize;
+            let row = &data[start..start + (w * 4) as usize];
+            for p in row.chunks_exact(4) {
+                if bgr {
+                    rgb.extend_from_slice(&[p[2], p[1], p[0]]);
+                } else {
+                    rgb.extend_from_slice(&p[..3]);
+                }
+            }
+        }
+        drop(data);
+        buf.unmap();
+        let tmp = format!("{path}.tmp");
+        {
+            let file = std::fs::File::create(&tmp).map_err(|e| e.to_string())?;
+            let mut out = std::io::BufWriter::new(file);
+            image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 80)
+                .encode(&rgb, w, h, image::ExtendedColorType::Rgb8)
+                .map_err(|e| e.to_string())?;
+        }
+        let _ = std::fs::rename(&tmp, path);
         Ok(())
     }
 }
