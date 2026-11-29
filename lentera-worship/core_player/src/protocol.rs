@@ -108,15 +108,34 @@ pub struct Output {
 pub enum Cmd {
     SetSlide(Slide),
     Blank,
-    SetBackground { background: Option<Background> },
-    BackgroundVisible { visible: bool },
-    SetMessage { message: Option<Message> },
+    SetBackground {
+        background: Option<Background>,
+    },
+    BackgroundVisible {
+        visible: bool,
+    },
+    SetMessage {
+        message: Option<Message>,
+    },
     SetTransition(Transition),
     SetOutput(Output),
-    Monitor { index: usize },
-    Fullscreen { on: bool },
+    Monitor {
+        index: usize,
+    },
+    Fullscreen {
+        on: bool,
+    },
     Quit,
-    Show { on: bool },
+    Show {
+        on: bool,
+    },
+    Preview {
+        on: bool,
+        w: u32,
+        h: u32,
+        path: String,
+        fps: u32,
+    },
 }
 
 fn yes() -> bool {
