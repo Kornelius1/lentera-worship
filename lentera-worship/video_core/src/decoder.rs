@@ -87,14 +87,7 @@ impl Ff {
                 return Err(format!("avformat_find_stream_info gagal, kode {r}"));
             }
             let video_type = std::mem::transmute::<i32, ffi::AVMediaType>(0);
-            let idx = ffi::av_find_best_stream(
-                ff.ctx,
-                video_type,
-                -1,
-                -1,
-                std::ptr::null_mut(),
-                0,
-            );
+            let idx = ffi::av_find_best_stream(ff.ctx, video_type, -1, -1, std::ptr::null_mut(), 0);
             if idx < 0 {
                 return Err("stream video tidak ditemukan".to_string());
             }
@@ -316,6 +309,138 @@ impl Decoder {
 }
 
 impl Drop for Decoder {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Relaxed);
+    }
+}
+
+impl ClipInfo {
+    pub fn rgba_bytes(&self) -> usize {
+        self.width as usize * self.height as usize * 4
+    }
+}
+
+struct Sws(*mut ffi::SwsContext);
+
+impl Drop for Sws {
+    fn drop(&mut self) {
+        unsafe {
+            if !self.0.is_null() {
+                ffi::sws_freeContext(self.0);
+            }
+        }
+    }
+}
+
+unsafe fn deliver_rgba(
+    frame: *mut ffi::AVFrame,
+    info: &ClipInfo,
+    sws: &mut Sws,
+    tx: &SyncSender<Vec<u8>>,
+    reuse: &Receiver<Vec<u8>>,
+    stop: &AtomicBool,
+) -> bool {
+    if stop.load(Ordering::Relaxed) {
+        return false;
+    }
+    let size = info.rgba_bytes();
+    let mut buf = reuse.try_recv().unwrap_or_else(|_| vec![0u8; size]);
+    if buf.len() != size {
+        buf.resize(size, 0);
+    }
+    let fmt = std::mem::transmute::<i32, ffi::AVPixelFormat>((*frame).format);
+    sws.0 = ffi::sws_getCachedContext(
+        sws.0,
+        (*frame).width,
+        (*frame).height,
+        fmt,
+        info.width as i32,
+        info.height as i32,
+        ffi::AVPixelFormat::RGBA,
+        2,
+        std::ptr::null_mut(),
+        std::ptr::null_mut(),
+        std::ptr::null(),
+    );
+    if sws.0.is_null() {
+        return false;
+    }
+    let dst: [*mut u8; 4] = [
+        buf.as_mut_ptr(),
+        std::ptr::null_mut(),
+        std::ptr::null_mut(),
+        std::ptr::null_mut(),
+    ];
+    let dst_stride: [i32; 4] = [info.width as i32 * 4, 0, 0, 0];
+    let src = (*frame).data.as_ptr() as *const *const u8;
+    let rows = ffi::sws_scale(
+        sws.0,
+        src,
+        (*frame).linesize.as_ptr(),
+        0,
+        (*frame).height,
+        dst.as_ptr(),
+        dst_stride.as_ptr(),
+    );
+    if rows <= 0 {
+        return false;
+    }
+    tx.send(buf).is_ok()
+}
+
+pub struct RgbaDecoder {
+    pub frames: Receiver<Vec<u8>>,
+    recycle: Sender<Vec<u8>>,
+    stop: Arc<AtomicBool>,
+}
+
+impl RgbaDecoder {
+    pub fn start(path: &str, info: &ClipInfo, depth: usize) -> Result<Self, String> {
+        let (tx, frames) = sync_channel::<Vec<u8>>(depth);
+        let (recycle, reuse) = channel::<Vec<u8>>();
+        let (ready_tx, ready_rx) = channel::<Result<(), String>>();
+        let stop = Arc::new(AtomicBool::new(false));
+        let stop_thread = stop.clone();
+        let path = path.to_string();
+        let info = info.clone();
+        thread::spawn(move || {
+            let mut ff = match Ff::open(&path) {
+                Ok(f) => {
+                    let _ = ready_tx.send(Ok(()));
+                    f
+                }
+                Err(e) => {
+                    let _ = ready_tx.send(Err(e));
+                    return;
+                }
+            };
+            let mut sws = Sws(std::ptr::null_mut());
+            let result = unsafe {
+                ff.run(true, |frame| {
+                    deliver_rgba(frame, &info, &mut sws, &tx, &reuse, &stop_thread)
+                })
+            };
+            if let Err(e) = result {
+                eprintln!("decoder berhenti: {e}");
+            }
+        });
+        match ready_rx.recv() {
+            Ok(Ok(())) => Ok(Self {
+                frames,
+                recycle,
+                stop,
+            }),
+            Ok(Err(e)) => Err(e),
+            Err(_) => Err("thread decoder berhenti sebelum siap".to_string()),
+        }
+    }
+
+    pub fn give_back(&self, buf: Vec<u8>) {
+        let _ = self.recycle.send(buf);
+    }
+}
+
+impl Drop for RgbaDecoder {
     fn drop(&mut self) {
         self.stop.store(true, Ordering::Relaxed);
     }

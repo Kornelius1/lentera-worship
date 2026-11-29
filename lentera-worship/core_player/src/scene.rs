@@ -3,7 +3,7 @@ use crate::renderer::{DrawItem, Gpu, ImageTex, Kind, VideoTex};
 use std::collections::{HashMap, HashSet};
 use std::sync::mpsc::TryRecvError;
 use std::time::Instant;
-use video_core::Decoder;
+use video_core::{Decoder, RgbaDecoder};
 
 #[derive(Clone, Copy)]
 enum Fit {
@@ -69,6 +69,57 @@ impl VideoLayer {
     }
 }
 
+struct RgbaLayer {
+    tex: ImageTex,
+    decoder: RgbaDecoder,
+    fps: f64,
+    started: Option<Instant>,
+    pulled: u64,
+    size: (f32, f32),
+}
+
+impl RgbaLayer {
+    fn open(gpu: &Gpu, path: &str) -> Result<Self, String> {
+        let info = video_core::probe(path)?;
+        let decoder = RgbaDecoder::start(path, &info, 3)?;
+        let blank = vec![0u8; info.rgba_bytes()];
+        Ok(Self {
+            tex: gpu.new_image_tex(info.width, info.height, &blank),
+            decoder,
+            fps: if info.fps > 0.0 { info.fps } else { 25.0 },
+            started: None,
+            pulled: 0,
+            size: (info.width as f32, info.height as f32),
+        })
+    }
+
+    fn advance(&mut self, gpu: &Gpu) {
+        let due = match self.started {
+            Some(t) => (t.elapsed().as_secs_f64() * self.fps) as u64,
+            None => 0,
+        };
+        let mut latest: Option<Vec<u8>> = None;
+        while self.pulled <= due {
+            match self.decoder.frames.try_recv() {
+                Ok(buf) => {
+                    self.pulled += 1;
+                    if self.started.is_none() {
+                        self.started = Some(Instant::now());
+                    }
+                    if let Some(old) = latest.replace(buf) {
+                        self.decoder.give_back(old);
+                    }
+                }
+                Err(_) => break,
+            }
+        }
+        if let Some(buf) = latest {
+            gpu.upload_image(&self.tex, &buf);
+            self.decoder.give_back(buf);
+        }
+    }
+}
+
 pub struct Scene {
     out: (u32, u32),
     slide: Option<Slide>,
@@ -77,6 +128,7 @@ pub struct Scene {
     bg: Option<Background>,
     bg_visible: bool,
     images: HashMap<String, ImageTex>,
+    bg_video: Option<(String, RgbaLayer)>,
 }
 
 fn parse_color(s: &str) -> Option<[f32; 4]> {
@@ -205,6 +257,7 @@ impl Scene {
             bg: None,
             bg_visible: true,
             images: HashMap::new(),
+            bg_video: None,
         }
     }
 
@@ -215,12 +268,29 @@ impl Scene {
     }
 
     pub fn set_background(&mut self, gpu: &Gpu, bg: Option<Background>) {
+        let mut want_video: Option<String> = None;
         if let Some(b) = &bg {
+            let gif = b.src.to_ascii_lowercase().ends_with(".gif");
             match b.kind.as_str() {
                 "color" => {}
+                "video" => want_video = Some(b.src.clone()),
+                "image" if gif => want_video = Some(b.src.clone()),
                 "image" => self.ensure_image(gpu, &b.src),
                 other => println!("info: latar {other} belum didukung"),
             }
+        }
+        match want_video {
+            Some(p) => {
+                let same = matches!(&self.bg_video, Some((k, _)) if *k == p);
+                if !same {
+                    self.bg_video = None;
+                    match RgbaLayer::open(gpu, &p) {
+                        Ok(v) => self.bg_video = Some((p, v)),
+                        Err(e) => println!("error: {e}"),
+                    }
+                }
+            }
+            None => self.bg_video = None,
         }
         self.bg = bg;
         self.prune_images();
@@ -238,7 +308,7 @@ impl Scene {
     }
 
     pub fn has_video(&self) -> bool {
-        !self.pool.is_empty()
+        !self.pool.is_empty() || self.bg_video.is_some()
     }
 
     pub fn set_slide(&mut self, gpu: &Gpu, mut slide: Slide) {
@@ -311,6 +381,9 @@ impl Scene {
     }
 
     pub fn advance(&mut self, gpu: &Gpu) {
+        if let Some((_, v)) = self.bg_video.as_mut() {
+            v.advance(gpu);
+        }
         for v in self.pool.values_mut() {
             v.advance(gpu);
         }
@@ -348,6 +421,21 @@ impl Scene {
                             kind: Kind::Solid(premul(c, b.opacity)),
                         });
                     }
+                } else if let Some((_, v)) = self.bg_video.as_ref().filter(|kv| kv.0 == b.src) {
+                    let fit = if b.scale.as_deref() == Some("fit") {
+                        Fit::Contain
+                    } else {
+                        Fit::Cover
+                    };
+                    let (bx, uv) = fit_box(fit, [0.0, 0.0, ow, oh], v.size);
+                    items.push(DrawItem {
+                        corners: full(bx),
+                        uv,
+                        kind: Kind::Image {
+                            tex: &v.tex,
+                            opacity: b.opacity.clamp(0.0, 1.0),
+                        },
+                    });
                 } else if b.kind == "image" {
                     if let Some(t) = self.images.get(&b.src) {
                         let fit = if b.scale.as_deref() == Some("fit") {
@@ -458,6 +546,7 @@ impl Scene {
             .max(1);
         (items, (sx, sy, sw, sh))
     }
+
     fn ensure_image(&mut self, gpu: &Gpu, path: &str) {
         if self.images.contains_key(path) {
             return;
