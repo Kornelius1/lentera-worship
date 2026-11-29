@@ -19,6 +19,7 @@ const state = {
   bgVisible: true,
   message: null,
   slide: null,
+  preview: null,
 };
 
 let chain = Promise.resolve();
@@ -27,6 +28,7 @@ const out = (o) => JSON.stringify(o);
 
 function snapshot() {
   const lines = [out({ cmd: "show", on: state.shown })];
+  if (state.preview) lines.push(out({ cmd: "preview", ...state.preview }));
   if (state.output) lines.push(out({ cmd: "set_output", ...state.output }));
   if (state.transition)
     lines.push(out({ cmd: "set_transition", ...state.transition }));
@@ -117,4 +119,15 @@ export async function initNativeBridge() {
       console.log("player:", line);
     }
   });
+}
+
+export async function nativePreview(on, width = 480, fps = 12) {
+  const t = tauri();
+  const dir = await t.path.tempDir();
+  const path = await t.path.join(dir, "lentera-preview.jpg");
+  const o = state.output || { w: 1920, h: 1080 };
+  const h = Math.max(2, Math.round((width * o.h) / o.w / 2) * 2);
+  state.preview = { on, w: width, h, path, fps };
+  await enqueue([out({ cmd: "preview", ...state.preview })]);
+  return state.preview;
 }
