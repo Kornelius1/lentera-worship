@@ -4,6 +4,7 @@ import { $, clamp, debounce } from "../core/utils.js";
 import { state } from "../core/state.js";
 import { on } from "../core/events.js";
 import { toPayload } from "./audience.js";
+import { nativePreview } from "./native-bridge.js";
 import { convertFileSrc, invoke } from "../core/tauri.js";
 import { isBackgroundVisible } from "../../shared/background-state.js";
 import { loadOutput } from "../../shared/output-state.js";
@@ -351,7 +352,45 @@ function applyVideoPrefs() {
   }
 }
 
+let nativeImg = null;
+let nativeOn = false;
+let frameSeq = 0;
+
+function showFrame(path, n) {
+  if (!nativeImg) return;
+  const url = convertFileSrc(path) + "?v=" + n;
+  const next = new Image();
+  next.onload = () => {
+    if (n >= frameSeq) {
+      frameSeq = n;
+      nativeImg.src = url;
+      nativeImg.style.visibility = "visible";
+    }
+  };
+  next.src = url;
+}
+
+async function startNativePreview() {
+  const out = loadOutput();
+  pvHost.style.aspectRatio = `${out.w} / ${out.h}`;
+  nativeImg = document.createElement("img");
+  nativeImg.style.cssText =
+    "position:absolute;inset:0;width:100%;height:100%;object-fit:contain;visibility:hidden;z-index:5;pointer-events:none";
+  pvHost.replaceChildren(nativeImg);
+  stage = null;
+  nativeOn = true;
+  const cfg = await nativePreview(true);
+  await window.__TAURI__.event.listen("player-status", (e) => {
+    const line = String(e.payload ?? "");
+    if (line.startsWith("frame: ")) showFrame(cfg.path, Number(line.slice(7)));
+  });
+}
+
 export function renderPreview({ keep = false } = {}) {
+  if (nativeOn) {
+    pvUi();
+    return;
+  }
   const prev = keep
     ? { times: pvVideos().map((v) => v.currentTime), dir: pv.dir }
     : null;
@@ -392,6 +431,7 @@ export const renderPreviewSoon = debounce(
 );
 
 export function refreshPreviewBackground() {
+  if (nativeOn) return;
   const slide = state.slides[state.activeIndex];
   if (!stage) return renderPreview();
   pvHost.classList.toggle("empty", !slide && !bgNow());
@@ -449,7 +489,9 @@ export function initPreview() {
   on("slide:shown", () => renderPreview());
   on("blank:changed", () => renderPreview({ keep: true }));
   pvUi();
-  window.__TAURI__.event.listen("output-changed", () =>
-    renderPreview({ keep: true }),
-  );
+  window.__TAURI__.event.listen("output-changed", () => {
+    renderPreview({ keep: true });
+    if (nativeOn) nativePreview(true);
+  });
+  startNativePreview().catch((err) => console.error("preview native:", err));
 }
