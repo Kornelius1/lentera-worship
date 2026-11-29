@@ -13,7 +13,7 @@ pub struct VideoTex {
 }
 
 pub struct ImageTex {
-    _texture: wgpu::Texture,
+    texture: wgpu::Texture,
     bind_group: wgpu::BindGroup,
     pub size: (f32, f32),
 }
@@ -405,7 +405,7 @@ impl Gpu {
             ],
         });
         ImageTex {
-            _texture: texture,
+            texture: texture,
             bind_group,
             size: (w as f32, h as f32),
         }
@@ -606,5 +606,32 @@ impl Gpu {
         }
         let _ = std::fs::rename(&tmp, path);
         Ok(())
+    }
+
+    pub fn upload_image(&self, tex: &ImageTex, rgba: &[u8]) {
+        let w = tex.size.0 as u32;
+        let h = tex.size.1 as u32;
+        if rgba.len() < (w * h * 4) as usize {
+            return;
+        }
+        self.queue.write_texture(
+            wgpu::TexelCopyTextureInfo {
+                texture: &tex.texture,
+                mip_level: 0,
+                origin: wgpu::Origin3d::ZERO,
+                aspect: wgpu::TextureAspect::All,
+            },
+            rgba,
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(4 * w),
+                rows_per_image: Some(h),
+            },
+            wgpu::Extent3d {
+                width: w,
+                height: h,
+                depth_or_array_layers: 1,
+            },
+        );
     }
 }
