@@ -16,7 +16,6 @@ export const selectTile = (it) => {
 };
 
 export const previewTile = (it) => {
-  selectTile(it);
   state.bgPreview = toBg(it);
   refreshPreviewBackground();
 };
