@@ -1,4 +1,5 @@
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use winit::application::ApplicationHandler;
 use winit::dpi::LogicalSize;
@@ -14,6 +15,15 @@ pub enum Command {
     Proto(Cmd),
 }
 
+struct PreviewCfg {
+    w: u32,
+    h: u32,
+    path: String,
+    interval: Duration,
+    next: Instant,
+    seq: u64,
+}
+
 pub struct App {
     window: Option<Arc<Window>>,
     gpu: Option<Gpu>,
@@ -21,6 +31,7 @@ pub struct App {
     fullscreen: bool,
     monitor: usize,
     shown: bool,
+    preview: Option<PreviewCfg>,
 }
 
 impl App {
@@ -32,6 +43,7 @@ impl App {
             fullscreen: false,
             monitor: 0,
             shown: false,
+            preview: None,
         }
     }
 
@@ -85,10 +97,49 @@ impl App {
                 }
             }
             Cmd::Quit => event_loop.exit(),
+            Cmd::Preview {
+                on,
+                w,
+                h,
+                path,
+                fps,
+            } => {
+                self.preview = if on && w > 0 && h > 0 {
+                    Some(PreviewCfg {
+                        w,
+                        h,
+                        path,
+                        interval: Duration::from_millis(1000 / fps.clamp(1, 30) as u64),
+                        next: Instant::now(),
+                        seq: 0,
+                    })
+                } else {
+                    None
+                };
+            }
+        }
+        if let Some(p) = self.preview.as_mut() {
+            p.next = Instant::now();
         }
         if let Some(w) = &self.window {
             w.request_redraw();
         }
+    }
+
+    fn render_preview(&mut self) {
+        let (Some(gpu), Some(p)) = (self.gpu.as_ref(), self.preview.as_mut()) else {
+            return;
+        };
+        self.scene.advance(gpu);
+        let (items, scissor) = self.scene.build_items(p.w, p.h);
+        match gpu.render_offscreen(p.w, p.h, scissor, &items, &p.path) {
+            Ok(()) => {
+                p.seq += 1;
+                println!("frame: {}", p.seq);
+            }
+            Err(e) => println!("error: {e}"),
+        }
+        p.next = Instant::now() + p.interval;
     }
 }
 
@@ -162,11 +213,19 @@ impl ApplicationHandler<Command> for App {
     }
 
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
+        let due = self.preview.as_ref().map(|p| p.next);
+        if let Some(t) = due {
+            if Instant::now() >= t {
+                self.render_preview();
+            }
+        }
         if self.shown && self.scene.has_video() {
             event_loop.set_control_flow(ControlFlow::Poll);
             if let Some(w) = &self.window {
                 w.request_redraw();
             }
+        } else if let Some(p) = &self.preview {
+            event_loop.set_control_flow(ControlFlow::WaitUntil(p.next));
         } else {
             event_loop.set_control_flow(ControlFlow::Wait);
         }
