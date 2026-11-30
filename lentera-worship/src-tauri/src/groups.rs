@@ -1,16 +1,21 @@
 use serde::{Deserialize, Serialize};
-use std::{path::Path};
+use std::path::Path;
 
-fn yes() -> bool { true }
-fn fill() -> String { "fill".into() }
-fn one() -> f32 { 1.0 }
-
+fn yes() -> bool {
+    true
+}
+fn fill() -> String {
+    "fill".into()
+}
+fn one() -> f32 {
+    1.0
+}
 
 #[derive(Serialize, Deserialize, Clone)]
 pub struct Item {
     pub id: String,
     pub src: String,
-    pub kind: String, 
+    pub kind: String,
     #[serde(default)]
     pub text: String,
     #[serde(default)]
@@ -57,23 +62,33 @@ mod tests {
     use super::*;
     use std::fs;
 
-       #[test]
+    #[test]
     fn roundtrip_and_missing() {
         let dir = std::env::temp_dir().join("pc_groups_test");
         let _ = fs::remove_dir_all(&dir);
         assert!(load(&dir, "t.json").is_none());
 
         let mut extra = serde_json::Map::new();
-        extra.insert("input".into(), serde_json::json!({ "media": "video", "name": "Cam" }));
+        extra.insert(
+            "input".into(),
+            serde_json::json!({ "media": "video", "name": "Cam" }),
+        );
 
         let store = Store {
             groups: vec![Group {
                 id: "g".into(),
                 name: "Natal".into(),
                 items: vec![Item {
-                    id: "i".into(), src: "input://video/x".into(), kind: "input".into(),
-                    text: String::new(), label: String::new(),
-                    looped: false, mute: false, scale: "fit".into(), opacity: 0.6, added: 0,
+                    id: "i".into(),
+                    src: "input://video/x".into(),
+                    kind: "input".into(),
+                    text: String::new(),
+                    label: String::new(),
+                    looped: false,
+                    mute: false,
+                    scale: "fit".into(),
+                    opacity: 0.6,
+                    added: 0,
                     extra,
                 }],
             }],

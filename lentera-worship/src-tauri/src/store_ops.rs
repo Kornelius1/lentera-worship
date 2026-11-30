@@ -1,6 +1,6 @@
 use crate::groups::{Group, Item, Store};
 use serde::Serialize;
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const VIDEO: [&str; 5] = ["mp4", "mov", "m4v", "webm", "mkv"];
@@ -8,7 +8,10 @@ const IMAGE: [&str; 6] = ["png", "jpg", "jpeg", "gif", "webp", "bmp"];
 const AUDIO: [&str; 6] = ["mp3", "wav", "m4a", "ogg", "flac", "aac"];
 
 pub fn now_ms() -> u64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0)
 }
 pub fn new_id() -> String {
     uuid::Uuid::new_v4().to_string()
@@ -32,7 +35,13 @@ pub fn kind_of(path: &str) -> Option<&'static str> {
 
 /// Padanan `libKindOf`: video/image/audio, selain itu "file".
 pub fn lib_kind_of(path: &str) -> &'static str {
-    kind_of(path).unwrap_or_else(|| if AUDIO.contains(&ext(path).as_str()) { "audio" } else { "file" })
+    kind_of(path).unwrap_or_else(|| {
+        if AUDIO.contains(&ext(path).as_str()) {
+            "audio"
+        } else {
+            "file"
+        }
+    })
 }
 
 #[derive(Debug, PartialEq, Serialize)]
@@ -72,7 +81,13 @@ impl Item {
 
     /// Padanan `itemName`.
     pub fn name(&self) -> String {
-        let non_empty = |s: &str| if s.is_empty() { None } else { Some(s.to_string()) };
+        let non_empty = |s: &str| {
+            if s.is_empty() {
+                None
+            } else {
+                Some(s.to_string())
+            }
+        };
         match self.kind.as_str() {
             "color" => self.src.clone(),
             "input" => self
@@ -83,9 +98,15 @@ impl Item {
                 .and_then(non_empty)
                 .or_else(|| non_empty(&self.label))
                 .unwrap_or_else(|| "Input".into()),
-            "text" | "slide" => non_empty(&self.label)
-                .unwrap_or_else(|| self.text.chars().take(30).collect()),
-            _ => self.src.rsplit(|c| c == '/' || c == '\\').next().unwrap_or("").to_string(),
+            "text" | "slide" => {
+                non_empty(&self.label).unwrap_or_else(|| self.text.chars().take(30).collect())
+            }
+            _ => self
+                .src
+                .rsplit(|c| c == '/' || c == '\\')
+                .next()
+                .unwrap_or("")
+                .to_string(),
         }
     }
 
@@ -103,7 +124,11 @@ impl Store {
     }
 
     pub fn create_group(&mut self, name: &str) -> Group {
-        let g = Group { id: new_id(), name: name.to_string(), items: vec![] };
+        let g = Group {
+            id: new_id(),
+            name: name.to_string(),
+            items: vec![],
+        };
         self.groups.push(g.clone());
         g
     }
@@ -127,10 +152,16 @@ impl Store {
 
     /// `any_kind` true = library (audio/file ikut), false = background (hanya video/image).
     pub fn add_files(&mut self, gid: &str, paths: &[String], any_kind: bool) -> usize {
-        let Some(g) = self.group_mut(gid) else { return 0 };
+        let Some(g) = self.group_mut(gid) else {
+            return 0;
+        };
         let mut n = 0;
         for p in paths {
-            let kind = if any_kind { Some(lib_kind_of(p)) } else { kind_of(p) };
+            let kind = if any_kind {
+                Some(lib_kind_of(p))
+            } else {
+                kind_of(p)
+            };
             let Some(kind) = kind else { continue };
             let mut it = Item::base();
             it.src = p.clone();
@@ -146,7 +177,10 @@ impl Store {
 
     pub fn add_input(&mut self, gid: &str, cfg: Value) -> Option<Item> {
         let g = self.group_mut(gid)?;
-        let media = cfg.get("media").and_then(|m| m.as_str()).unwrap_or("undefined");
+        let media = cfg
+            .get("media")
+            .and_then(|m| m.as_str())
+            .unwrap_or("undefined");
         let mut it = Item::base();
         it.kind = "input".into();
         it.src = format!("input://{media}/{}", new_id());
@@ -166,9 +200,18 @@ impl Store {
     }
 
     /// Hapus slide lama dengan `origin` sama, lalu tambahkan yang baru.
-    pub fn replace_slides(&mut self, gid: &str, origin: &str, slides: Vec<Map<String, Value>>) -> usize {
-        let Some(g) = self.group_mut(gid) else { return 0 };
-        g.items.retain(|x| !(x.kind == "slide" && x.extra.get("origin").and_then(|o| o.as_str()) == Some(origin)));
+    pub fn replace_slides(
+        &mut self,
+        gid: &str,
+        origin: &str,
+        slides: Vec<Map<String, Value>>,
+    ) -> usize {
+        let Some(g) = self.group_mut(gid) else {
+            return 0;
+        };
+        g.items.retain(|x| {
+            !(x.kind == "slide" && x.extra.get("origin").and_then(|o| o.as_str()) == Some(origin))
+        });
         let mut n = 0;
         for s in slides {
             let mut patch = s;
@@ -183,12 +226,16 @@ impl Store {
     }
 
     pub fn set_tag(&mut self, gid: &str, iid: &str, tag: Option<(String, String)>) -> bool {
-        let Some(it) = self.group_mut(gid).and_then(|g| g.items.iter_mut().find(|x| x.id == iid)) else {
+        let Some(it) = self
+            .group_mut(gid)
+            .and_then(|g| g.items.iter_mut().find(|x| x.id == iid))
+        else {
             return false;
         };
         match tag {
             Some((name, color)) => {
-                it.extra.insert("tag".into(), json!({ "name": name, "color": color }));
+                it.extra
+                    .insert("tag".into(), json!({ "name": name, "color": color }));
             }
             None => {
                 it.extra.remove("tag");
@@ -198,8 +245,12 @@ impl Store {
     }
 
     pub fn update_item(&mut self, gid: &str, iid: &str, patch: &Map<String, Value>) -> bool {
-        let Some(g) = self.group_mut(gid) else { return false };
-        let Some(pos) = g.items.iter().position(|x| x.id == iid) else { return false };
+        let Some(g) = self.group_mut(gid) else {
+            return false;
+        };
+        let Some(pos) = g.items.iter().position(|x| x.id == iid) else {
+            return false;
+        };
         match g.items[pos].merged(patch) {
             Some(new) => {
                 g.items[pos] = new;
@@ -211,8 +262,12 @@ impl Store {
 
     /// Salin item ke grup ini. Mengembalikan (hasil, item baru).
     pub fn copy_in(&mut self, gid: &str, incoming: &Map<String, Value>) -> (Outcome, Option<Item>) {
-        let Some(g) = self.group_mut(gid) else { return (Outcome::NotFound, None) };
-        let Some(mut cand) = Item::base().merged(incoming) else { return (Outcome::NotFound, None) };
+        let Some(g) = self.group_mut(gid) else {
+            return (Outcome::NotFound, None);
+        };
+        let Some(mut cand) = Item::base().merged(incoming) else {
+            return (Outcome::NotFound, None);
+        };
         if g.items.iter().any(|x| x.same(&cand)) {
             return (Outcome::Dup, None);
         }
@@ -223,7 +278,9 @@ impl Store {
     }
 
     pub fn remove_item(&mut self, gid: &str, iid: &str) -> bool {
-        let Some(g) = self.group_mut(gid) else { return false };
+        let Some(g) = self.group_mut(gid) else {
+            return false;
+        };
         let before = g.items.len();
         g.items.retain(|x| x.id != iid);
         g.items.len() != before
@@ -242,7 +299,11 @@ impl Store {
         let Some(pos) = self.groups[fi].items.iter().position(|x| x.id == iid) else {
             return Outcome::NotFound;
         };
-        if self.groups[ti].items.iter().any(|x| x.same(&self.groups[fi].items[pos])) {
+        if self.groups[ti]
+            .items
+            .iter()
+            .any(|x| x.same(&self.groups[fi].items[pos]))
+        {
             return Outcome::Dup;
         }
         let it = self.groups[fi].items.remove(pos);
@@ -254,7 +315,9 @@ impl Store {
         if !matches!(by, "name" | "kind" | "added") {
             return false;
         }
-        let Some(g) = self.group_mut(gid) else { return false };
+        let Some(g) = self.group_mut(gid) else {
+            return false;
+        };
         let by_name = |a: &Item, b: &Item| natord::compare_ignore_case(&a.name(), &b.name());
         g.items.sort_by(|a, b| {
             let o = match by {
@@ -289,7 +352,11 @@ mod tests {
     #[test]
     fn add_files_skips_dups_and_unknown() {
         let (mut s, gid) = store_with_group();
-        let paths = vec!["C:\\a\\x.MP4".to_string(), "C:\\a\\x.MP4".into(), "doc.txt".into()];
+        let paths = vec![
+            "C:\\a\\x.MP4".to_string(),
+            "C:\\a\\x.MP4".into(),
+            "doc.txt".into(),
+        ];
         assert_eq!(s.add_files(&gid, &paths, false), 1); // dup dan .txt dilewati
         assert_eq!(s.add_files(&gid, &["doc.txt".to_string()], true), 1); // library: jadi "file"
     }
@@ -307,7 +374,10 @@ mod tests {
     #[test]
     fn sort_is_natural_and_desc_reverses() {
         let (mut s, gid) = store_with_group();
-        let p: Vec<String> = ["f10.png", "f2.png", "F1.png"].iter().map(|x| x.to_string()).collect();
+        let p: Vec<String> = ["f10.png", "f2.png", "F1.png"]
+            .iter()
+            .map(|x| x.to_string())
+            .collect();
         s.add_files(&gid, &p, true);
         s.sort_group(&gid, "name", false);
         let names: Vec<_> = s.groups[0].items.iter().map(|i| i.name()).collect();
@@ -336,14 +406,20 @@ mod tests {
     fn update_and_tag_and_copy_in() {
         let (mut s, gid) = store_with_group();
         let it = s.add_blank(&gid, "Kosong").unwrap();
-        let patch = json!({ "slide": { "content": "hai" } }).as_object().unwrap().clone();
+        let patch = json!({ "slide": { "content": "hai" } })
+            .as_object()
+            .unwrap()
+            .clone();
         assert!(s.update_item(&gid, &it.id, &patch));
         assert_eq!(s.groups[0].items[0].extra["slide"]["content"], "hai");
         assert!(s.set_tag(&gid, &it.id, Some(("Chorus".into(), "#d32f2f".into()))));
         assert!(s.set_tag(&gid, &it.id, None));
         assert!(!s.groups[0].items[0].extra.contains_key("tag"));
 
-        let inc = json!({ "kind": "image", "src": "p.png" }).as_object().unwrap().clone();
+        let inc = json!({ "kind": "image", "src": "p.png" })
+            .as_object()
+            .unwrap()
+            .clone();
         assert_eq!(s.copy_in(&gid, &inc).0, Outcome::Ok);
         assert_eq!(s.copy_in(&gid, &inc).0, Outcome::Dup);
     }

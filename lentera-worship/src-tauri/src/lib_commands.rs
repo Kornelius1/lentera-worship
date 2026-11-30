@@ -1,11 +1,8 @@
 use crate::groups::{self, Group, Item, Store};
 use crate::store_ops::Outcome;
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Map, Value};
-use std::{
-    path::{Path},
-    sync::{Mutex},
-};
+use serde_json::{Map, Value, json};
+use std::{path::Path, sync::Mutex};
 use tauri::{Manager, State};
 
 const FILE: &str = "library.json";

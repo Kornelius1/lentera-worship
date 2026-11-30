@@ -3,7 +3,7 @@ mod style;
 mod tables;
 
 #[allow(unused_imports)]
-pub(super) use style::{parse_rtf_style, RtfAlign};
+pub(super) use style::{RtfAlign, parse_rtf_style};
 
 fn cp1252(b: u8) -> char {
     match b {
@@ -129,8 +129,9 @@ pub(super) fn rtf_to_text(s: &[u8]) -> String {
                                             0xD800..=0xDBFF => pending_hi = Some(cp),
                                             0xDC00..=0xDFFF => {
                                                 if let Some(hi) = pending_hi.take() {
-                                                    let full =
-                                                        0x10000 + ((hi - 0xD800) << 10) + (cp - 0xDC00);
+                                                    let full = 0x10000
+                                                        + ((hi - 0xD800) << 10)
+                                                        + (cp - 0xDC00);
                                                     if let Some(ch) = char::from_u32(full) {
                                                         out.push(ch);
                                                     }
@@ -144,7 +145,8 @@ pub(super) fn rtf_to_text(s: &[u8]) -> String {
                                         }
                                         // lewati `uc` unit fallback
                                         for _ in 0..uc {
-                                            if i + 3 < s.len() && s[i] == b'\\' && s[i + 1] == b'\'' {
+                                            if i + 3 < s.len() && s[i] == b'\\' && s[i + 1] == b'\''
+                                            {
                                                 i += 4;
                                             } else if i < s.len() {
                                                 i += 1;
