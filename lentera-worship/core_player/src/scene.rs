@@ -1,5 +1,6 @@
 use crate::protocol::{Background, Slide};
 use crate::renderer::{DrawItem, Gpu, ImageTex, Kind, VideoTex};
+use crate::text::TextEngine;
 use std::collections::{HashMap, HashSet};
 use std::sync::mpsc::TryRecvError;
 use std::time::Instant;
@@ -120,6 +121,11 @@ impl RgbaLayer {
     }
 }
 
+struct TextTex {
+    tex: ImageTex,
+    y_off: f32,
+    h: f32,
+}
 pub struct Scene {
     out: (u32, u32),
     slide: Option<Slide>,
@@ -129,9 +135,11 @@ pub struct Scene {
     bg_visible: bool,
     images: HashMap<String, ImageTex>,
     bg_video: Option<(String, RgbaLayer)>,
+    texts: Vec<Option<TextTex>>,
+    engine: Option<TextEngine>,
 }
 
-fn parse_color(s: &str) -> Option<[f32; 4]> {
+pub fn parse_color(s: &str) -> Option<[f32; 4]> {
     let s = s.trim().to_ascii_lowercase();
     match s.as_str() {
         "transparent" => return Some([0.0, 0.0, 0.0, 0.0]),
@@ -258,6 +266,8 @@ impl Scene {
             bg_visible: true,
             images: HashMap::new(),
             bg_video: None,
+            texts: Vec::new(),
+            engine: None,
         }
     }
 
@@ -305,6 +315,7 @@ impl Scene {
         self.keys.clear();
         self.pool.clear();
         self.prune_images();
+        self.texts.clear();
     }
 
     pub fn has_video(&self) -> bool {
@@ -325,6 +336,7 @@ impl Scene {
         self.keys = keys;
         self.slide = Some(slide);
         self.prune_images();
+        self.rebuild_text(gpu);
     }
 
     fn prepare(
@@ -373,6 +385,7 @@ impl Scene {
                 }
                 None
             }
+            "text" => None,
             other => {
                 println!("info: layer {other} belum didukung");
                 None
@@ -531,6 +544,19 @@ impl Scene {
                             kind: Kind::Image { tex: t, opacity },
                         });
                     }
+                    "text" => {
+                        let Some(Some(t)) = self.texts.get(i) else {
+                            continue;
+                        };
+                        items.push(DrawItem {
+                            corners: quad([0.0, t.y_off, rw, t.h]),
+                            uv: [0.0, 0.0, 1.0, 1.0],
+                            kind: Kind::Image {
+                                tex: &t.tex,
+                                opacity,
+                            },
+                        });
+                    }
                     _ => {}
                 }
             }
@@ -576,5 +602,33 @@ impl Scene {
             }
         }
         self.images.retain(|k, _| used.contains(k));
+    }
+
+    pub fn rebuild_text(&mut self, gpu: &Gpu) {
+        let Some(slide) = self.slide.as_ref() else {
+            self.texts.clear();
+            return;
+        };
+        let k = (self.out.0 as f32 / slide.width).min(self.out.1 as f32 / slide.height);
+        let engine = self.engine.get_or_insert_with(TextEngine::new);
+        let mut built: Vec<Option<TextTex>> = Vec::with_capacity(slide.layers.len());
+        for l in &slide.layers {
+            if l.kind != "text" {
+                built.push(None);
+                continue;
+            }
+            let bw = l.rect.w / 100.0 * slide.width;
+            let bh = l.rect.h / 100.0 * slide.height;
+            if bw <= 0.0 || bh <= 0.0 {
+                built.push(None);
+                continue;
+            }
+            built.push(engine.rasterize(l, bw, bh, k).map(|r| TextTex {
+                tex: gpu.new_image_tex(r.w, r.h, &r.rgba),
+                y_off: r.y_off,
+                h: r.h_units,
+            }));
+        }
+        self.texts = built;
     }
 }
