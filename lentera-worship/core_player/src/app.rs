@@ -76,8 +76,8 @@ impl App {
                 }
             }
             Cmd::BackgroundVisible { visible } => self.scene.set_background_visible(visible),
-            Cmd::SetMessage { .. } => println!("info: pesan belum didukung"),
-            Cmd::SetTransition(_) => {}
+            Cmd::SetMessage { message } => self.scene.set_message(message),
+            Cmd::SetTransition(t) => self.scene.set_transition(t),
             Cmd::SetOutput(o) => {
                 self.scene.set_output(o.w, o.h);
                 if let Some(gpu) = &self.gpu {
@@ -135,7 +135,8 @@ impl App {
         let (Some(gpu), Some(p)) = (self.gpu.as_ref(), self.preview.as_mut()) else {
             return;
         };
-        self.scene.advance(gpu);
+        self.scene.tick(gpu);
+        self.scene.prepare(gpu, p.w, p.h);
         let (items, scissor) = self.scene.build_items(p.w, p.h);
         match gpu.render_offscreen(p.w, p.h, scissor, &items, &p.path) {
             Ok(()) => {
@@ -202,7 +203,8 @@ impl ApplicationHandler<Command> for App {
                 };
                 let size = window.inner_size();
                 let (w, h) = (size.width.max(1), size.height.max(1));
-                self.scene.advance(gpu);
+                self.scene.tick(gpu);
+                self.scene.prepare(gpu, w, h);
                 let (items, scissor) = self.scene.build_items(w, h);
                 match gpu.render(scissor, &items) {
                     Ok(()) => {}
@@ -224,7 +226,7 @@ impl ApplicationHandler<Command> for App {
                 self.render_preview();
             }
         }
-        if self.shown && self.scene.has_video() {
+        if self.shown && (self.scene.has_video() || self.scene.animating()) {
             event_loop.set_control_flow(ControlFlow::Poll);
             if let Some(w) = &self.window {
                 w.request_redraw();
