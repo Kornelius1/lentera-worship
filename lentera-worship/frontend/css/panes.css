@@ -192,7 +192,6 @@
 
 #slide-grid .card,
 #slide-grid .card.active,
-#slide-grid .card:focus,
 #slide-grid .card:focus-visible,
 #slide-grid .card:focus-visible:not(.active) {
   border-color: transparent;
