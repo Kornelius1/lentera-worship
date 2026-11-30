@@ -39,3 +39,27 @@ Lentera Worship is not affiliated with or endorsed by Vizrt NDI AB.
 
 Ringkasan (Indonesia; teks bahasa Inggris di atas yang berlaku untuk NDI):
 Produk ini menyertakan library runtime NDI
+
+3. FFMPEG / FFMPEG
+This product uses libraries from the FFmpeg project (libavcodec, libavformat,
+libavutil, libavdevice, libavfilter, libswresample, libswscale) under the
+GNU Lesser General Public License (LGPL) version 2.1 or later.
+https://ffmpeg.org
+
+The libraries are distributed as separate dynamic link libraries (DLL) in the
+"player" folder next to core_player.exe. You may replace them with your own
+build of FFmpeg, as permitted by the LGPL.
+
+FFmpeg version: 9.1 (vcpkg port ffmpeg 9.1#2).
+Corresponding source code and the build configuration are available at:
+[TAUTAN KE ARSIP SUMBER ANDA]
+
+Build configuration: no --enable-gpl, --enable-nonfree or --enable-version3;
+shared libraries; external codec libraries disabled.
+
+FFmpeg is a trademark of Fabrice Bellard, originator of the FFmpeg project.
+Lentera Worship is not affiliated with or endorsed by the FFmpeg project.
+
+Produk ini memakai pustaka FFmpeg di bawah lisensi LGPL v2.1 atau lebih baru,
+dikirim sebagai DLL terpisah yang boleh Anda ganti dengan build FFmpeg Anda
+sendiri. Teks lisensi lengkap ada di berkas FFMPEG_LICENSE.txt.
