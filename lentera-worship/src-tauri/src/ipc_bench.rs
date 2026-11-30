@@ -42,9 +42,7 @@ pub async fn ipc_bench(
             buf[8..16].copy_from_slice(&ms.to_le_bytes());
 
             let t = Instant::now();
-            let ok = on_frame
-                .send(InvokeResponseBody::Raw(buf.clone()))
-                .is_ok();
+            let ok = on_frame.send(InvokeResponseBody::Raw(buf.clone())).is_ok();
             let el = t.elapsed();
 
             if ok {

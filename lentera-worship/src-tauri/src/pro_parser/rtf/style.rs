@@ -1,4 +1,4 @@
-use super::tables::{control_word, group_end, parse_tables, Tables};
+use super::tables::{Tables, control_word, group_end, parse_tables};
 
 const SKIP: [&[u8]; 5] = [
     b"\\*",

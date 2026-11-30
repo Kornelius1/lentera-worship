@@ -102,7 +102,10 @@ mod tests {
             fetch_zip(url, &dest)
                 .await
                 .unwrap_or_else(|e| panic!("{id}: {e}"));
-            assert!(std::fs::metadata(&dest).unwrap().len() > 100_000, "{id} terlalu kecil");
+            assert!(
+                std::fs::metadata(&dest).unwrap().len() > 100_000,
+                "{id} terlalu kecil"
+            );
             let _ = std::fs::remove_file(&dest);
         }
     }

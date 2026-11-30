@@ -1,4 +1,3 @@
-
 // ---------------------------------------------------------------- tests
 
 #[cfg(test)]
@@ -31,7 +30,11 @@ fn make_zip(dir: &Path) -> PathBuf {
     let path = dir.join("t_usfm.zip");
     let mut z = zip::ZipWriter::new(fs::File::create(&path).unwrap());
     let o = zip::write::SimpleFileOptions::default();
-    for (n, c) in [("01-GENtst.usfm", GEN), ("44-JHNtst.usfm", JHN), ("readme.txt", "ignore me")] {
+    for (n, c) in [
+        ("01-GENtst.usfm", GEN),
+        ("44-JHNtst.usfm", JHN),
+        ("readme.txt", "ignore me"),
+    ] {
         z.start_file(n, o).unwrap();
         z.write_all(c.as_bytes()).unwrap();
     }
@@ -43,11 +46,20 @@ fn make_zip(dir: &Path) -> PathBuf {
 fn parses_usfm() {
     let p = parse_usfm(GEN).unwrap();
     assert_eq!(p.code, "GEN");
-    assert_eq!(p.chapters[0][0], "In the beginning, God created the heavens and the earth.");
-    assert_eq!(p.chapters[0][1], "The earth was formless. Poetry line second line");
+    assert_eq!(
+        p.chapters[0][0],
+        "In the beginning, God created the heavens and the earth."
+    );
+    assert_eq!(
+        p.chapters[0][1],
+        "The earth was formless. Poetry line second line"
+    );
     assert_eq!(p.chapters[0][2], "Bridged text");
     assert_eq!(p.chapters[0].len(), 3); // "3-4" is stored under verse 3 only
-    assert_eq!(p.chapters[1][0], "A Psalm of David. The LORD is my shepherd.");
+    assert_eq!(
+        p.chapters[1][0],
+        "A Psalm of David. The LORD is my shepherd."
+    );
 }
 
 #[test]
@@ -67,13 +79,27 @@ fn book_aliases_do_not_collide() {
 fn parses_references() {
     let jhn = book_by_id("JHN").unwrap();
     let cor = book_by_id("1CO").unwrap();
-    let r = |b, c, f, t| Ref { book: b, chapter: c, from: f, to: t };
-    assert_eq!(parse_ref("Yoh 3:16-18").unwrap(), r(jhn, 3, Some(16), Some(18)));
+    let r = |b, c, f, t| Ref {
+        book: b,
+        chapter: c,
+        from: f,
+        to: t,
+    };
+    assert_eq!(
+        parse_ref("Yoh 3:16-18").unwrap(),
+        r(jhn, 3, Some(16), Some(18))
+    );
     assert_eq!(parse_ref("John 3:16").unwrap(), r(jhn, 3, Some(16), None));
     assert_eq!(parse_ref("john3:16").unwrap(), r(jhn, 3, Some(16), None));
     assert_eq!(parse_ref("1 Kor 13").unwrap(), r(cor, 13, None, None));
-    assert_eq!(parse_ref("1Kor13:4 - 7").unwrap(), r(cor, 13, Some(4), Some(7)));
-    assert_eq!(parse_ref("Mazmur 23").unwrap().book, book_by_id("PSA").unwrap());
+    assert_eq!(
+        parse_ref("1Kor13:4 - 7").unwrap(),
+        r(cor, 13, Some(4), Some(7))
+    );
+    assert_eq!(
+        parse_ref("Mazmur 23").unwrap().book,
+        book_by_id("PSA").unwrap()
+    );
     assert!(parse_ref("Foo 3:16").is_err());
     assert!(parse_ref("Yoh").is_err());
     assert!(parse_ref("Yoh 0:1").is_err());

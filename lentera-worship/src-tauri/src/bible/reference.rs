@@ -41,9 +41,17 @@ pub fn parse_ref(input: &str) -> Result<Ref, String> {
     let (from, to) = match vpart {
         None => (None, None),
         Some(v) => match v.split_once('-') {
-            Some((a, b)) => (Some(a.parse().map_err(|_| bad())?), Some(b.parse().map_err(|_| bad())?)),
+            Some((a, b)) => (
+                Some(a.parse().map_err(|_| bad())?),
+                Some(b.parse().map_err(|_| bad())?),
+            ),
             None => (Some(v.parse().map_err(|_| bad())?), None),
         },
     };
-    Ok(Ref { book, chapter, from, to })
+    Ok(Ref {
+        book,
+        chapter,
+        from,
+        to,
+    })
 }

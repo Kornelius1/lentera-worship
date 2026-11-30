@@ -1,5 +1,5 @@
-use serde::Serialize;
-use super::*; // Translation, Ref, dan seterusnya
+use super::*;
+use serde::Serialize; // Translation, Ref, dan seterusnya
 
 #[derive(Serialize, Clone)]
 pub struct VerseOut {
@@ -40,7 +40,10 @@ pub fn passage(t: &Translation, r: &Ref) -> Result<Passage, String> {
     let verses: Vec<VerseOut> = (a..=b)
         .filter_map(|n| {
             let text = chap.get((n as usize).checked_sub(1)?)?;
-            (!text.is_empty()).then(|| VerseOut { n, text: text.clone() })
+            (!text.is_empty()).then(|| VerseOut {
+                n,
+                text: text.clone(),
+            })
         })
         .collect();
     let (first, last) = match (verses.first(), verses.last()) {

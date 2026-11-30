@@ -1,7 +1,7 @@
 use super::model::{TextAlign, TextShadow, TextStyle};
 use super::reflect::{flag, msg, num, string};
 use super::reflect_ext::int;
-use super::rtf::{parse_rtf_style, RtfAlign};
+use super::rtf::{RtfAlign, parse_rtf_style};
 use prost_reflect::DynamicMessage;
 
 fn rgba(c: &DynamicMessage) -> [f32; 4] {
@@ -14,19 +14,11 @@ fn rgba(c: &DynamicMessage) -> [f32; 4] {
 }
 
 fn positive(v: f32) -> Option<f32> {
-    if v > 0.0 {
-        Some(v)
-    } else {
-        None
-    }
+    if v > 0.0 { Some(v) } else { None }
 }
 
 fn non_empty(s: String) -> Option<String> {
-    if s.is_empty() {
-        None
-    } else {
-        Some(s)
-    }
+    if s.is_empty() { None } else { Some(s) }
 }
 
 fn align_of(a: RtfAlign) -> TextAlign {

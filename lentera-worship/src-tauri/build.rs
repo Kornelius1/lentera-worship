@@ -1,7 +1,6 @@
 fn main() {
     let out_dir = std::env::var("OUT_DIR").expect("OUT_DIR tidak ditemukan");
-    let protoc = protoc_bin_vendored::protoc_bin_path()
-        .expect("protoc vendored tidak ditemukan");
+    let protoc = protoc_bin_vendored::protoc_bin_path().expect("protoc vendored tidak ditemukan");
 
     let mut config = prost_build::Config::new();
     config.protoc_executable(protoc);
