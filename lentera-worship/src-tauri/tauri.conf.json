@@ -48,6 +48,7 @@
     "shortDescription": "Presentation software for song lyrics, Bible verses, and worship slides",
     "longDescription": "Presentation software for song lyrics, Bible verses, and worship slides. Free and open source.",
     "license": "MIT OR Apache-2.0",
+    "licenseFile": "LICENSE-INSTALLER.txt",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -55,6 +56,9 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
+    "resources": {
+      "player/*": "player/"
+    },
     "windows": {
       "nsis": {
         "installerIcon": "icons/icon.ico"
