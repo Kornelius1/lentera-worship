@@ -4,6 +4,7 @@ mod protocol;
 mod renderer;
 mod scene;
 mod frame;
+mod text;
 
 use app::{App, Command};
 use winit::event_loop::{ControlFlow, EventLoop};
