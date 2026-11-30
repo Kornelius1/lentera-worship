@@ -78,7 +78,12 @@ impl App {
             Cmd::BackgroundVisible { visible } => self.scene.set_background_visible(visible),
             Cmd::SetMessage { .. } => println!("info: pesan belum didukung"),
             Cmd::SetTransition(_) => {}
-            Cmd::SetOutput(o) => self.scene.set_output(o.w, o.h),
+            Cmd::SetOutput(o) => {
+                self.scene.set_output(o.w, o.h);
+                if let Some(gpu) = &self.gpu {
+                    self.scene.rebuild_text(gpu);
+                }
+            }
             Cmd::Monitor { index } => {
                 self.monitor = index;
                 self.apply_screen(event_loop);
