@@ -35,6 +35,7 @@ pub struct DrawItem<'a> {
     pub corners: [[f32; 2]; 4],
     pub uv: [f32; 4],
     pub kind: Kind<'a>,
+    pub clip: Option<(u32, u32, u32, u32)>,
 }
 
 pub struct Gpu {
@@ -472,8 +473,9 @@ impl Gpu {
             timestamp_writes: None,
             occlusion_query_set: None,
         });
-        pass.set_scissor_rect(scissor.0, scissor.1, scissor.2, scissor.3);
         for (i, it) in items.iter().take(count).enumerate() {
+            let sc = it.clip.unwrap_or(scissor);
+            pass.set_scissor_rect(sc.0, sc.1, sc.2, sc.3);
             let offset = (i as u64 * STRIDE) as u32;
             match &it.kind {
                 Kind::Solid(_) => {
