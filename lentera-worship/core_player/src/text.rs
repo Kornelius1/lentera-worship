@@ -196,3 +196,100 @@ impl TextEngine {
         })
     }
 }
+
+pub struct Plain {
+    pub w: u32,
+    pub h: u32,
+    pub rgba: Vec<u8>,
+}
+
+impl TextEngine {
+    pub fn plain(
+        &mut self,
+        text: &str,
+        fs: f32,
+        lh: f32,
+        color: [f32; 4],
+        max_w: Option<f32>,
+        align: Align,
+    ) -> Option<Plain> {
+        if text.trim().is_empty() {
+            return None;
+        }
+        let left = matches!(align, Align::Left);
+        let fam = pick_family(&self.fonts, "Arial, sans-serif");
+        let family = match &fam {
+            Fam::Named(n) => Family::Name(n.as_str()),
+            Fam::Generic(f) => f.clone(),
+        };
+        let attrs = Attrs::new().family(family).weight(Weight::BOLD);
+        let mut buffer = Buffer::new(&mut self.fonts, Metrics::new(fs, lh));
+        {
+            let mut b = buffer.borrow_with(&mut self.fonts);
+            b.set_wrap(if max_w.is_some() {
+                Wrap::WordOrGlyph
+            } else {
+                Wrap::None
+            });
+            b.set_size(max_w, None);
+            b.set_text(text, &attrs, Shaping::Advanced, Some(align));
+            b.shape_until_scroll(true);
+        }
+
+        let mut text_w = 0.0f32;
+        let mut text_h = 0.0f32;
+        for run in buffer.layout_runs() {
+            text_w = text_w.max(run.line_w);
+            text_h = text_h.max(run.line_top + run.line_height);
+        }
+        if text_w <= 0.0 || text_h <= 0.0 {
+            return None;
+        }
+        let tex_w = match (left, max_w) {
+            (false, Some(mw)) => mw.ceil(),
+            _ => text_w.ceil() + 2.0,
+        }
+        .clamp(1.0, 4096.0);
+        let tex_h = text_h.ceil().clamp(1.0, 4096.0);
+
+        let (w, h) = (tex_w as usize, tex_h as usize);
+        let mut alpha = vec![0f32; w * h];
+        for run in buffer.layout_runs() {
+            for glyph in run.glyphs.iter() {
+                let p = glyph.physical((0.0, 0.0), 1.0);
+                let base_y = run.line_y.round() as i32;
+                self.swash.with_pixels(
+                    &mut self.fonts,
+                    p.cache_key,
+                    Color::rgb(255, 255, 255),
+                    |x, y, c| {
+                        let px = p.x + x;
+                        let py = base_y + p.y + y;
+                        if px < 0 || py < 0 || px >= w as i32 || py >= h as i32 {
+                            return;
+                        }
+                        let sa = c.a() as f32 / 255.0;
+                        let i = py as usize * w + px as usize;
+                        alpha[i] = sa + alpha[i] * (1.0 - sa);
+                    },
+                );
+            }
+        }
+
+        let r = (color[0] * 255.0 + 0.5) as u8;
+        let g = (color[1] * 255.0 + 0.5) as u8;
+        let bl = (color[2] * 255.0 + 0.5) as u8;
+        let mut rgba = vec![0u8; w * h * 4];
+        for (i, a) in alpha.iter().enumerate() {
+            rgba[i * 4] = r;
+            rgba[i * 4 + 1] = g;
+            rgba[i * 4 + 2] = bl;
+            rgba[i * 4 + 3] = ((a * color[3]).clamp(0.0, 1.0) * 255.0 + 0.5) as u8;
+        }
+        Some(Plain {
+            w: w as u32,
+            h: h as u32,
+            rgba,
+        })
+    }
+}
