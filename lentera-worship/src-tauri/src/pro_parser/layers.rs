@@ -1,7 +1,7 @@
 //! Dari satu cue → daftar lapisan (video/gambar/warna/teks) dan satu Slide.
 //! Semua setelan dibaca per elemen dari data; tidak ada asumsi nomor slide.
 
-use super::media::{safe_relative, MediaResolver};
+use super::media::{MediaResolver, safe_relative};
 use super::model::{Layer, Rect, Slide};
 use super::reflect::rtf_bytes;
 use super::reflect::{css_color, enum_name, flag, list, msg, num, string};

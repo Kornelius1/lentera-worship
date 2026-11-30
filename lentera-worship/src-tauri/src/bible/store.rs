@@ -4,7 +4,9 @@ use std::{fs, path::Path, sync::Arc};
 pub(super) fn safe_id(id: &str) -> Result<String, String> {
     let ok = !id.is_empty()
         && id.len() <= 40
-        && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-');
+        && id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-');
     if ok {
         Ok(id.to_string())
     } else {
@@ -16,12 +18,13 @@ pub fn save(dir: &Path, t: &Translation) -> Result<(), String> {
     let id = safe_id(&t.meta.id)?;
     fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     let tmp = dir.join(format!("{id}.json.tmp"));
-    fs::write(&tmp, serde_json::to_vec(t).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+    fs::write(&tmp, serde_json::to_vec(t).map_err(|e| e.to_string())?)
+        .map_err(|e| e.to_string())?;
     fs::rename(&tmp, dir.join(format!("{id}.json"))).map_err(|e| e.to_string())?;
-    let info = Info { 
-        meta: t.meta.clone(), 
-        books: t.books.len(), 
-        book_ids: t.books.iter().map(|b| b.id.clone()).collect(), 
+    let info = Info {
+        meta: t.meta.clone(),
+        books: t.books.len(),
+        book_ids: t.books.iter().map(|b| b.id.clone()).collect(),
     };
     fs::write(
         dir.join(format!("{id}.meta.json")),
@@ -55,8 +58,12 @@ pub fn load(dir: &Path, st: &BibleState, id: &str) -> Result<Arc<Translation>, S
     if let Some(t) = st.cache.lock().map_err(|e| e.to_string())?.get(&id) {
         return Ok(t.clone());
     }
-    let bytes = fs::read(dir.join(format!("{id}.json"))).map_err(|_| "Translation is not installed.".to_string())?;
+    let bytes = fs::read(dir.join(format!("{id}.json")))
+        .map_err(|_| "Translation is not installed.".to_string())?;
     let t: Arc<Translation> = Arc::new(serde_json::from_slice(&bytes).map_err(|e| e.to_string())?);
-    st.cache.lock().map_err(|e| e.to_string())?.insert(id, t.clone());
+    st.cache
+        .lock()
+        .map_err(|e| e.to_string())?
+        .insert(id, t.clone());
     Ok(t)
 }

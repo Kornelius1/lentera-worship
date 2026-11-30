@@ -23,7 +23,7 @@ pub struct NdiStatus {
 
 #[cfg(windows)]
 fn registry_env(name: &str) -> Option<String> {
-    use winreg::{enums::*, RegKey};
+    use winreg::{RegKey, enums::*};
     let sys = RegKey::predef(HKEY_LOCAL_MACHINE)
         .open_subkey(r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment")
         .ok()
@@ -42,7 +42,10 @@ fn registry_env(_: &str) -> Option<String> {
 }
 
 fn exe_dir() -> Option<PathBuf> {
-    std::env::current_exe().ok()?.parent().map(|d| d.to_path_buf())
+    std::env::current_exe()
+        .ok()?
+        .parent()
+        .map(|d| d.to_path_buf())
 }
 
 /// DLL yang dibundel: harus berada di folder yang sama dengan .exe.
@@ -113,7 +116,7 @@ pub fn ndi_open_download() -> Result<(), String> {
 
 #[cfg(feature = "ndi")]
 mod worker {
-    use super::{prepare_dll_path, NdiSource};
+    use super::{NdiSource, prepare_dll_path};
     use grafton_ndi::{Finder, FinderOptions, NDI};
     use std::path::PathBuf;
     use std::sync::atomic::{AtomicBool, Ordering};
@@ -225,12 +228,12 @@ pub async fn ndi_discover() -> Result<Vec<NdiSource>, String> {
 
 #[cfg(feature = "ndi")]
 mod preview {
-    use super::{prepare_dll_path, runtime_dir, HARD_MAX_FPS, MAX_FPS, STATS_ON};
+    use super::{HARD_MAX_FPS, MAX_FPS, STATS_ON, prepare_dll_path, runtime_dir};
     use fast_image_resize::images::{Image, ImageRef};
     use fast_image_resize::{FilterType, PixelType, ResizeAlg, ResizeOptions, Resizer};
     use grafton_ndi::{
-        Finder, FinderOptions, FrameSync, LineStrideOrSize, Receiver, ReceiverBandwidth,
-        ReceiverColorFormat, ReceiverOptions, ScanType, NDI,
+        Finder, FinderOptions, FrameSync, LineStrideOrSize, NDI, Receiver, ReceiverBandwidth,
+        ReceiverColorFormat, ReceiverOptions, ScanType,
     };
     use jpeg_encoder::{ColorType, Encoder, SamplingFactor};
     use serde::Serialize;
@@ -253,7 +256,11 @@ mod preview {
     }
 
     fn eff_fps(req: u32, max_w: usize, src: f64, cap: u32) -> f64 {
-        let cap = (if cap == 0 { HARD_MAX_FPS } else { cap.min(HARD_MAX_FPS) }) as f64;
+        let cap = (if cap == 0 {
+            HARD_MAX_FPS
+        } else {
+            cap.min(HARD_MAX_FPS)
+        }) as f64;
         let src = if src > 0.0 { src } else { 30.0 };
         let want = if req > 0 {
             req as f64
@@ -688,8 +695,7 @@ mod preview {
         {
             let mut subs = hub.subs.lock().unwrap();
             for s in subs.values_mut() {
-                let interval =
-                    Duration::from_secs_f64(1.0 / eff_fps(s.fps_req, s.max_w, src, cap));
+                let interval = Duration::from_secs_f64(1.0 / eff_fps(s.fps_req, s.max_w, src, cap));
                 if now + interval / 4 >= s.next_due {
                     s.pending = true;
                     s.next_due = (s.next_due + interval).max(now);
@@ -729,7 +735,9 @@ mod preview {
                 return true;
             }
             s.pending = false;
-            let Some(j) = jpgs.get(&s.max_w) else { return true };
+            let Some(j) = jpgs.get(&s.max_w) else {
+                return true;
+            };
             let len = j.len();
             let ok = s.chan.send(InvokeResponseBody::Raw(j.clone())).is_ok();
             if ok {

@@ -1,4 +1,4 @@
-use pro_parser::{parse_pro_file, parse_pro_file_with, MediaResolver, Slide};
+use pro_parser::{MediaResolver, Slide, parse_pro_file, parse_pro_file_with};
 use std::fs::{self, File};
 use std::io::{self, BufReader};
 use std::path::{Path, PathBuf};

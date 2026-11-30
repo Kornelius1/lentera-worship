@@ -9,9 +9,9 @@ pub(super) struct ParsedBook {
 
 // Markers whose text is not scripture (titles, headings, intro material, alternate numbering).
 const SKIP: &[&str] = &[
-    "ide", "usfm", "h", "toc", "mt", "mte", "imt", "ms", "mr", "s", "sr", "r", "rq", "sp", "cl", "cd",
-    "rem", "sts", "periph", "lit", "va", "vp", "ca", "cp", "qa", "is", "ip", "ib", "io", "iot", "imi",
-    "ili", "ipi", "ie", "im", "imq", "ipq", "ipr", "iq", "iex", "ior",
+    "ide", "usfm", "h", "toc", "mt", "mte", "imt", "ms", "mr", "s", "sr", "r", "rq", "sp", "cl",
+    "cd", "rem", "sts", "periph", "lit", "va", "vp", "ca", "cp", "qa", "is", "ip", "ib", "io",
+    "iot", "imi", "ili", "ipi", "ie", "im", "imq", "ipq", "ipr", "iq", "iex", "ior",
 ];
 
 fn put(chapters: &mut [Vec<String>], ch: usize, vs: usize, s: &str) {
@@ -74,7 +74,12 @@ pub fn parse_usfm(text: &str) -> Option<ParsedBook> {
         match base {
             "id" => {
                 if code.is_empty() {
-                    code = rest.trim().chars().take(3).collect::<String>().to_uppercase();
+                    code = rest
+                        .trim()
+                        .chars()
+                        .take(3)
+                        .collect::<String>()
+                        .to_uppercase();
                 }
             }
             "c" => {
@@ -111,7 +116,11 @@ pub fn parse_usfm(text: &str) -> Option<ParsedBook> {
             }
             "w" | "wg" | "wh" | "wa" => {
                 // \w word|attributes\w*: keep the word, drop the attributes
-                let t = if closing { rest } else { rest.split('|').next().unwrap_or("") };
+                let t = if closing {
+                    rest
+                } else {
+                    rest.split('|').next().unwrap_or("")
+                };
                 put(&mut chapters, ch, vs, t);
             }
             _ => put(&mut chapters, ch, vs, rest),
@@ -166,5 +175,8 @@ pub fn import_zip(path: &Path, meta: &Meta) -> Result<Translation, String> {
             })
         })
         .collect();
-    Ok(Translation { meta: meta.clone(), books })
+    Ok(Translation {
+        meta: meta.clone(),
+        books,
+    })
 }

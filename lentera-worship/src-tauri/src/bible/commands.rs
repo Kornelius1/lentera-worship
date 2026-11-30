@@ -4,7 +4,11 @@ use std::{path::PathBuf, sync::Arc};
 use tauri::{Manager, State};
 
 fn dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
-    Ok(app.path().app_data_dir().map_err(|e| e.to_string())?.join("bible"))
+    Ok(app
+        .path()
+        .app_data_dir()
+        .map_err(|e| e.to_string())?
+        .join("bible"))
 }
 
 /// Installed translations (menggabungkan versi bawaan SQLite di cache + versi USFM di disk).
@@ -51,12 +55,15 @@ async fn install(
     })
     .await
     .map_err(|e| e.to_string())??;
-    let info = Info { 
-        meta: t.meta.clone(), 
-        books: t.books.len(), 
-        book_ids: t.books.iter().map(|b| b.id.clone()).collect(), 
+    let info = Info {
+        meta: t.meta.clone(),
+        books: t.books.len(),
+        book_ids: t.books.iter().map(|b| b.id.clone()).collect(),
     };
-    st.cache.lock().map_err(|e| e.to_string())?.insert(t.meta.id.clone(), Arc::new(t));
+    st.cache
+        .lock()
+        .map_err(|e| e.to_string())?
+        .insert(t.meta.id.clone(), Arc::new(t));
     Ok(info)
 }
 
@@ -94,7 +101,11 @@ pub async fn bible_download_usfm(
 }
 
 #[tauri::command]
-pub fn bible_remove(app: tauri::AppHandle, st: State<'_, BibleState>, id: String) -> Result<bool, String> {
+pub fn bible_remove(
+    app: tauri::AppHandle,
+    st: State<'_, BibleState>,
+    id: String,
+) -> Result<bool, String> {
     let ok = remove(&dir(&app)?, &id)?;
     if ok {
         // Hanya hapus dari cache jika file-nya memang berasal dari disk (hasil impor USFM)

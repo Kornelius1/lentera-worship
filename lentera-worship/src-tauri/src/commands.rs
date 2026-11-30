@@ -1,5 +1,5 @@
-use crate::session_pack::{self, ExportRequest};
 use crate::groups::{self, Store};
+use crate::session_pack::{self, ExportRequest};
 use crate::{background::Background, jsonfile};
 use std::path::PathBuf;
 
@@ -23,7 +23,10 @@ pub async fn export_session(req: ExportRequest) -> Result<Vec<String>, String> {
 }
 
 #[tauri::command]
-pub async fn import_session(app: tauri::AppHandle, pack: PathBuf) -> Result<serde_json::Value, String> {
+pub async fn import_session(
+    app: tauri::AppHandle,
+    pack: PathBuf,
+) -> Result<serde_json::Value, String> {
     let data = crate::data_dir::data_dir(&app)?;
     tauri::async_runtime::spawn_blocking(move || session_pack::import_session(&pack, &data))
         .await
