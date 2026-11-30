@@ -1,10 +1,15 @@
-use crate::protocol::{Background, Slide};
-use crate::renderer::{DrawItem, Gpu, ImageTex, Kind, VideoTex};
-use crate::text::TextEngine;
 use std::collections::{HashMap, HashSet};
 use std::sync::mpsc::TryRecvError;
-use std::time::Instant;
+use std::time::{Duration, Instant};
+
 use video_core::{Decoder, RgbaDecoder};
+
+use crate::message::{self, PartKind};
+use crate::protocol::{Background, Layer, Message, Slide, Transition};
+use crate::renderer::{DrawItem, Gpu, ImageTex, Kind, VideoTex};
+use crate::text::TextEngine;
+
+type Clip = (u32, u32, u32, u32);
 
 #[derive(Clone, Copy)]
 enum Fit {
@@ -126,17 +131,249 @@ struct TextTex {
     y_off: f32,
     h: f32,
 }
-pub struct Scene {
-    out: (u32, u32),
+
+struct MsgPart {
+    part: message::Part,
+    tex: Option<ImageTex>,
+}
+
+#[derive(Default)]
+struct SlideState {
     slide: Option<Slide>,
     keys: Vec<Option<String>>,
     pool: HashMap<String, VideoLayer>,
-    bg: Option<Background>,
-    bg_visible: bool,
-    images: HashMap<String, ImageTex>,
-    bg_video: Option<(String, RgbaLayer)>,
     texts: Vec<Option<TextTex>>,
-    engine: Option<TextEngine>,
+}
+
+impl SlideState {
+    fn has_media(&self) -> bool {
+        match &self.slide {
+            Some(s) => s
+                .layers
+                .iter()
+                .any(|l| l.kind == "image" || (l.kind == "video" && l.alpha_mode.is_none())),
+            None => false,
+        }
+    }
+
+    fn ready(&self) -> bool {
+        self.pool.values().all(|v| v.started.is_some())
+    }
+
+    fn advance(&mut self, gpu: &Gpu) {
+        for v in self.pool.values_mut() {
+            v.advance(gpu);
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum FxKind {
+    Cut,
+    Fade,
+    Zoom,
+    Slide,
+    Wipe,
+    Dip,
+}
+
+fn fx_kind(name: &str) -> FxKind {
+    match name {
+        "fade" | "blur" => FxKind::Fade,
+        "zoom" => FxKind::Zoom,
+        "slide" => FxKind::Slide,
+        "wipe" => FxKind::Wipe,
+        "dip" => FxKind::Dip,
+        _ => FxKind::Cut,
+    }
+}
+
+struct Outgoing {
+    st: SlideState,
+    queued: Instant,
+    start: Option<Instant>,
+    kind: FxKind,
+    ms: u32,
+    text_only: bool,
+}
+
+struct BgOut {
+    bg: Option<Background>,
+    video: Option<(String, RgbaLayer)>,
+    queued: Instant,
+    start: Option<Instant>,
+    kind: FxKind,
+    ms: u32,
+}
+
+type Curve = (f32, f32, f32, f32);
+
+const EASE_IO: Curve = (0.65, 0.0, 0.35, 1.0);
+const EASE_OUT: Curve = (0.22, 1.0, 0.36, 1.0);
+const EASE_IN: Curve = (0.64, 0.0, 0.78, 0.0);
+const EASE_STD: Curve = (0.25, 0.1, 0.25, 1.0);
+
+fn ease(c: Curve, t: f32) -> f32 {
+    let t = t.clamp(0.0, 1.0);
+    let cx = 3.0 * c.0;
+    let bx = 3.0 * (c.2 - c.0) - cx;
+    let ax = 1.0 - cx - bx;
+    let cy = 3.0 * c.1;
+    let by = 3.0 * (c.3 - c.1) - cy;
+    let ay = 1.0 - cy - by;
+    let mut u = t;
+    for _ in 0..8 {
+        let x = ((ax * u + bx) * u + cx) * u - t;
+        let dx = (3.0 * ax * u + 2.0 * bx) * u + cx;
+        if dx.abs() < 1e-6 {
+            break;
+        }
+        u -= x / dx;
+    }
+    let u = u.clamp(0.0, 1.0);
+    ((ay * u + by) * u + cy) * u
+}
+
+#[derive(Clone, Copy)]
+struct Look {
+    op: f32,
+    sc: f32,
+    tx: f32,
+    reveal: f32,
+}
+
+const FULL: Look = Look {
+    op: 1.0,
+    sc: 1.0,
+    tx: 0.0,
+    reveal: 1.0,
+};
+
+fn look_in(kind: FxKind, p: f32, ow: f32) -> Look {
+    match kind {
+        FxKind::Fade => Look {
+            op: ease(EASE_IO, p),
+            ..FULL
+        },
+        FxKind::Zoom => {
+            let e = ease(EASE_OUT, p);
+            Look {
+                op: e,
+                sc: 1.08 + (1.0 - 1.08) * e,
+                ..FULL
+            }
+        }
+        FxKind::Slide => {
+            let e = ease(EASE_OUT, p);
+            Look {
+                tx: (1.0 - e) * ow,
+                ..FULL
+            }
+        }
+        FxKind::Wipe => Look {
+            reveal: ease(EASE_IO, p),
+            ..FULL
+        },
+        _ => FULL,
+    }
+}
+
+fn look_out(kind: FxKind, p: f32, ow: f32) -> Look {
+    match kind {
+        FxKind::Fade => Look {
+            op: 1.0 - ease(EASE_IO, p),
+            ..FULL
+        },
+        FxKind::Zoom => {
+            let e = ease(EASE_IN, p);
+            Look {
+                op: 1.0 - e,
+                sc: 1.0 + (0.96 - 1.0) * e,
+                ..FULL
+            }
+        }
+        FxKind::Slide => {
+            let e = ease(EASE_OUT, p);
+            Look {
+                op: 1.0 - 0.6 * e,
+                tx: -0.3 * ow * e,
+                ..FULL
+            }
+        }
+        _ => FULL,
+    }
+}
+
+fn fx_looks(kind: FxKind, p: f32, ow: f32, text_only: bool) -> (Option<Look>, Option<Look>, f32) {
+    if kind == FxKind::Dip {
+        if p < 0.5 {
+            (Some(FULL), None, ease(EASE_IN, p * 2.0))
+        } else {
+            (None, Some(FULL), 1.0 - ease(EASE_OUT, (p - 0.5) * 2.0))
+        }
+    } else {
+        let (po, pn) = if text_only {
+            ((p * 2.0).min(1.0), ((p - 0.5) * 2.0).max(0.0))
+        } else {
+            (p, p)
+        };
+        (
+            Some(look_out(kind, po, ow)),
+            Some(look_in(kind, pn, ow)),
+            0.0,
+        )
+    }
+}
+
+fn anim_p(start: Option<Instant>, ms: u32, now: Instant) -> f32 {
+    match start {
+        Some(s) => (now.duration_since(s).as_secs_f32() * 1000.0 / ms.max(1) as f32).clamp(0.0, 1.0),
+        None => 0.0,
+    }
+}
+
+#[derive(Clone, Copy)]
+struct Geo {
+    ow: f32,
+    oh: f32,
+    ww: f32,
+    wh: f32,
+    s: f32,
+    ox: f32,
+    oy: f32,
+    scissor: Clip,
+}
+
+fn to_ndc(g: &Geo, l: &Look, x: f32, y: f32) -> [f32; 2] {
+    let x2 = (x - g.ow / 2.0) * l.sc + g.ow / 2.0 + l.tx;
+    let y2 = (y - g.oh / 2.0) * l.sc + g.oh / 2.0;
+    [
+        (g.ox + x2 * g.s) / g.ww * 2.0 - 1.0,
+        1.0 - (g.oy + y2 * g.s) / g.wh * 2.0,
+    ]
+}
+
+fn clip_for(g: &Geo, l: &Look) -> Option<Clip> {
+    if l.reveal >= 0.999 {
+        return None;
+    }
+    let (sx, sy, sw, sh) = g.scissor;
+    Some((sx, sy, ((sw as f32 * l.reveal) as u32).max(1), sh))
+}
+
+fn push_veil<'a>(items: &mut Vec<DrawItem<'a>>, g: &Geo, a: f32) {
+    let l = FULL;
+    items.push(DrawItem {
+        corners: [
+            to_ndc(g, &l, 0.0, 0.0),
+            to_ndc(g, &l, g.ow, 0.0),
+            to_ndc(g, &l, 0.0, g.oh),
+            to_ndc(g, &l, g.ow, g.oh),
+        ],
+        uv: [0.0, 0.0, 1.0, 1.0],
+        kind: Kind::Solid([0.0, 0.0, 0.0, a.clamp(0.0, 1.0)]),
+        clip: None,
+    });
 }
 
 pub fn parse_color(s: &str) -> Option<[f32; 4]> {
@@ -162,11 +399,7 @@ pub fn parse_color(s: &str) -> Option<[f32; 4]> {
                 .collect::<Option<Vec<u8>>>()?,
             _ => return None,
         };
-        let a = if v.len() == 4 {
-            v[3] as f32 / 255.0
-        } else {
-            1.0
-        };
+        let a = if v.len() == 4 { v[3] as f32 / 255.0 } else { 1.0 };
         return Some([
             v[0] as f32 / 255.0,
             v[1] as f32 / 255.0,
@@ -233,7 +466,7 @@ fn load_image(gpu: &Gpu, path: &str) -> Result<ImageTex, String> {
     Ok(gpu.new_image_tex(rgba.width(), rgba.height(), rgba.as_raw()))
 }
 
-fn layer_fit(l: &crate::protocol::Layer, rw: f32, rh: f32) -> ([f32; 4], Fit) {
+fn layer_fit(l: &Layer, rw: f32, rh: f32) -> ([f32; 4], Fit) {
     match &l.inner {
         Some(r) => (
             [
@@ -255,19 +488,52 @@ fn layer_fit(l: &crate::protocol::Layer, rw: f32, rh: f32) -> ([f32; 4], Fit) {
     }
 }
 
+pub struct Scene {
+    out: (u32, u32),
+    cur: SlideState,
+    old: Option<Outgoing>,
+    images: HashMap<String, ImageTex>,
+    bg: Option<Background>,
+    bg_video: Option<(String, RgbaLayer)>,
+    bg_old: Option<BgOut>,
+    bg_visible: bool,
+    engine: Option<TextEngine>,
+    trans: Transition,
+    msg_cfg: Option<Message>,
+    msg_on: bool,
+    msg_a0: f32,
+    msg_t0: Instant,
+    msg_epoch: Instant,
+    msg_key: String,
+    msg_cache: HashMap<(u32, u32), Vec<MsgPart>>,
+}
+
 impl Scene {
     pub fn new() -> Self {
+        let now = Instant::now();
         Self {
             out: (1920, 1080),
-            slide: None,
-            keys: Vec::new(),
-            pool: HashMap::new(),
-            bg: None,
-            bg_visible: true,
+            cur: SlideState::default(),
+            old: None,
             images: HashMap::new(),
+            bg: None,
             bg_video: None,
-            texts: Vec::new(),
+            bg_old: None,
+            bg_visible: true,
             engine: None,
+            trans: Transition {
+                fg: "fade".to_string(),
+                bg: "fade".to_string(),
+                ms_fg: 300,
+                ms_bg: 300,
+            },
+            msg_cfg: None,
+            msg_on: false,
+            msg_a0: 0.0,
+            msg_t0: now,
+            msg_epoch: now,
+            msg_key: String::new(),
+            msg_cache: HashMap::new(),
         }
     }
 
@@ -277,7 +543,89 @@ impl Scene {
         }
     }
 
+    pub fn set_transition(&mut self, t: Transition) {
+        self.trans = t;
+    }
+
+    pub fn set_background_visible(&mut self, visible: bool) {
+        self.bg_visible = visible;
+    }
+
+    pub fn clear_slide(&mut self) {
+        self.cur = SlideState::default();
+        self.old = None;
+        self.prune_images();
+    }
+
+    pub fn has_video(&self) -> bool {
+        !self.cur.pool.is_empty()
+            || self.old.as_ref().map_or(false, |o| !o.st.pool.is_empty())
+            || self.bg_video.is_some()
+            || self.bg_old.as_ref().map_or(false, |o| o.video.is_some())
+    }
+
+    pub fn animating(&self) -> bool {
+        if self.old.is_some() || self.bg_old.is_some() {
+            return true;
+        }
+        if let Some(m) = &self.msg_cfg {
+            let now = Instant::now();
+            if m.mode == "ticker" && (self.msg_on || self.msg_alpha(now) > 0.001) {
+                return true;
+            }
+            return now.duration_since(self.msg_t0) < Duration::from_millis(400);
+        }
+        false
+    }
+
+    fn msg_alpha(&self, now: Instant) -> f32 {
+        let t = (now.duration_since(self.msg_t0).as_secs_f32() / 0.35).clamp(0.0, 1.0);
+        let target = if self.msg_on { 1.0 } else { 0.0 };
+        self.msg_a0 + (target - self.msg_a0) * ease(EASE_STD, t)
+    }
+
+    pub fn set_message(&mut self, m: Option<Message>) {
+        let now = Instant::now();
+        let current = self.msg_alpha(now);
+        match m {
+            Some(m) if m.visible && !m.text.trim().is_empty() && m.size > 0.0 => {
+                let key = format!(
+                    "{}|{}|{}|{}|{:?}",
+                    m.text,
+                    m.mode,
+                    m.pos.clone().unwrap_or_default(),
+                    m.size,
+                    m.speed
+                );
+                if key != self.msg_key {
+                    self.msg_key = key;
+                    self.msg_epoch = now;
+                }
+                self.msg_cfg = Some(m);
+                self.msg_cache.clear();
+                self.msg_on = true;
+            }
+            _ => {
+                self.msg_on = false;
+            }
+        }
+        self.msg_a0 = current;
+        self.msg_t0 = now;
+    }
+
     pub fn set_background(&mut self, gpu: &Gpu, bg: Option<Background>) {
+        let same = match (&self.bg, &bg) {
+            (Some(a), Some(b)) => a.kind == b.kind && a.src == b.src,
+            (None, None) => true,
+            _ => false,
+        };
+        let kind = fx_kind(&self.trans.bg);
+        let animate = !same
+            && self.bg.is_some()
+            && bg.is_some()
+            && kind != FxKind::Cut
+            && self.trans.ms_bg > 0;
+
         let mut want_video: Option<String> = None;
         if let Some(b) = &bg {
             let gif = b.src.to_ascii_lowercase().ends_with(".gif");
@@ -289,37 +637,32 @@ impl Scene {
                 other => println!("info: latar {other} belum didukung"),
             }
         }
-        match want_video {
-            Some(p) => {
-                let same = matches!(&self.bg_video, Some((k, _)) if *k == p);
-                if !same {
-                    self.bg_video = None;
-                    match RgbaLayer::open(gpu, &p) {
-                        Ok(v) => self.bg_video = Some((p, v)),
-                        Err(e) => println!("error: {e}"),
-                    }
+        let mut old_video = self.bg_video.take();
+        if let Some(p) = &want_video {
+            let keep = matches!(&old_video, Some((k, _)) if k == p);
+            if keep {
+                self.bg_video = old_video.take();
+            } else {
+                match RgbaLayer::open(gpu, p) {
+                    Ok(v) => self.bg_video = Some((p.clone(), v)),
+                    Err(e) => println!("error: {e}"),
                 }
             }
-            None => self.bg_video = None,
         }
-        self.bg = bg;
+        let old_bg = std::mem::replace(&mut self.bg, bg);
+        self.bg_old = if animate {
+            Some(BgOut {
+                bg: old_bg,
+                video: old_video,
+                queued: Instant::now(),
+                start: None,
+                kind,
+                ms: self.trans.ms_bg,
+            })
+        } else {
+            None
+        };
         self.prune_images();
-    }
-
-    pub fn set_background_visible(&mut self, visible: bool) {
-        self.bg_visible = visible;
-    }
-
-    pub fn clear_slide(&mut self) {
-        self.slide = None;
-        self.keys.clear();
-        self.pool.clear();
-        self.prune_images();
-        self.texts.clear();
-    }
-
-    pub fn has_video(&self) -> bool {
-        !self.pool.is_empty() || self.bg_video.is_some()
     }
 
     pub fn set_slide(&mut self, gpu: &Gpu, mut slide: Slide) {
@@ -328,25 +671,53 @@ impl Scene {
             return;
         }
         slide.layers.sort_by_key(|l| l.z);
-        let mut old = std::mem::take(&mut self.pool);
+        let kind = fx_kind(&self.trans.fg);
+        let animate = self.cur.slide.is_some() && kind != FxKind::Cut && self.trans.ms_fg > 0;
+        let mut previous = std::mem::take(&mut self.cur);
+        let mut reuse: HashMap<String, VideoLayer> = if animate {
+            HashMap::new()
+        } else {
+            std::mem::take(&mut previous.pool)
+        };
+        let mut pool: HashMap<String, VideoLayer> = HashMap::new();
         let mut keys = Vec::with_capacity(slide.layers.len());
         for layer in &slide.layers {
-            keys.push(self.prepare(gpu, layer, &mut old));
+            keys.push(self.prepare_layer(gpu, layer, &mut pool, &mut reuse));
         }
-        self.keys = keys;
-        self.slide = Some(slide);
-        self.prune_images();
+        self.cur = SlideState {
+            slide: Some(slide),
+            keys,
+            pool,
+            texts: Vec::new(),
+        };
         self.rebuild_text(gpu);
+        self.old = if animate {
+            let text_only = !previous.has_media()
+                && !self.cur.has_media()
+                && matches!(kind, FxKind::Fade | FxKind::Zoom);
+            Some(Outgoing {
+                st: previous,
+                queued: Instant::now(),
+                start: None,
+                kind,
+                ms: self.trans.ms_fg,
+                text_only,
+            })
+        } else {
+            None
+        };
+        self.prune_images();
     }
 
-    fn prepare(
+    fn prepare_layer(
         &mut self,
         gpu: &Gpu,
-        layer: &crate::protocol::Layer,
-        old: &mut HashMap<String, VideoLayer>,
+        layer: &Layer,
+        pool: &mut HashMap<String, VideoLayer>,
+        reuse: &mut HashMap<String, VideoLayer>,
     ) -> Option<String> {
         match layer.kind.as_str() {
-            "color" => None,
+            "color" | "text" => None,
             "video" => {
                 let mode = match layer.alpha_mode {
                     Some(m) if m <= 1 => m,
@@ -362,11 +733,11 @@ impl Scene {
                 let base = format!("{path}|{mode}");
                 let mut key = base.clone();
                 let mut n = 0;
-                while self.pool.contains_key(&key) {
+                while pool.contains_key(&key) {
                     n += 1;
                     key = format!("{base}#{n}");
                 }
-                let vl = match old.remove(&key) {
+                let vl = match reuse.remove(&key) {
                     Some(v) => v,
                     None => match VideoLayer::open(gpu, path) {
                         Ok(v) => v,
@@ -376,7 +747,7 @@ impl Scene {
                         }
                     },
                 };
-                self.pool.insert(key.clone(), vl);
+                pool.insert(key.clone(), vl);
                 Some(key)
             }
             "image" => {
@@ -385,192 +756,11 @@ impl Scene {
                 }
                 None
             }
-            "text" => None,
             other => {
                 println!("info: layer {other} belum didukung");
                 None
             }
         }
-    }
-
-    pub fn advance(&mut self, gpu: &Gpu) {
-        if let Some((_, v)) = self.bg_video.as_mut() {
-            v.advance(gpu);
-        }
-        for v in self.pool.values_mut() {
-            v.advance(gpu);
-        }
-    }
-
-    pub fn build_items(&self, win_w: u32, win_h: u32) -> (Vec<DrawItem<'_>>, (u32, u32, u32, u32)) {
-        let ow = self.out.0 as f32;
-        let oh = self.out.1 as f32;
-        let ww = win_w as f32;
-        let wh = win_h as f32;
-        let s = (ww / ow).min(wh / oh);
-        let ox = (ww - ow * s) / 2.0;
-        let oy = (wh - oh * s) / 2.0;
-        let ndc = move |x: f32, y: f32| -> [f32; 2] {
-            [(ox + x * s) / ww * 2.0 - 1.0, 1.0 - (oy + y * s) / wh * 2.0]
-        };
-
-        let mut items: Vec<DrawItem<'_>> = Vec::new();
-
-        if self.bg_visible {
-            if let Some(b) = &self.bg {
-                let full = |bx: [f32; 4]| -> [[f32; 2]; 4] {
-                    [
-                        ndc(bx[0], bx[1]),
-                        ndc(bx[0] + bx[2], bx[1]),
-                        ndc(bx[0], bx[1] + bx[3]),
-                        ndc(bx[0] + bx[2], bx[1] + bx[3]),
-                    ]
-                };
-                if b.kind == "color" {
-                    if let Some(c) = parse_color(&b.src) {
-                        items.push(DrawItem {
-                            corners: full([0.0, 0.0, ow, oh]),
-                            uv: [0.0, 0.0, 1.0, 1.0],
-                            kind: Kind::Solid(premul(c, b.opacity)),
-                        });
-                    }
-                } else if let Some((_, v)) = self.bg_video.as_ref().filter(|kv| kv.0 == b.src) {
-                    let fit = if b.scale.as_deref() == Some("fit") {
-                        Fit::Contain
-                    } else {
-                        Fit::Cover
-                    };
-                    let (bx, uv) = fit_box(fit, [0.0, 0.0, ow, oh], v.size);
-                    items.push(DrawItem {
-                        corners: full(bx),
-                        uv,
-                        kind: Kind::Image {
-                            tex: &v.tex,
-                            opacity: b.opacity.clamp(0.0, 1.0),
-                        },
-                    });
-                } else if b.kind == "image" {
-                    if let Some(t) = self.images.get(&b.src) {
-                        let fit = if b.scale.as_deref() == Some("fit") {
-                            Fit::Contain
-                        } else {
-                            Fit::Cover
-                        };
-                        let (bx, uv) = fit_box(fit, [0.0, 0.0, ow, oh], t.size);
-                        items.push(DrawItem {
-                            corners: full(bx),
-                            uv,
-                            kind: Kind::Image {
-                                tex: t,
-                                opacity: b.opacity.clamp(0.0, 1.0),
-                            },
-                        });
-                    }
-                }
-            }
-        }
-
-        if let Some(slide) = &self.slide {
-            let k = (ow / slide.width).min(oh / slide.height);
-            let tx = (ow - slide.width * k) / 2.0;
-            let ty = (oh - slide.height * k) / 2.0;
-            for (i, l) in slide.layers.iter().enumerate() {
-                let rx = l.rect.x / 100.0 * slide.width;
-                let ry = l.rect.y / 100.0 * slide.height;
-                let rw = l.rect.w / 100.0 * slide.width;
-                let rh = l.rect.h / 100.0 * slide.height;
-                if rw <= 0.0 || rh <= 0.0 {
-                    continue;
-                }
-                let opacity = l.opacity.unwrap_or(1.0).clamp(0.0, 1.0);
-                let angle = -l.rotation.unwrap_or(0.0).to_radians();
-                let (sn, cs) = angle.sin_cos();
-                let corner = |x: f32, y: f32| -> [f32; 2] {
-                    let dx = x - rw / 2.0;
-                    let dy = y - rh / 2.0;
-                    let lx = dx * cs - dy * sn + rw / 2.0;
-                    let ly = dx * sn + dy * cs + rh / 2.0;
-                    ndc(tx + (rx + lx) * k, ty + (ry + ly) * k)
-                };
-                let quad = |b: [f32; 4]| -> [[f32; 2]; 4] {
-                    [
-                        corner(b[0], b[1]),
-                        corner(b[0] + b[2], b[1]),
-                        corner(b[0], b[1] + b[3]),
-                        corner(b[0] + b[2], b[1] + b[3]),
-                    ]
-                };
-
-                match l.kind.as_str() {
-                    "color" => {
-                        if let Some(c) = l.color.as_deref().and_then(parse_color) {
-                            items.push(DrawItem {
-                                corners: quad([0.0, 0.0, rw, rh]),
-                                uv: [0.0, 0.0, 1.0, 1.0],
-                                kind: Kind::Solid(premul(c, opacity)),
-                            });
-                        }
-                    }
-                    "video" => {
-                        let vl = self
-                            .keys
-                            .get(i)
-                            .and_then(|k| k.as_ref())
-                            .and_then(|k| self.pool.get(k));
-                        let (Some(vl), Some(mode)) = (vl, l.alpha_mode) else {
-                            continue;
-                        };
-                        let (bx, fit) = layer_fit(l, rw, rh);
-                        let (boxed, uv) = fit_box(fit, bx, vl.size);
-                        items.push(DrawItem {
-                            corners: quad(boxed),
-                            uv,
-                            kind: Kind::Video {
-                                tex: &vl.tex,
-                                mode: mode as u32,
-                                opacity,
-                            },
-                        });
-                    }
-                    "image" => {
-                        let Some(t) = l.path.as_ref().and_then(|p| self.images.get(p)) else {
-                            continue;
-                        };
-                        let (bx, fit) = layer_fit(l, rw, rh);
-                        let (boxed, uv) = fit_box(fit, bx, t.size);
-                        items.push(DrawItem {
-                            corners: quad(boxed),
-                            uv,
-                            kind: Kind::Image { tex: t, opacity },
-                        });
-                    }
-                    "text" => {
-                        let Some(Some(t)) = self.texts.get(i) else {
-                            continue;
-                        };
-                        items.push(DrawItem {
-                            corners: quad([0.0, t.y_off, rw, t.h]),
-                            uv: [0.0, 0.0, 1.0, 1.0],
-                            kind: Kind::Image {
-                                tex: &t.tex,
-                                opacity,
-                            },
-                        });
-                    }
-                    _ => {}
-                }
-            }
-        }
-
-        let sx = ox.max(0.0).round() as u32;
-        let sy = oy.max(0.0).round() as u32;
-        let sw = ((ow * s).round() as u32)
-            .min(win_w.saturating_sub(sx))
-            .max(1);
-        let sh = ((oh * s).round() as u32)
-            .min(win_h.saturating_sub(sy))
-            .max(1);
-        (items, (sx, sy, sw, sh))
     }
 
     fn ensure_image(&mut self, gpu: &Gpu, path: &str) {
@@ -587,16 +777,26 @@ impl Scene {
 
     fn prune_images(&mut self) {
         let mut used: HashSet<String> = HashSet::new();
-        if let Some(b) = &self.bg {
+        let mut bgs: Vec<&Option<Background>> = vec![&self.bg];
+        if let Some(o) = &self.bg_old {
+            bgs.push(&o.bg);
+        }
+        for b in bgs.into_iter().flatten() {
             if b.kind == "image" {
                 used.insert(b.src.clone());
             }
         }
-        if let Some(s) = &self.slide {
-            for l in &s.layers {
-                if l.kind == "image" {
-                    if let Some(p) = &l.path {
-                        used.insert(p.clone());
+        let mut slides: Vec<&SlideState> = vec![&self.cur];
+        if let Some(o) = &self.old {
+            slides.push(&o.st);
+        }
+        for st in slides {
+            if let Some(s) = &st.slide {
+                for l in &s.layers {
+                    if l.kind == "image" {
+                        if let Some(p) = &l.path {
+                            used.insert(p.clone());
+                        }
                     }
                 }
             }
@@ -605,8 +805,8 @@ impl Scene {
     }
 
     pub fn rebuild_text(&mut self, gpu: &Gpu) {
-        let Some(slide) = self.slide.as_ref() else {
-            self.texts.clear();
+        let Some(slide) = self.cur.slide.as_ref() else {
+            self.cur.texts.clear();
             return;
         };
         let k = (self.out.0 as f32 / slide.width).min(self.out.1 as f32 / slide.height);
@@ -629,6 +829,392 @@ impl Scene {
                 h: r.h_units,
             }));
         }
-        self.texts = built;
+        self.cur.texts = built;
+    }
+
+    pub fn tick(&mut self, gpu: &Gpu) {
+        let now = Instant::now();
+        self.cur.advance(gpu);
+        if let Some(o) = self.old.as_mut() {
+            o.st.advance(gpu);
+        }
+        if let Some((_, v)) = self.bg_video.as_mut() {
+            v.advance(gpu);
+        }
+        if let Some(o) = self.bg_old.as_mut() {
+            if let Some((_, v)) = o.video.as_mut() {
+                v.advance(gpu);
+            }
+        }
+
+        let cur_ready = self.cur.ready();
+        if let Some(o) = self.old.as_mut() {
+            if o.start.is_none()
+                && (cur_ready || now.duration_since(o.queued) >= Duration::from_millis(400))
+            {
+                o.start = Some(now);
+            }
+        }
+        let bg_ready = self
+            .bg_video
+            .as_ref()
+            .map_or(true, |(_, v)| v.started.is_some());
+        if let Some(o) = self.bg_old.as_mut() {
+            if o.start.is_none()
+                && (bg_ready || now.duration_since(o.queued) >= Duration::from_millis(1500))
+            {
+                o.start = Some(now);
+            }
+        }
+
+        let fg_done = self.old.as_ref().map_or(false, |o| {
+            o.start
+                .map_or(false, |s| now.duration_since(s).as_millis() as u32 >= o.ms)
+        });
+        if fg_done {
+            self.old = None;
+        }
+        let bg_done = self.bg_old.as_ref().map_or(false, |o| {
+            o.start
+                .map_or(false, |s| now.duration_since(s).as_millis() as u32 >= o.ms)
+        });
+        if bg_done {
+            self.bg_old = None;
+        }
+        if fg_done || bg_done {
+            self.prune_images();
+        }
+
+        if !self.msg_on && self.msg_cfg.is_some() && self.msg_alpha(now) <= 0.001 {
+            self.msg_cfg = None;
+            self.msg_cache.clear();
+        }
+    }
+
+    pub fn prepare(&mut self, gpu: &Gpu, w: u32, h: u32) {
+        let now = Instant::now();
+        let active = self.msg_cfg.is_some() && (self.msg_on || self.msg_alpha(now) > 0.001);
+        if !active || self.msg_cache.contains_key(&(w, h)) {
+            return;
+        }
+        let Some(m) = self.msg_cfg.clone() else {
+            return;
+        };
+        if self.msg_cache.len() >= 3 {
+            self.msg_cache.clear();
+        }
+        let engine = self.engine.get_or_insert_with(TextEngine::new);
+        let parts: Vec<MsgPart> = message::build(engine, &m, w, h)
+            .into_iter()
+            .map(|p| {
+                let tex = match &p.kind {
+                    PartKind::Image { w, h, rgba } => Some(gpu.new_image_tex(*w, *h, rgba)),
+                    PartKind::Solid(_) => None,
+                };
+                MsgPart { part: p, tex }
+            })
+            .collect();
+        self.msg_cache.insert((w, h), parts);
+    }
+
+    pub fn build_items(&self, win_w: u32, win_h: u32) -> (Vec<DrawItem<'_>>, Clip) {
+        let now = Instant::now();
+        let ow = self.out.0 as f32;
+        let oh = self.out.1 as f32;
+        let ww = win_w as f32;
+        let wh = win_h as f32;
+        let s = (ww / ow).min(wh / oh);
+        let ox = (ww - ow * s) / 2.0;
+        let oy = (wh - oh * s) / 2.0;
+        let sx = ox.max(0.0).round() as u32;
+        let sy = oy.max(0.0).round() as u32;
+        let sw = ((ow * s).round() as u32)
+            .min(win_w.saturating_sub(sx))
+            .max(1);
+        let sh = ((oh * s).round() as u32)
+            .min(win_h.saturating_sub(sy))
+            .max(1);
+        let scissor: Clip = (sx, sy, sw, sh);
+        let g = Geo {
+            ow,
+            oh,
+            ww,
+            wh,
+            s,
+            ox,
+            oy,
+            scissor,
+        };
+
+        let mut items: Vec<DrawItem<'_>> = Vec::new();
+        self.push_background(&mut items, &g, now);
+        self.push_foreground(&mut items, &g, now);
+        self.push_message(&mut items, win_w, win_h, now);
+        (items, scissor)
+    }
+
+    fn push_background<'a>(&'a self, items: &mut Vec<DrawItem<'a>>, g: &Geo, now: Instant) {
+        if !self.bg_visible {
+            return;
+        }
+        match &self.bg_old {
+            Some(o) => {
+                let p = anim_p(o.start, o.ms, now);
+                let (lo, ln, veil) = fx_looks(o.kind, p, g.ow, false);
+                if let Some(l) = lo {
+                    self.push_bg(items, g, &o.bg, o.video.as_ref(), l);
+                }
+                if let Some(l) = ln {
+                    self.push_bg(items, g, &self.bg, self.bg_video.as_ref(), l);
+                }
+                if veil > 0.0 {
+                    push_veil(items, g, veil);
+                }
+            }
+            None => self.push_bg(items, g, &self.bg, self.bg_video.as_ref(), FULL),
+        }
+    }
+
+    fn push_bg<'a>(
+        &'a self,
+        items: &mut Vec<DrawItem<'a>>,
+        g: &Geo,
+        bg: &'a Option<Background>,
+        video: Option<&'a (String, RgbaLayer)>,
+        look: Look,
+    ) {
+        let Some(b) = bg else {
+            return;
+        };
+        if look.op <= 0.0 || look.reveal <= 0.0 {
+            return;
+        }
+        let clip = clip_for(g, &look);
+        let opacity = b.opacity.clamp(0.0, 1.0) * look.op;
+        let quad = |bx: [f32; 4]| -> [[f32; 2]; 4] {
+            [
+                to_ndc(g, &look, bx[0], bx[1]),
+                to_ndc(g, &look, bx[0] + bx[2], bx[1]),
+                to_ndc(g, &look, bx[0], bx[1] + bx[3]),
+                to_ndc(g, &look, bx[0] + bx[2], bx[1] + bx[3]),
+            ]
+        };
+        let fit = if b.scale.as_deref() == Some("fit") {
+            Fit::Contain
+        } else {
+            Fit::Cover
+        };
+        if b.kind == "color" {
+            if let Some(c) = parse_color(&b.src) {
+                items.push(DrawItem {
+                    corners: quad([0.0, 0.0, g.ow, g.oh]),
+                    uv: [0.0, 0.0, 1.0, 1.0],
+                    kind: Kind::Solid(premul(c, opacity)),
+                    clip,
+                });
+            }
+        } else if let Some((_, v)) = video.filter(|kv| kv.0 == b.src) {
+            let (bx, uv) = fit_box(fit, [0.0, 0.0, g.ow, g.oh], v.size);
+            items.push(DrawItem {
+                corners: quad(bx),
+                uv,
+                kind: Kind::Image {
+                    tex: &v.tex,
+                    opacity,
+                },
+                clip,
+            });
+        } else if b.kind == "image" {
+            if let Some(t) = self.images.get(&b.src) {
+                let (bx, uv) = fit_box(fit, [0.0, 0.0, g.ow, g.oh], t.size);
+                items.push(DrawItem {
+                    corners: quad(bx),
+                    uv,
+                    kind: Kind::Image { tex: t, opacity },
+                    clip,
+                });
+            }
+        }
+    }
+
+    fn push_foreground<'a>(&'a self, items: &mut Vec<DrawItem<'a>>, g: &Geo, now: Instant) {
+        match &self.old {
+            Some(o) => {
+                let p = anim_p(o.start, o.ms, now);
+                let (lo, ln, veil) = fx_looks(o.kind, p, g.ow, o.text_only);
+                if let Some(l) = lo {
+                    self.push_slide(items, g, &o.st, l);
+                }
+                if let Some(l) = ln {
+                    self.push_slide(items, g, &self.cur, l);
+                }
+                if veil > 0.0 {
+                    push_veil(items, g, veil);
+                }
+            }
+            None => self.push_slide(items, g, &self.cur, FULL),
+        }
+    }
+
+    fn push_slide<'a>(
+        &'a self,
+        items: &mut Vec<DrawItem<'a>>,
+        g: &Geo,
+        st: &'a SlideState,
+        look: Look,
+    ) {
+        let Some(slide) = &st.slide else {
+            return;
+        };
+        if look.op <= 0.0 || look.reveal <= 0.0 {
+            return;
+        }
+        let clip = clip_for(g, &look);
+        let k = (g.ow / slide.width).min(g.oh / slide.height);
+        let tx = (g.ow - slide.width * k) / 2.0;
+        let ty = (g.oh - slide.height * k) / 2.0;
+        for (i, l) in slide.layers.iter().enumerate() {
+            let rx = l.rect.x / 100.0 * slide.width;
+            let ry = l.rect.y / 100.0 * slide.height;
+            let rw = l.rect.w / 100.0 * slide.width;
+            let rh = l.rect.h / 100.0 * slide.height;
+            if rw <= 0.0 || rh <= 0.0 {
+                continue;
+            }
+            let opacity = l.opacity.unwrap_or(1.0).clamp(0.0, 1.0) * look.op;
+            let angle = -l.rotation.unwrap_or(0.0).to_radians();
+            let (sn, cs) = angle.sin_cos();
+            let corner = |x: f32, y: f32| -> [f32; 2] {
+                let dx = x - rw / 2.0;
+                let dy = y - rh / 2.0;
+                let lx = dx * cs - dy * sn + rw / 2.0;
+                let ly = dx * sn + dy * cs + rh / 2.0;
+                to_ndc(g, &look, tx + (rx + lx) * k, ty + (ry + ly) * k)
+            };
+            let quad = |b: [f32; 4]| -> [[f32; 2]; 4] {
+                [
+                    corner(b[0], b[1]),
+                    corner(b[0] + b[2], b[1]),
+                    corner(b[0], b[1] + b[3]),
+                    corner(b[0] + b[2], b[1] + b[3]),
+                ]
+            };
+
+            match l.kind.as_str() {
+                "color" => {
+                    if let Some(c) = l.color.as_deref().and_then(parse_color) {
+                        items.push(DrawItem {
+                            corners: quad([0.0, 0.0, rw, rh]),
+                            uv: [0.0, 0.0, 1.0, 1.0],
+                            kind: Kind::Solid(premul(c, opacity)),
+                            clip,
+                        });
+                    }
+                }
+                "video" => {
+                    let vl = st
+                        .keys
+                        .get(i)
+                        .and_then(|key| key.as_ref())
+                        .and_then(|key| st.pool.get(key));
+                    let (Some(vl), Some(mode)) = (vl, l.alpha_mode) else {
+                        continue;
+                    };
+                    let (bx, fit) = layer_fit(l, rw, rh);
+                    let (boxed, uv) = fit_box(fit, bx, vl.size);
+                    items.push(DrawItem {
+                        corners: quad(boxed),
+                        uv,
+                        kind: Kind::Video {
+                            tex: &vl.tex,
+                            mode: mode as u32,
+                            opacity,
+                        },
+                        clip,
+                    });
+                }
+                "image" => {
+                    let Some(t) = l.path.as_ref().and_then(|p| self.images.get(p)) else {
+                        continue;
+                    };
+                    let (bx, fit) = layer_fit(l, rw, rh);
+                    let (boxed, uv) = fit_box(fit, bx, t.size);
+                    items.push(DrawItem {
+                        corners: quad(boxed),
+                        uv,
+                        kind: Kind::Image { tex: t, opacity },
+                        clip,
+                    });
+                }
+                "text" => {
+                    let Some(Some(t)) = st.texts.get(i) else {
+                        continue;
+                    };
+                    items.push(DrawItem {
+                        corners: quad([0.0, t.y_off, rw, t.h]),
+                        uv: [0.0, 0.0, 1.0, 1.0],
+                        kind: Kind::Image {
+                            tex: &t.tex,
+                            opacity,
+                        },
+                        clip,
+                    });
+                }
+                _ => {}
+            }
+        }
+    }
+
+    fn push_message<'a>(
+        &'a self,
+        items: &mut Vec<DrawItem<'a>>,
+        win_w: u32,
+        win_h: u32,
+        now: Instant,
+    ) {
+        let a = self.msg_alpha(now);
+        if a <= 0.001 {
+            return;
+        }
+        let Some(parts) = self.msg_cache.get(&(win_w, win_h)) else {
+            return;
+        };
+        let ww = win_w as f32;
+        let wh = win_h as f32;
+        let full: Clip = (0, 0, win_w, win_h);
+        let t = now.duration_since(self.msg_epoch).as_secs_f32();
+        let wnd = |x: f32, y: f32| -> [f32; 2] { [x / ww * 2.0 - 1.0, 1.0 - y / wh * 2.0] };
+        for mp in parts {
+            let p = &mp.part;
+            let x = match &p.ticker {
+                Some(tk) => tk.cw - ((t * tk.pps) % (tk.cw + p.w)),
+                None => p.x,
+            };
+            let corners = [
+                wnd(x, p.y),
+                wnd(x + p.w, p.y),
+                wnd(x, p.y + p.h),
+                wnd(x + p.w, p.y + p.h),
+            ];
+            let clip = Some(p.clip.unwrap_or(full));
+            match &p.kind {
+                PartKind::Solid(c) => items.push(DrawItem {
+                    corners,
+                    uv: [0.0, 0.0, 1.0, 1.0],
+                    kind: Kind::Solid(premul(*c, a)),
+                    clip,
+                }),
+                PartKind::Image { .. } => {
+                    if let Some(tex) = mp.tex.as_ref() {
+                        items.push(DrawItem {
+                            corners,
+                            uv: [0.0, 0.0, 1.0, 1.0],
+                            kind: Kind::Image { tex, opacity: a },
+                            clip,
+                        });
+                    }
+                }
+            }
+        }
     }
 }
