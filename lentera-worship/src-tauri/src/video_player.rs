@@ -44,6 +44,7 @@ pub fn exe_path() -> Result<PathBuf, String> {
     if let Ok(me) = std::env::current_exe() {
         if let Some(dir) = me.parent() {
             tries.push(dir.join("core_player.exe"));
+            tries.push(dir.join("resources").join("player").join("core_player.exe"));
         }
     }
     tries
