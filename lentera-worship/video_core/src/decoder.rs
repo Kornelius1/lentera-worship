@@ -15,6 +15,7 @@ pub struct ClipInfo {
     pub fps: f64,
     pub codec: String,
     pub pix_fmt: String,
+    pub duration: f64,
 }
 
 impl ClipInfo {
@@ -204,12 +205,21 @@ pub fn probe(path: &str) -> Result<ClipInfo, String> {
     if width == 0 || height == 0 {
         return Err("frame pertama tidak terbaca".to_string());
     }
+    let duration = unsafe {
+        let d = (*ff.ctx).duration;
+        if d > 0 {
+            d as f64 / 1_000_000.0
+        } else {
+            0.0
+        }
+    };
     Ok(ClipInfo {
         width,
         height,
         fps,
         codec,
         pix_fmt,
+        duration,
     })
 }
 
@@ -259,6 +269,10 @@ pub struct Decoder {
 
 impl Decoder {
     pub fn start(path: &str, info: &ClipInfo, depth: usize) -> Result<Self, String> {
+        Self::start_at(path, info, depth, 0.0)
+    }
+
+    pub fn start_at(path: &str, info: &ClipInfo, depth: usize, start: f64) -> Result<Self, String> {
         if info.pix_fmt != SUPPORTED_PIX_FMT {
             return Err(format!(
                 "format piksel {} belum didukung, butuh {}",
@@ -283,8 +297,18 @@ impl Decoder {
                     return;
                 }
             };
+            ff.seek_secs(start);
+            let tb = ff.time_base();
+            let mut skipping = start > 0.0;
             let result = unsafe {
                 ff.run(true, |frame| {
+                    if skipping {
+                        let pts = (*frame).best_effort_timestamp;
+                        if pts != i64::MIN && tb > 0.0 && (pts as f64) * tb < start - 0.001 {
+                            return !stop_thread.load(Ordering::Relaxed);
+                        }
+                        skipping = false;
+                    }
                     deliver(frame, &info, &tx, &reuse, &stop_thread)
                 })
             };
@@ -396,6 +420,10 @@ pub struct RgbaDecoder {
 
 impl RgbaDecoder {
     pub fn start(path: &str, info: &ClipInfo, depth: usize) -> Result<Self, String> {
+        Self::start_at(path, info, depth, 0.0)
+    }
+
+    pub fn start_at(path: &str, info: &ClipInfo, depth: usize, start: f64) -> Result<Self, String> {
         let (tx, frames) = sync_channel::<Vec<u8>>(depth);
         let (recycle, reuse) = channel::<Vec<u8>>();
         let (ready_tx, ready_rx) = channel::<Result<(), String>>();
@@ -415,8 +443,18 @@ impl RgbaDecoder {
                 }
             };
             let mut sws = Sws(std::ptr::null_mut());
+            ff.seek_secs(start);
+            let tb = ff.time_base();
+            let mut skipping = start > 0.0;
             let result = unsafe {
                 ff.run(true, |frame| {
+                    if skipping {
+                        let pts = (*frame).best_effort_timestamp;
+                        if pts != i64::MIN && tb > 0.0 && (pts as f64) * tb < start - 0.001 {
+                            return !stop_thread.load(Ordering::Relaxed);
+                        }
+                        skipping = false;
+                    }
                     deliver_rgba(frame, &info, &mut sws, &tx, &reuse, &stop_thread)
                 })
             };
@@ -443,5 +481,31 @@ impl RgbaDecoder {
 impl Drop for RgbaDecoder {
     fn drop(&mut self) {
         self.stop.store(true, Ordering::Relaxed);
+    }
+}
+
+impl Ff {
+    fn seek_secs(&mut self, secs: f64) {
+        if secs <= 0.0 {
+            return;
+        }
+        unsafe {
+            let ts = (secs * 1_000_000.0) as i64;
+            if ffi::av_seek_frame(self.ctx, -1, ts, 1) >= 0 {
+                ffi::avcodec_flush_buffers(self.dec);
+            }
+        }
+    }
+
+    fn time_base(&self) -> f64 {
+        unsafe {
+            let stream = *(*self.ctx).streams.add(self.stream as usize);
+            let tb = (*stream).time_base;
+            if tb.den > 0 {
+                tb.num as f64 / tb.den as f64
+            } else {
+                0.0
+            }
+        }
     }
 }

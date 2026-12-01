@@ -1,4 +1,4 @@
-use pro_parser::{MediaResolver, Slide, parse_pro_file, parse_pro_file_with};
+use pro_parser::{parse_pro_file, parse_pro_file_with, MediaResolver, Slide};
 use std::fs::{self, File};
 use std::io::{self, BufReader};
 use std::path::{Path, PathBuf};
@@ -69,34 +69,6 @@ fn collect_pro_files(dir: &Path, out: &mut Vec<PathBuf>) {
             }
         }
     }
-}
-
-#[tauri::command]
-fn alpha_play(
-    app: tauri::AppHandle,
-    player: tauri::State<'_, video_player::Player>,
-    path: String,
-    alpha_mode: Option<u8>,
-    _eight_bit: Option<bool>,
-) -> Result<(), String> {
-    let mode = if alpha_mode == Some(1) { 1 } else { 0 };
-    let slide = serde_json::json!({
-        "cmd": "set_slide",
-        "width": 1920,
-        "height": 1080,
-        "layers": [{
-            "kind": "video",
-            "path": path,
-            "status": "OK",
-            "alpha_mode": mode,
-            "scale": "SCALE_BEHAVIOR_FILL",
-            "rect": { "x": 0, "y": 0, "w": 100, "h": 100 },
-            "z": 0
-        }]
-    });
-    video_player::send(&app, &player, r#"{"cmd":"show","on":true}"#)?;
-    video_player::send(&app, &player, &slide.to_string())?;
-    Ok(())
 }
 
 #[tauri::command]
@@ -263,7 +235,6 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            alpha_play,
             video_player::native_send,
             video_player::video_frame_preview,
             video_player::native_quit,

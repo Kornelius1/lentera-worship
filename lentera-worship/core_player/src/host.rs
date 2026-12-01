@@ -23,7 +23,7 @@ pub fn spawn_reader(proxy: EventLoopProxy<Command>) {
                         return;
                     }
                 }
-                Err(e) => println!("error: JSON tidak valid: {e}"),
+                Err(e) => println!("error: JSON tidak valid: {e} | {line}"),
             }
         }
         let _ = proxy.send_event(Command::Proto(Cmd::Quit));

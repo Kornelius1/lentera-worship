@@ -1,6 +1,11 @@
 import { loadOutput, saveOutput } from "../../shared/output-state.js";
 import { buildIpcBench } from "../core/ipc-bench.js";
 import { loadDialog } from "../ui/partials.js";
+import {
+  nativeScreen,
+  nativeMonitors,
+  getNativeScreen,
+} from "../stage/native-bridge.js";
 
 const invoke = (cmd, args) => window.__TAURI__.core.invoke(cmd, args);
 const listen = (ev, cb) => window.__TAURI__.event.listen(ev, cb);
@@ -116,6 +121,62 @@ function hintText(s) {
   }
 }
 
+const screenSel = el("select", { id: "audience-screen" });
+
+function monitorLabel(m) {
+  const name = String(m.name || `Display ${m.index + 1}`).replace(
+    /^\\\\\.\\/,
+    "",
+  );
+  return `${name}: ${m.w}×${m.h}${m.primary ? " (primary)" : ""}`;
+}
+
+function renderScreens(mons) {
+  const cur = getNativeScreen();
+  screenSel.replaceChildren(
+    el("option", {
+      value: "auto",
+      text: "Automatic (second screen if available)",
+    }),
+    el("option", { value: "window", text: "Test window" }),
+  );
+  for (const m of mons) {
+    screenSel.append(
+      el("option", { value: `monitor:${m.index}`, text: monitorLabel(m) }),
+    );
+  }
+  if (cur.mode === "monitor" && !mons.some((m) => m.index === cur.index)) {
+    screenSel.append(
+      el("option", {
+        value: `monitor:${cur.index}`,
+        text: `Screen ${cur.index + 1} (not connected)`,
+      }),
+    );
+  }
+  screenSel.value = cur.mode === "monitor" ? `monitor:${cur.index}` : cur.mode;
+}
+
+screenSel.addEventListener("change", () => {
+  const [mode, idx] = screenSel.value.split(":");
+  nativeScreen(mode, Number(idx) || 0);
+});
+
+renderScreens([]);
+
+dlg.insertBefore(
+  el(
+    "div",
+    { id: "screen-settings" },
+    el("h3", { text: "Audience screen" }),
+    el("label", { class: "row" }, el("span", { text: "Show on" }), screenSel),
+    el("small", {
+      class: "muted",
+      text: "Applies immediately. In the audience window, F11 toggles full screen and Esc leaves it.",
+    }),
+  ),
+  dlg.querySelector(".cf-btns"),
+);
+
 async function initNdi() {
   let status;
   try {
@@ -227,5 +288,6 @@ initNdi();
 
 export function openSettings() {
   show();
+  nativeMonitors().then(renderScreens);
   dlg.showModal();
 }
