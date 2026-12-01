@@ -119,12 +119,12 @@ pub enum Cmd {
     },
     SetTransition(Transition),
     SetOutput(Output),
-    Monitor {
+    Screen {
+        mode: String,
+        #[serde(default)]
         index: usize,
     },
-    Fullscreen {
-        on: bool,
-    },
+    ListMonitors,
     Quit,
     Show {
         on: bool,
