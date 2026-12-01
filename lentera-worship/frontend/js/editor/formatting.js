@@ -1,10 +1,10 @@
 import { setStatus } from "../core/utils.js";
-import { playAlpha } from "../core/tauri.js";
 import { ed, L, fireEd } from "./session.js";
 import { isVideo } from "./fields.js";
 import { renderPreview } from "./canvas.js";
 import { push } from "./history.js";
 import { buildView } from "./formatting-view.js";
+import { nativeTestClip, nativeRestore } from "../stage/native-bridge.js";
 
 let open = false;
 
@@ -13,6 +13,7 @@ export function openFormatting() {
   const l = ed.root && L()[ed.sel];
   if (!l || !isVideo(l)) return setStatus("Select a video layer first.");
   open = true;
+  let tested = false;
 
   const v = buildView();
   v.sel.value = l.alpha_mode == null ? "" : String(l.alpha_mode);
@@ -24,6 +25,7 @@ export function openFormatting() {
     document.removeEventListener("keydown", onKey, true);
     v.overlay.remove();
     open = false;
+    if (tested) nativeRestore();
   };
   const onKey = (e) => {
     if (e.key !== "Escape") return;
@@ -39,7 +41,8 @@ export function openFormatting() {
     if (!l.path) return;
     const mode = v.sel.value === "" ? null : Number(v.sel.value);
     try {
-      await playAlpha(l.path, mode, false);
+      tested = true;
+      await nativeTestClip(l.path, mode);
     } catch (err) {
       setStatus(String(err));
     }

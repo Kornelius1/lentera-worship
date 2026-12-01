@@ -120,6 +120,7 @@ pub enum Cmd {
     SetTransition(Transition),
     SetOutput(Output),
     Screen {
+        #[serde(default)]
         mode: String,
         #[serde(default)]
         index: usize,

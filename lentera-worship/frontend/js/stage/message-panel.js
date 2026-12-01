@@ -1,4 +1,4 @@
-import { $ } from "../core/utils.js";
+import { $, setStatus } from "../core/utils.js";
 import * as Msg from "./message-state.js";
 
 const KEY = "pc.msg.quick";
@@ -88,23 +88,7 @@ export function initMessagePanel() {
     });
   }
 
-  const pvHost = document.getElementById("pv-host");
-  const ov = document.createElement("div");
-  ov.id = "mg-pv-overlay";
-  ov.style.cssText =
-    "position:absolute;inset:0;z-index:50;pointer-events:none;overflow:hidden;";
-  const keep = () => {
-    if (pvHost.lastChild !== ov) pvHost.appendChild(ov);
-  };
-  keep();
-  new MutationObserver(keep).observe(pvHost, { childList: true });
-  const pv = window.MessageRenderer.create(ov);
-
-  function updatePreview() {
-    const d = read();
-    const text = d.text.trim();
-    pv.apply({ ...d, text, visible: !!text });
-  }
+  const updatePreview = () => {};
 
   [
     "mg-text",
@@ -166,14 +150,15 @@ export function initMessagePanel() {
       console.error("Failed to hide the message:", err);
     }
   };
-  //   f("mg-show").onclick = () => Msg.showMessage(read(), auto());
-  //   f("mg-hide").onclick = () => Msg.hideMessage();
   f("mg-save").onclick = () => {
     const t = f("mg-text").value.trim();
-    if (!t || quick.some((x) => x.text === t)) return;
+    if (!t) return setStatus("Type a message first, then press Save.");
+    if (quick.some((x) => x.text === t))
+      return setStatus("This message is already saved.");
     quick.push({ id: Date.now().toString(36), text: t });
     saveQuick();
     renderQuick();
+    setStatus("Message saved.");
   };
   f("mg-text").addEventListener("keydown", (e) => {
     if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
