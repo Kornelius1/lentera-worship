@@ -59,13 +59,13 @@ fn find_exe(app: &AppHandle) -> Result<PathBuf, String> {
     }
 
     let mut tries: Vec<PathBuf> = Vec::new();
-    if let Ok(dir) = app.path().resource_dir() {
-        tries.push(dir.join("player").join(EXE_NAME));
-    }
     #[cfg(debug_assertions)]
     {
         tries.push(PathBuf::from("../core_player/target/release").join(EXE_NAME));
         tries.push(PathBuf::from("../../core_player/target/release").join(EXE_NAME));
+    }
+    if let Ok(dir) = app.path().resource_dir() {
+        tries.push(dir.join("player").join(EXE_NAME));
     }
 
     if let Some(found) = tries.iter().find(|p| p.exists()) {
