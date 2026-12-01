@@ -42,6 +42,8 @@ pub struct App {
     sized: bool,
     shown: bool,
     preview: Option<PreviewCfg>,
+    last_report: Instant,
+    last_pos: String,
 }
 
 impl App {
@@ -55,6 +57,8 @@ impl App {
             sized: false,
             shown: false,
             preview: None,
+            last_report: Instant::now(),
+            last_pos: String::new(),
         }
     }
 
@@ -197,6 +201,7 @@ impl App {
                     None
                 };
             }
+            Cmd::Transport { action, value } => self.scene.transport(&action, value),
         }
         if let Some(p) = self.preview.as_mut() {
             p.next = Instant::now();
@@ -221,6 +226,29 @@ impl App {
             Err(e) => println!("error: {e}"),
         }
         p.next = Instant::now() + p.interval;
+    }
+
+    fn report(&mut self) {
+        if self.preview.is_none() || self.last_report.elapsed() < Duration::from_millis(200) {
+            return;
+        }
+        self.last_report = Instant::now();
+        let line = match self.scene.transport_status() {
+            Some(s) => serde_json::json!({
+                "n": s.n,
+                "t": s.t,
+                "d": s.d,
+                "playing": s.playing,
+                "loop": s.looping,
+                "rate": s.rate
+            })
+            .to_string(),
+            None => "null".to_string(),
+        };
+        if line != self.last_pos {
+            println!("pos: {line}");
+            self.last_pos = line;
+        }
     }
 }
 
@@ -325,6 +353,7 @@ impl ApplicationHandler<Command> for App {
                 self.render_preview();
             }
         }
+        self.report();
         if self.shown && (self.scene.has_video() || self.scene.animating()) {
             event_loop.set_control_flow(ControlFlow::Poll);
             if let Some(w) = &self.window {
