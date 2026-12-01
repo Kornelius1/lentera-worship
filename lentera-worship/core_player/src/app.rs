@@ -3,8 +3,10 @@ use std::time::{Duration, Instant};
 
 use winit::application::ApplicationHandler;
 use winit::dpi::LogicalSize;
-use winit::event::WindowEvent;
+use winit::event::{ElementState, KeyEvent, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow};
+use winit::keyboard::{Key, NamedKey};
+use winit::monitor::MonitorHandle;
 use winit::window::{Fullscreen, Window, WindowId};
 
 use crate::protocol::Cmd;
@@ -24,12 +26,20 @@ struct PreviewCfg {
     seq: u64,
 }
 
+#[derive(Clone, Copy)]
+enum Screen {
+    Auto,
+    Monitor(usize),
+    Window,
+}
+
 pub struct App {
     window: Option<Arc<Window>>,
     gpu: Option<Gpu>,
     scene: Scene,
-    fullscreen: bool,
-    monitor: usize,
+    screen: Screen,
+    is_full: bool,
+    sized: bool,
     shown: bool,
     preview: Option<PreviewCfg>,
 }
@@ -40,26 +50,88 @@ impl App {
             window: None,
             gpu: None,
             scene: Scene::new(),
-            fullscreen: false,
-            monitor: 0,
+            screen: Screen::Auto,
+            is_full: false,
+            sized: false,
             shown: false,
             preview: None,
         }
     }
 
-    fn apply_screen(&self, event_loop: &ActiveEventLoop) {
-        let Some(w) = &self.window else {
-            return;
-        };
-        let monitor = event_loop.available_monitors().nth(self.monitor);
-        if self.fullscreen {
-            w.set_fullscreen(Some(Fullscreen::Borderless(monitor)));
-        } else {
-            w.set_fullscreen(None);
-            if let Some(m) = monitor {
-                w.set_outer_position(m.position());
+    fn resolve(&self, event_loop: &ActiveEventLoop) -> (bool, Option<MonitorHandle>) {
+        let monitors: Vec<MonitorHandle> = event_loop.available_monitors().collect();
+        match self.screen {
+            Screen::Window => (false, None),
+            Screen::Monitor(i) => match monitors.get(i) {
+                Some(m) => (true, Some(m.clone())),
+                None => {
+                    println!("info: layar {i} tidak ditemukan, memakai jendela");
+                    (false, None)
+                }
+            },
+            Screen::Auto => {
+                if monitors.len() > 1 {
+                    let primary = event_loop.primary_monitor();
+                    match monitors
+                        .iter()
+                        .find(|m| Some(*m) != primary.as_ref())
+                        .cloned()
+                    {
+                        Some(m) => (true, Some(m)),
+                        None => (false, None),
+                    }
+                } else {
+                    (false, None)
+                }
             }
         }
+    }
+
+    fn apply_screen(&mut self, event_loop: &ActiveEventLoop) {
+        let Some(w) = self.window.clone() else {
+            return;
+        };
+        let (full, monitor) = self.resolve(event_loop);
+        if full {
+            w.set_decorations(false);
+            if let Some(m) = &monitor {
+                w.set_outer_position(m.position());
+            }
+            w.set_fullscreen(Some(Fullscreen::Borderless(monitor)));
+            w.set_cursor_visible(false);
+        } else {
+            w.set_fullscreen(None);
+            w.set_decorations(true);
+            w.set_cursor_visible(true);
+            if self.is_full || !self.sized {
+                let _ = w.request_inner_size(LogicalSize::new(1280.0, 720.0));
+                self.sized = true;
+            }
+        }
+        self.is_full = full;
+        println!("info: layar {}", if full { "penuh" } else { "jendela" });
+    }
+
+    fn print_monitors(&self, event_loop: &ActiveEventLoop) {
+        let primary = event_loop.primary_monitor();
+        let list: Vec<serde_json::Value> = event_loop
+            .available_monitors()
+            .enumerate()
+            .map(|(i, m)| {
+                let size = m.size();
+                let pos = m.position();
+                serde_json::json!({
+                    "index": i,
+                    "name": m.name().unwrap_or_default(),
+                    "w": size.width,
+                    "h": size.height,
+                    "x": pos.x,
+                    "y": pos.y,
+                    "primary": primary.as_ref() == Some(&m),
+                })
+            })
+            .collect();
+        println!("monitors: {}", serde_json::Value::Array(list));
     }
 
     fn handle(&mut self, event_loop: &ActiveEventLoop, cmd: Cmd) {
@@ -84,20 +156,23 @@ impl App {
                     self.scene.rebuild_text(gpu);
                 }
             }
-            Cmd::Monitor { index } => {
-                self.monitor = index;
-                self.apply_screen(event_loop);
+            Cmd::Screen { mode, index } => {
+                self.screen = match mode.as_str() {
+                    "monitor" => Screen::Monitor(index),
+                    "window" => Screen::Window,
+                    _ => Screen::Auto,
+                };
+                if self.shown {
+                    self.apply_screen(event_loop);
+                }
             }
-            Cmd::Fullscreen { on } => {
-                self.fullscreen = on;
-                self.apply_screen(event_loop);
-            }
+            Cmd::ListMonitors => self.print_monitors(event_loop),
             Cmd::Show { on } => {
                 self.shown = on;
+                if on {
+                    self.apply_screen(event_loop);
+                }
                 if let Some(w) = &self.window {
-                    if on {
-                        let _ = w.request_inner_size(LogicalSize::new(1280.0, 720.0));
-                    }
                     w.set_visible(on);
                 }
             }
@@ -215,6 +290,30 @@ impl ApplicationHandler<Command> for App {
                     Err(_) => {}
                 }
             }
+
+            WindowEvent::KeyboardInput {
+                event:
+                    KeyEvent {
+                        logical_key,
+                        state: ElementState::Pressed,
+                        ..
+                    },
+                ..
+            } => match logical_key {
+                Key::Named(NamedKey::F11) => {
+                    self.screen = if self.is_full {
+                        Screen::Window
+                    } else {
+                        Screen::Auto
+                    };
+                    self.apply_screen(event_loop);
+                }
+                Key::Named(NamedKey::Escape) if self.is_full => {
+                    self.screen = Screen::Window;
+                    self.apply_screen(event_loop);
+                }
+                _ => {}
+            },
             _ => {}
         }
     }
