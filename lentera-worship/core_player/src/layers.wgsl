@@ -40,9 +40,7 @@ fn fs_solid(inp: VsOut) -> @location(0) vec4<f32> {
     return draw.extra;
 }
 
-@fragment
-fn fs_video(inp: VsOut) -> @location(0) vec4<f32> {
-    let uv = inp.uv;
+fn video_tap(uv: vec2<f32>) -> vec4<f32> {
     let yr = textureSampleLevel(tex_y, samp, uv, 0.0).r * 65535.0;
     let ur = textureSampleLevel(tex_u, samp, uv, 0.0).r * 65535.0;
     let vr = textureSampleLevel(tex_v, samp, uv, 0.0).r * 65535.0;
@@ -64,13 +62,48 @@ fn fs_video(inp: VsOut) -> @location(0) vec4<f32> {
     if (u32(draw.extra.y) == 1u) {
         pm = rgb;
     }
+    return vec4<f32>(pm, a);
+}
+
+@fragment
+fn fs_video(inp: VsOut) -> @location(0) vec4<f32> {
     let op = draw.extra.x;
-    return vec4<f32>(pm * op, a * op);
+    let r = draw.extra.zw;
+    var acc = video_tap(inp.uv);
+    if (r.x > 0.0 || r.y > 0.0) {
+        var wsum = 1.0;
+        for (var i = 0; i < 12; i = i + 1) {
+            let ang = f32(i) * 2.3999632;
+            let d = sqrt((f32(i) + 0.5) / 12.0);
+            let o = vec2<f32>(cos(ang), sin(ang)) * d * r;
+            acc = acc + video_tap(inp.uv + o);
+            wsum = wsum + 1.0;
+        }
+        acc = acc / wsum;
+    }
+    return acc * op;
+}
+
+fn image_tap(uv: vec2<f32>) -> vec4<f32> {
+    let c = textureSampleLevel(tex_y, samp, uv, 0.0);
+    return vec4<f32>(c.rgb * c.a, c.a);
 }
 
 @fragment
 fn fs_image(inp: VsOut) -> @location(0) vec4<f32> {
-    let c = textureSampleLevel(tex_y, samp, inp.uv, 0.0);
     let op = draw.extra.x;
-    return vec4<f32>(c.rgb * c.a * op, c.a * op);
+    let r = draw.extra.zw;
+    var acc = image_tap(inp.uv);
+    if (r.x > 0.0 || r.y > 0.0) {
+        var wsum = 1.0;
+        for (var i = 0; i < 12; i = i + 1) {
+            let ang = f32(i) * 2.3999632;
+            let d = sqrt((f32(i) + 0.5) / 12.0);
+            let o = vec2<f32>(cos(ang), sin(ang)) * d * r;
+            acc = acc + image_tap(inp.uv + o);
+            wsum = wsum + 1.0;
+        }
+        acc = acc / wsum;
+    }
+    return acc * op;
 }
