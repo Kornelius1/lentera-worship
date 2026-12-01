@@ -8,12 +8,23 @@ import { loadTransition, onTransition } from "../../shared/transition-state.js";
 import { loadOutput } from "../../shared/output-state.js";
 
 const tauri = () => window.__TAURI__;
+const SCREEN_KEY = "lw-audience-screen";
+
+function loadScreen() {
+  try {
+    const s = JSON.parse(localStorage.getItem(SCREEN_KEY));
+    if (s && ["auto", "monitor", "window"].includes(s.mode)) {
+      return { mode: s.mode, index: Number(s.index) || 0 };
+    }
+  } catch {}
+  return { mode: "auto", index: 0 };
+}
+
+let monitors = [];
+const waiters = [];
 
 const state = {
   shown: false,
-  fullscreen: false,
-  monitor: 0,
-  output: null,
   transition: null,
   background: undefined,
   bgVisible: true,
@@ -27,7 +38,10 @@ let chain = Promise.resolve();
 const out = (o) => JSON.stringify(o);
 
 function snapshot() {
-  const lines = [out({ cmd: "show", on: state.shown })];
+  const lines = [
+    out({ cmd: "screen", ...state.screen }),
+    out({ cmd: "show", on: state.shown }),
+  ];
   if (state.preview) lines.push(out({ cmd: "preview", ...state.preview }));
   if (state.output) lines.push(out({ cmd: "set_output", ...state.output }));
   if (state.transition)
@@ -38,8 +52,6 @@ function snapshot() {
   if (state.message)
     lines.push(out({ cmd: "set_message", message: state.message }));
   if (state.slide) lines.push(out({ cmd: "set_slide", ...state.slide }));
-  lines.push(out({ cmd: "monitor", index: state.monitor }));
-  lines.push(out({ cmd: "fullscreen", on: state.fullscreen }));
   return lines;
 }
 
@@ -67,14 +79,28 @@ export function nativeShow(on) {
   return enqueue([out({ cmd: "show", on: state.shown })]);
 }
 
-export function nativeFullscreen(on) {
-  state.fullscreen = !!on;
-  return enqueue([out({ cmd: "fullscreen", on: state.fullscreen })]);
+export const getNativeScreen = () => ({ ...state.screen });
+
+export function nativeScreen(mode, index = 0) {
+  state.screen = { mode, index: Number(index) || 0 };
+  try {
+    localStorage.setItem(SCREEN_KEY, JSON.stringify(state.screen));
+  } catch {}
+  return enqueue([out({ cmd: "screen", ...state.screen })]);
 }
 
-export function nativeMonitor(index) {
-  state.monitor = Number(index) || 0;
-  return enqueue([out({ cmd: "monitor", index: state.monitor })]);
+export function nativeMonitors() {
+  return new Promise((resolve) => {
+    waiters.push(resolve);
+    enqueue([out({ cmd: "list_monitors" })]);
+    setTimeout(() => {
+      const i = waiters.indexOf(resolve);
+      if (i >= 0) {
+        waiters.splice(i, 1);
+        resolve(monitors);
+      }
+    }, 3000);
+  });
 }
 
 export function nativeSetSlide(payload) {
@@ -115,6 +141,15 @@ export async function initNativeBridge() {
   });
   await event.listen("player-status", (e) => {
     const line = String(e.payload === undefined ? "" : e.payload);
+    if (line.startsWith("monitors: ")) {
+      try {
+        monitors = JSON.parse(line.slice(10));
+      } catch {
+        monitors = [];
+      }
+      waiters.splice(0).forEach((r) => r(monitors));
+      return;
+    }
     if (line.startsWith("error:") || line.startsWith("info:")) {
       console.log("player:", line);
     }
