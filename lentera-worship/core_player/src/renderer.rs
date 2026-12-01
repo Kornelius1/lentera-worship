@@ -36,6 +36,7 @@ pub struct DrawItem<'a> {
     pub uv: [f32; 4],
     pub kind: Kind<'a>,
     pub clip: Option<(u32, u32, u32, u32)>,
+    pub blur: [f32; 2],
 }
 
 pub struct Gpu {
@@ -421,8 +422,10 @@ impl Gpu {
         for (i, it) in items.iter().take(count).enumerate() {
             let extra = match &it.kind {
                 Kind::Solid(c) => *c,
-                Kind::Video { mode, opacity, .. } => [*opacity, *mode as f32, 0.0, 0.0],
-                Kind::Image { opacity, .. } => [*opacity, 0.0, 0.0, 0.0],
+                Kind::Video { mode, opacity, .. } => {
+                    [*opacity, *mode as f32, it.blur[0], it.blur[1]]
+                }
+                Kind::Image { opacity, .. } => [*opacity, 0.0, it.blur[0], it.blur[1]],
             };
             let v: [f32; 16] = [
                 it.corners[0][0],
