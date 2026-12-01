@@ -3,10 +3,12 @@ import { $, setStatus } from "../core/utils.js";
 import { state } from "../core/state.js";
 import { convertFileSrc, emitEvent, invoke } from "../core/tauri.js";
 import { loadOutput } from "../../shared/output-state.js";
-import { nativeSetSlide, nativeShow } from "./native-bridge.js";
-
-const audienceOn = () =>
-  $("tb-audience")?.getAttribute("aria-pressed") === "true";
+import {
+  nativeSetSlide,
+  nativeShow,
+  nativeMonitors,
+  getNativeScreen,
+} from "./native-bridge.js";
 
 export function emitPayload(payload) {
   nativeSetSlide(payload);
@@ -74,10 +76,17 @@ document.addEventListener("click", async (e) => {
   const on = b.getAttribute("aria-pressed") !== "true";
   b.setAttribute("aria-pressed", String(on));
   nativeShow(on);
-  if (on) {
-    const i = state.liveIndex;
-    if (i >= 0 && !state.blanked && state.slides[i])
-      emitPayload(toPayload(state.slides[i]));
-    setStatus("Audience: native player.");
-  }
+  if (!on) return;
+  const i = state.liveIndex;
+  if (i >= 0 && !state.blanked && state.slides[i])
+    emitPayload(toPayload(state.slides[i]));
+  const mons = await nativeMonitors();
+  const sc = getNativeScreen();
+  const full =
+    sc.mode === "monitor"
+      ? !!mons[sc.index]
+      : sc.mode === "auto" && mons.length > 1;
+  setStatus(
+    full ? "Audience: second screen (fullscreen)." : "Audience: test window.",
+  );
 });
