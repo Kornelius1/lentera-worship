@@ -166,3 +166,34 @@ export async function nativePreview(on, width = 480, fps = 12) {
   await enqueue([out({ cmd: "preview", ...state.preview })]);
   return state.preview;
 }
+
+export function nativeTestClip(path, mode) {
+  const slide = out({
+    cmd: "set_slide",
+    width: 1920,
+    height: 1080,
+    layers: [
+      {
+        kind: "video",
+        path,
+        status: "OK",
+        alpha_mode: mode === 0 || mode === 1 ? mode : null,
+        scale: "SCALE_BEHAVIOR_FILL",
+        rect: { x: 0, y: 0, w: 100, h: 100 },
+        z: 0,
+      },
+    ],
+  });
+  return enqueue([out({ cmd: "show", on: true }), slide]);
+}
+
+export function nativeRestore() {
+  const slide = state.slide
+    ? out({ cmd: "set_slide", ...state.slide })
+    : out({ cmd: "blank" });
+  return enqueue([out({ cmd: "show", on: state.shown }), slide]);
+}
+
+export function nativeTransport(action, value = 0) {
+  return enqueue([out({ cmd: "transport", action, value })]);
+}
