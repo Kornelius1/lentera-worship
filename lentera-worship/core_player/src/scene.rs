@@ -1,15 +1,13 @@
+﻿use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
-use std::sync::mpsc::TryRecvError;
 use std::time::{Duration, Instant};
 
 use video_core::{Decoder, RgbaDecoder};
 
-use crate::message::{self, PartKind};
+use crate::message::{self, Clip, PartKind};
 use crate::protocol::{Background, Layer, Message, Slide, Transition};
 use crate::renderer::{DrawItem, Gpu, ImageTex, Kind, VideoTex};
 use crate::text::TextEngine;
-
-type Clip = (u32, u32, u32, u32);
 
 #[derive(Clone, Copy)]
 enum Fit {
@@ -18,13 +16,134 @@ enum Fit {
     Cover,
 }
 
+struct Clock {
+    fps: f64,
+    duration: f64,
+    origin: f64,
+    elapsed: f64,
+    last: Instant,
+    started: bool,
+    pulled: u64,
+    playing: bool,
+    rate: f64,
+    looping: bool,
+}
+
+impl Clock {
+    fn new(fps: f64, duration: f64) -> Self {
+        Self {
+            fps: if fps > 0.0 { fps } else { 25.0 },
+            duration,
+            origin: 0.0,
+            elapsed: 0.0,
+            last: Instant::now(),
+            started: false,
+            pulled: 0,
+            playing: true,
+            rate: 1.0,
+            looping: true,
+        }
+    }
+
+    fn reset(&mut self, origin: f64) {
+        self.origin = origin;
+        self.elapsed = 0.0;
+        self.started = false;
+        self.pulled = 0;
+        self.last = Instant::now();
+    }
+
+    fn end_gap(&self) -> f64 {
+        (self.duration - self.origin).max(0.0)
+    }
+
+    fn ended(&self) -> bool {
+        !self.looping && self.duration > 0.0 && self.elapsed >= self.end_gap()
+    }
+
+    fn mark_started(&mut self, now: Instant) {
+        if !self.started {
+            self.started = true;
+            self.last = now;
+        }
+    }
+
+    fn due(&mut self, now: Instant) -> u64 {
+        let dt = now.duration_since(self.last).as_secs_f64();
+        self.last = now;
+        if self.started && self.playing {
+            self.elapsed += dt * self.rate;
+        }
+        if !self.looping && self.duration > 0.0 {
+            let end = self.end_gap();
+            if self.elapsed >= end {
+                self.elapsed = end;
+            }
+            let last = ((end * self.fps).round() as u64).saturating_sub(1);
+            return ((self.elapsed * self.fps) as u64).min(last);
+        }
+        (self.elapsed * self.fps) as u64
+    }
+
+    fn position(&self) -> f64 {
+        let t = self.origin + self.elapsed;
+        if self.duration > 0.0 {
+            if self.looping {
+                t % self.duration
+            } else {
+                t.min(self.duration)
+            }
+        } else {
+            t
+        }
+    }
+}
+
+trait Playable {
+    fn clock(&self) -> &Clock;
+    fn clock_mut(&mut self) -> &mut Clock;
+    fn restart_at(&mut self, secs: f64);
+}
+
+fn resume(c: &mut dyn Playable) {
+    if c.clock().ended() {
+        c.restart_at(0.0);
+    }
+    c.clock_mut().playing = true;
+}
+
+fn seek_to(c: &mut dyn Playable, secs: f64) {
+    let d = c.clock().duration;
+    let max = if d > 0.0 {
+        (d - 1.0 / c.clock().fps).max(0.0)
+    } else {
+        secs.max(0.0)
+    };
+    c.restart_at(secs.clamp(0.0, max));
+}
+
+fn apply_transport(c: &mut dyn Playable, action: &str, value: f64) {
+    match action {
+        "play" => resume(c),
+        "pause" => c.clock_mut().playing = false,
+        "restart" => {
+            c.restart_at(0.0);
+            c.clock_mut().playing = true;
+        }
+        "seek" => seek_to(c, value),
+        "loop" => c.clock_mut().looping = value != 0.0,
+        "rate" => c.clock_mut().rate = value.clamp(0.25, 4.0),
+        _ => {}
+    }
+}
+
 struct VideoLayer {
     tex: VideoTex,
     decoder: Decoder,
-    fps: f64,
-    started: Option<Instant>,
-    pulled: u64,
+    path: String,
+    clock: Clock,
     size: (f32, f32),
+    info: video_core::ClipInfo,
 }
 
 impl VideoLayer {
@@ -41,31 +160,27 @@ impl VideoLayer {
         Ok(Self {
             tex: gpu.new_video_tex(info.width, info.height),
             decoder,
-            fps: info.fps,
-            started: None,
-            pulled: 0,
+            path: path.to_string(),
+            clock: Clock::new(info.fps, info.duration),
             size: (info.width as f32, info.height as f32),
+            info,
         })
     }
 
     fn advance(&mut self, gpu: &Gpu) {
-        let due = match self.started {
-            Some(t) => (t.elapsed().as_secs_f64() * self.fps) as u64,
-            None => 0,
-        };
+        let now = Instant::now();
+        let due = self.clock.due(now);
         let mut latest: Option<Vec<u8>> = None;
-        while self.pulled <= due {
+        while self.clock.pulled <= due {
             match self.decoder.frames.try_recv() {
                 Ok(buf) => {
-                    self.pulled += 1;
-                    if self.started.is_none() {
-                        self.started = Some(Instant::now());
-                    }
+                    self.clock.pulled += 1;
+                    self.clock.mark_started(now);
                     if let Some(old) = latest.replace(buf) {
                         self.decoder.give_back(old);
                     }
                 }
-                Err(TryRecvError::Empty) | Err(TryRecvError::Disconnected) => break,
+                Err(_) => break,
             }
         }
         if let Some(buf) = latest {
@@ -75,13 +190,33 @@ impl VideoLayer {
     }
 }
 
+impl Playable for VideoLayer {
+    fn clock(&self) -> &Clock {
+        &self.clock
+    }
+
+    fn clock_mut(&mut self) -> &mut Clock {
+        &mut self.clock
+    }
+
+    fn restart_at(&mut self, secs: f64) {
+        match Decoder::start_at(&self.path, &self.info, 4, secs) {
+            Ok(d) => {
+                self.decoder = d;
+                self.clock.reset(secs);
+            }
+            Err(e) => println!("error: {e}"),
+        }
+    }
+}
+
 struct RgbaLayer {
     tex: ImageTex,
     decoder: RgbaDecoder,
-    fps: f64,
-    started: Option<Instant>,
-    pulled: u64,
+    path: String,
+    clock: Clock,
     size: (f32, f32),
+    info: video_core::ClipInfo,
 }
 
 impl RgbaLayer {
@@ -92,26 +227,22 @@ impl RgbaLayer {
         Ok(Self {
             tex: gpu.new_image_tex(info.width, info.height, &blank),
             decoder,
-            fps: if info.fps > 0.0 { info.fps } else { 25.0 },
-            started: None,
-            pulled: 0,
+            path: path.to_string(),
+            clock: Clock::new(info.fps, info.duration),
             size: (info.width as f32, info.height as f32),
+            info,
         })
     }
 
     fn advance(&mut self, gpu: &Gpu) {
-        let due = match self.started {
-            Some(t) => (t.elapsed().as_secs_f64() * self.fps) as u64,
-            None => 0,
-        };
+        let now = Instant::now();
+        let due = self.clock.due(now);
         let mut latest: Option<Vec<u8>> = None;
-        while self.pulled <= due {
+        while self.clock.pulled <= due {
             match self.decoder.frames.try_recv() {
                 Ok(buf) => {
-                    self.pulled += 1;
-                    if self.started.is_none() {
-                        self.started = Some(Instant::now());
-                    }
+                    self.clock.pulled += 1;
+                    self.clock.mark_started(now);
                     if let Some(old) = latest.replace(buf) {
                         self.decoder.give_back(old);
                     }
@@ -124,6 +255,39 @@ impl RgbaLayer {
             self.decoder.give_back(buf);
         }
     }
+}
+
+impl Playable for RgbaLayer {
+    fn clock(&self) -> &Clock {
+        &self.clock
+    }
+
+    fn clock_mut(&mut self) -> &mut Clock {
+        &mut self.clock
+    }
+
+    fn restart_at(&mut self, secs: f64) {
+        match RgbaDecoder::start_at(&self.path, &self.info, 3, secs) {
+            Ok(d) => {
+                self.decoder = d;
+                self.clock.reset(secs);
+            }
+            Err(e) => println!("error: {e}"),
+        }
+    }
+}
+
+pub struct TransportStatus {
+    pub n: usize,
+    pub t: f64,
+    pub d: f64,
+    pub playing: bool,
+    pub looping: bool,
+    pub rate: f64,
+}
+
+fn is_gif(path: &str) -> bool {
+    path.to_ascii_lowercase().ends_with(".gif")
 }
 
 struct TextTex {
@@ -142,6 +306,7 @@ struct SlideState {
     slide: Option<Slide>,
     keys: Vec<Option<String>>,
     pool: HashMap<String, VideoLayer>,
+    plain: HashMap<String, RgbaLayer>,
     texts: Vec<Option<TextTex>>,
 }
 
@@ -157,11 +322,14 @@ impl SlideState {
     }
 
     fn ready(&self) -> bool {
-        self.pool.values().all(|v| v.started.is_some())
+        self.pool.values().all(|v| v.clock.started) && self.plain.values().all(|v| v.clock.started)
     }
 
     fn advance(&mut self, gpu: &Gpu) {
         for v in self.pool.values_mut() {
+            v.advance(gpu);
+        }
+        for v in self.plain.values_mut() {
             v.advance(gpu);
         }
     }
@@ -175,11 +343,13 @@ enum FxKind {
     Slide,
     Wipe,
     Dip,
+    Blur,
 }
 
 fn fx_kind(name: &str) -> FxKind {
     match name {
-        "fade" | "blur" => FxKind::Fade,
+        "fade" => FxKind::Fade,
+        "blur" => FxKind::Blur,
         "zoom" => FxKind::Zoom,
         "slide" => FxKind::Slide,
         "wipe" => FxKind::Wipe,
@@ -240,6 +410,7 @@ struct Look {
     sc: f32,
     tx: f32,
     reveal: f32,
+    blur: f32,
 }
 
 const FULL: Look = Look {
@@ -247,6 +418,7 @@ const FULL: Look = Look {
     sc: 1.0,
     tx: 0.0,
     reveal: 1.0,
+    blur: 0.0,
 };
 
 fn look_in(kind: FxKind, p: f32, ow: f32) -> Look {
@@ -274,6 +446,14 @@ fn look_in(kind: FxKind, p: f32, ow: f32) -> Look {
             reveal: ease(EASE_IO, p),
             ..FULL
         },
+        FxKind::Blur => {
+            let e = ease(EASE_OUT, p);
+            Look {
+                op: e,
+                blur: 14.0 * (1.0 - e),
+                ..FULL
+            }
+        }
         _ => FULL,
     }
 }
@@ -297,6 +477,14 @@ fn look_out(kind: FxKind, p: f32, ow: f32) -> Look {
             Look {
                 op: 1.0 - 0.6 * e,
                 tx: -0.3 * ow * e,
+                ..FULL
+            }
+        }
+        FxKind::Blur => {
+            let e = ease(EASE_IN, p);
+            Look {
+                op: 1.0 - e,
+                blur: 14.0 * e,
                 ..FULL
             }
         }
@@ -327,7 +515,9 @@ fn fx_looks(kind: FxKind, p: f32, ow: f32, text_only: bool) -> (Option<Look>, Op
 
 fn anim_p(start: Option<Instant>, ms: u32, now: Instant) -> f32 {
     match start {
-        Some(s) => (now.duration_since(s).as_secs_f32() * 1000.0 / ms.max(1) as f32).clamp(0.0, 1.0),
+        Some(s) => {
+            (now.duration_since(s).as_secs_f32() * 1000.0 / ms.max(1) as f32).clamp(0.0, 1.0)
+        }
         None => 0.0,
     }
 }
@@ -361,6 +551,24 @@ fn clip_for(g: &Geo, l: &Look) -> Option<Clip> {
     Some((sx, sy, ((sw as f32 * l.reveal) as u32).max(1), sh))
 }
 
+fn apply_blur(items: &mut [DrawItem<'_>], g: &Geo, px: f32) {
+    if px <= 0.0 {
+        return;
+    }
+    let r = px * g.s * 1.5;
+    for it in items {
+        let dx = (it.corners[1][0] - it.corners[0][0]) * g.ww / 2.0;
+        let dy = (it.corners[1][1] - it.corners[0][1]) * g.wh / 2.0;
+        let ex = (it.corners[2][0] - it.corners[0][0]) * g.ww / 2.0;
+        let ey = (it.corners[2][1] - it.corners[0][1]) * g.wh / 2.0;
+        let w = (dx * dx + dy * dy).sqrt().max(1.0);
+        let h = (ex * ex + ey * ey).sqrt().max(1.0);
+        let uw = (it.uv[2] - it.uv[0]).abs();
+        let uh = (it.uv[3] - it.uv[1]).abs();
+        it.blur = [r / w * uw, r / h * uh];
+    }
+}
+
 fn push_veil<'a>(items: &mut Vec<DrawItem<'a>>, g: &Geo, a: f32) {
     let l = FULL;
     items.push(DrawItem {
@@ -373,6 +581,7 @@ fn push_veil<'a>(items: &mut Vec<DrawItem<'a>>, g: &Geo, a: f32) {
         uv: [0.0, 0.0, 1.0, 1.0],
         kind: Kind::Solid([0.0, 0.0, 0.0, a.clamp(0.0, 1.0)]),
         clip: None,
+        blur: [0.0, 0.0],
     });
 }
 
@@ -399,7 +608,11 @@ pub fn parse_color(s: &str) -> Option<[f32; 4]> {
                 .collect::<Option<Vec<u8>>>()?,
             _ => return None,
         };
-        let a = if v.len() == 4 { v[3] as f32 / 255.0 } else { 1.0 };
+        let a = if v.len() == 4 {
+            v[3] as f32 / 255.0
+        } else {
+            1.0
+        };
         return Some([
             v[0] as f32 / 255.0,
             v[1] as f32 / 255.0,
@@ -559,7 +772,11 @@ impl Scene {
 
     pub fn has_video(&self) -> bool {
         !self.cur.pool.is_empty()
-            || self.old.as_ref().map_or(false, |o| !o.st.pool.is_empty())
+            || !self.cur.plain.is_empty()
+            || self
+                .old
+                .as_ref()
+                .map_or(false, |o| !o.st.pool.is_empty() || !o.st.plain.is_empty())
             || self.bg_video.is_some()
             || self.bg_old.as_ref().map_or(false, |o| o.video.is_some())
     }
@@ -614,6 +831,7 @@ impl Scene {
     }
 
     pub fn set_background(&mut self, gpu: &Gpu, bg: Option<Background>) {
+        let want_loop = bg.as_ref().map_or(true, |b| b.looped);
         let same = match (&self.bg, &bg) {
             (Some(a), Some(b)) => a.kind == b.kind && a.src == b.src,
             (None, None) => true,
@@ -649,6 +867,9 @@ impl Scene {
                 }
             }
         }
+        if let Some((_, v)) = self.bg_video.as_mut() {
+            v.clock.looping = want_loop;
+        }
         let old_bg = std::mem::replace(&mut self.bg, bg);
         self.bg_old = if animate {
             Some(BgOut {
@@ -674,27 +895,37 @@ impl Scene {
         let kind = fx_kind(&self.trans.fg);
         let animate = self.cur.slide.is_some() && kind != FxKind::Cut && self.trans.ms_fg > 0;
         let mut previous = std::mem::take(&mut self.cur);
-        let mut reuse: HashMap<String, VideoLayer> = if animate {
-            HashMap::new()
-        } else {
-            std::mem::take(&mut previous.pool)
-        };
+        let mut reuse: HashMap<String, VideoLayer> = HashMap::new();
+        let mut reuse_plain: HashMap<String, RgbaLayer> = HashMap::new();
+        if !animate {
+            reuse = std::mem::take(&mut previous.pool);
+            reuse_plain = std::mem::take(&mut previous.plain);
+        }
         let mut pool: HashMap<String, VideoLayer> = HashMap::new();
+        let mut plain: HashMap<String, RgbaLayer> = HashMap::new();
         let mut keys = Vec::with_capacity(slide.layers.len());
         for layer in &slide.layers {
-            keys.push(self.prepare_layer(gpu, layer, &mut pool, &mut reuse));
+            keys.push(self.prepare_layer(
+                gpu,
+                layer,
+                &mut pool,
+                &mut plain,
+                &mut reuse,
+                &mut reuse_plain,
+            ));
         }
         self.cur = SlideState {
             slide: Some(slide),
             keys,
             pool,
+            plain,
             texts: Vec::new(),
         };
         self.rebuild_text(gpu);
         self.old = if animate {
             let text_only = !previous.has_media()
                 && !self.cur.has_media()
-                && matches!(kind, FxKind::Fade | FxKind::Zoom);
+                && matches!(kind, FxKind::Fade | FxKind::Zoom | FxKind::Blur);
             Some(Outgoing {
                 st: previous,
                 queued: Instant::now(),
@@ -709,22 +940,57 @@ impl Scene {
         self.prune_images();
     }
 
+    fn prepare_plain(
+        gpu: &Gpu,
+        layer: &Layer,
+        plain: &mut HashMap<String, RgbaLayer>,
+        reuse: &mut HashMap<String, RgbaLayer>,
+    ) -> Option<String> {
+        if matches!(layer.status.as_deref(), Some(s) if s != "OK") {
+            return None;
+        }
+        let path = layer.path.as_ref()?;
+        let base = format!("plain|{path}");
+        let mut key = base.clone();
+        let mut n = 0;
+        while plain.contains_key(&key) {
+            n += 1;
+            key = format!("{base}#{n}");
+        }
+        let mut rl = match reuse.remove(&key) {
+            Some(v) => v,
+            None => match RgbaLayer::open(gpu, path) {
+                Ok(v) => v,
+                Err(e) => {
+                    println!("error: {e}");
+                    return None;
+                }
+            },
+        };
+        rl.clock.looping = layer.looped == Some(true);
+        plain.insert(key.clone(), rl);
+        Some(key)
+    }
+
     fn prepare_layer(
         &mut self,
         gpu: &Gpu,
         layer: &Layer,
         pool: &mut HashMap<String, VideoLayer>,
+        plain: &mut HashMap<String, RgbaLayer>,
         reuse: &mut HashMap<String, VideoLayer>,
+        reuse_plain: &mut HashMap<String, RgbaLayer>,
     ) -> Option<String> {
+        let gif = layer.kind == "image" && layer.path.as_deref().map_or(false, is_gif);
         match layer.kind.as_str() {
             "color" | "text" => None,
+            "video" if layer.alpha_mode.is_none() => {
+                Self::prepare_plain(gpu, layer, plain, reuse_plain)
+            }
             "video" => {
                 let mode = match layer.alpha_mode {
                     Some(m) if m <= 1 => m,
-                    _ => {
-                        println!("info: video tanpa alpha belum didukung");
-                        return None;
-                    }
+                    _ => return None,
                 };
                 if layer.status.as_deref() != Some("OK") {
                     return None;
@@ -737,7 +1003,7 @@ impl Scene {
                     n += 1;
                     key = format!("{base}#{n}");
                 }
-                let vl = match reuse.remove(&key) {
+                let mut vl = match reuse.remove(&key) {
                     Some(v) => v,
                     None => match VideoLayer::open(gpu, path) {
                         Ok(v) => v,
@@ -747,9 +1013,11 @@ impl Scene {
                         }
                     },
                 };
+                vl.clock.looping = layer.looped == Some(true);
                 pool.insert(key.clone(), vl);
                 Some(key)
             }
+            "image" if gif => Self::prepare_plain(gpu, layer, plain, reuse_plain),
             "image" => {
                 if let Some(p) = layer.path.as_ref() {
                     self.ensure_image(gpu, p);
@@ -858,7 +1126,7 @@ impl Scene {
         let bg_ready = self
             .bg_video
             .as_ref()
-            .map_or(true, |(_, v)| v.started.is_some());
+            .map_or(true, |(_, v)| v.clock.started);
         if let Some(o) = self.bg_old.as_mut() {
             if o.start.is_none()
                 && (bg_ready || now.duration_since(o.queued) >= Duration::from_millis(1500))
@@ -989,6 +1257,7 @@ impl Scene {
         if look.op <= 0.0 || look.reveal <= 0.0 {
             return;
         }
+        let first = items.len();
         let clip = clip_for(g, &look);
         let opacity = b.opacity.clamp(0.0, 1.0) * look.op;
         let quad = |bx: [f32; 4]| -> [[f32; 2]; 4] {
@@ -1011,6 +1280,7 @@ impl Scene {
                     uv: [0.0, 0.0, 1.0, 1.0],
                     kind: Kind::Solid(premul(c, opacity)),
                     clip,
+                    blur: [0.0, 0.0],
                 });
             }
         } else if let Some((_, v)) = video.filter(|kv| kv.0 == b.src) {
@@ -1023,6 +1293,7 @@ impl Scene {
                     opacity,
                 },
                 clip,
+                blur: [0.0, 0.0],
             });
         } else if b.kind == "image" {
             if let Some(t) = self.images.get(&b.src) {
@@ -1032,9 +1303,11 @@ impl Scene {
                     uv,
                     kind: Kind::Image { tex: t, opacity },
                     clip,
+                    blur: [0.0, 0.0],
                 });
             }
         }
+        apply_blur(&mut items[first..], g, look.blur);
     }
 
     fn push_foreground<'a>(&'a self, items: &mut Vec<DrawItem<'a>>, g: &Geo, now: Instant) {
@@ -1069,6 +1342,7 @@ impl Scene {
         if look.op <= 0.0 || look.reveal <= 0.0 {
             return;
         }
+        let first = items.len();
         let clip = clip_for(g, &look);
         let k = (g.ow / slide.width).min(g.oh / slide.height);
         let tx = (g.ow - slide.width * k) / 2.0;
@@ -1108,42 +1382,75 @@ impl Scene {
                             uv: [0.0, 0.0, 1.0, 1.0],
                             kind: Kind::Solid(premul(c, opacity)),
                             clip,
+                            blur: [0.0, 0.0],
                         });
                     }
                 }
                 "video" => {
-                    let vl = st
-                        .keys
-                        .get(i)
-                        .and_then(|key| key.as_ref())
-                        .and_then(|key| st.pool.get(key));
-                    let (Some(vl), Some(mode)) = (vl, l.alpha_mode) else {
-                        continue;
-                    };
-                    let (bx, fit) = layer_fit(l, rw, rh);
-                    let (boxed, uv) = fit_box(fit, bx, vl.size);
-                    items.push(DrawItem {
-                        corners: quad(boxed),
-                        uv,
-                        kind: Kind::Video {
-                            tex: &vl.tex,
-                            mode: mode as u32,
-                            opacity,
-                        },
-                        clip,
-                    });
+                    let key = st.keys.get(i).and_then(|key| key.as_ref());
+                    match l.alpha_mode {
+                        Some(mode) => {
+                            let Some(vl) = key.and_then(|key| st.pool.get(key)) else {
+                                continue;
+                            };
+                            let (bx, fit) = layer_fit(l, rw, rh);
+                            let (boxed, uv) = fit_box(fit, bx, vl.size);
+                            items.push(DrawItem {
+                                corners: quad(boxed),
+                                uv,
+                                kind: Kind::Video {
+                                    tex: &vl.tex,
+                                    mode: mode as u32,
+                                    opacity,
+                                },
+                                clip,
+                                blur: [0.0, 0.0],
+                            });
+                        }
+                        None => {
+                            let Some(vl) = key.and_then(|key| st.plain.get(key)) else {
+                                continue;
+                            };
+                            let (bx, fit) = layer_fit(l, rw, rh);
+                            let (boxed, uv) = fit_box(fit, bx, vl.size);
+                            items.push(DrawItem {
+                                corners: quad(boxed),
+                                uv,
+                                kind: Kind::Image {
+                                    tex: &vl.tex,
+                                    opacity,
+                                },
+                                clip,
+                                blur: [0.0, 0.0],
+                            });
+                        }
+                    }
                 }
                 "image" => {
-                    let Some(t) = l.path.as_ref().and_then(|p| self.images.get(p)) else {
+                    let gif = l.path.as_deref().map_or(false, is_gif);
+                    let found = if gif {
+                        st.keys
+                            .get(i)
+                            .and_then(|key| key.as_ref())
+                            .and_then(|key| st.plain.get(key))
+                            .map(|v| (&v.tex, v.size))
+                    } else {
+                        l.path
+                            .as_ref()
+                            .and_then(|p| self.images.get(p))
+                            .map(|t| (t, t.size))
+                    };
+                    let Some((tex, size)) = found else {
                         continue;
                     };
                     let (bx, fit) = layer_fit(l, rw, rh);
-                    let (boxed, uv) = fit_box(fit, bx, t.size);
+                    let (boxed, uv) = fit_box(fit, bx, size);
                     items.push(DrawItem {
                         corners: quad(boxed),
                         uv,
-                        kind: Kind::Image { tex: t, opacity },
+                        kind: Kind::Image { tex, opacity },
                         clip,
+                        blur: [0.0, 0.0],
                     });
                 }
                 "text" => {
@@ -1158,11 +1465,13 @@ impl Scene {
                             opacity,
                         },
                         clip,
+                        blur: [0.0, 0.0],
                     });
                 }
                 _ => {}
             }
         }
+        apply_blur(&mut items[first..], g, look.blur);
     }
 
     fn push_message<'a>(
@@ -1203,6 +1512,7 @@ impl Scene {
                     uv: [0.0, 0.0, 1.0, 1.0],
                     kind: Kind::Solid(premul(*c, a)),
                     clip,
+                    blur: [0.0, 0.0],
                 }),
                 PartKind::Image { .. } => {
                     if let Some(tex) = mp.tex.as_ref() {
@@ -1211,10 +1521,61 @@ impl Scene {
                             uv: [0.0, 0.0, 1.0, 1.0],
                             kind: Kind::Image { tex, opacity: a },
                             clip,
+                            blur: [0.0, 0.0],
                         });
                     }
                 }
             }
+        }
+    }
+    pub fn transport_status(&self) -> Option<TransportStatus> {
+        let mut clocks: Vec<&Clock> = Vec::new();
+        for v in self.cur.pool.values() {
+            clocks.push(&v.clock);
+        }
+        for v in self.cur.plain.values() {
+            clocks.push(&v.clock);
+        }
+        if let Some((_, v)) = self.bg_video.as_ref() {
+            clocks.push(&v.clock);
+        }
+        let main = clocks.iter().copied().max_by(|a, b| {
+            a.duration
+                .partial_cmp(&b.duration)
+                .unwrap_or(Ordering::Equal)
+        })?;
+        Some(TransportStatus {
+            n: clocks.len(),
+            t: main.position(),
+            d: main.duration,
+            playing: main.playing && !main.ended(),
+            looping: main.looping,
+            rate: main.rate,
+        })
+    }
+
+    pub fn transport(&mut self, action: &str, value: f64) {
+        let status = self.transport_status();
+        let (action, value) = match action {
+            "toggle" => (
+                if status.as_ref().map_or(false, |s| s.playing) {
+                    "pause"
+                } else {
+                    "play"
+                },
+                value,
+            ),
+            "seek_by" => ("seek", status.as_ref().map_or(0.0, |s| s.t) + value),
+            other => (other, value),
+        };
+        for v in self.cur.pool.values_mut() {
+            apply_transport(v, action, value);
+        }
+        for v in self.cur.plain.values_mut() {
+            apply_transport(v, action, value);
+        }
+        if let Some((_, v)) = self.bg_video.as_mut() {
+            apply_transport(v, action, value);
         }
     }
 }
