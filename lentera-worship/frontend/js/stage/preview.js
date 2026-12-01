@@ -4,7 +4,7 @@ import { $, clamp, debounce } from "../core/utils.js";
 import { state } from "../core/state.js";
 import { on } from "../core/events.js";
 import { toPayload } from "./audience.js";
-import { nativePreview } from "./native-bridge.js";
+import { nativePreview, nativeTransport } from "./native-bridge.js";
 import { convertFileSrc, invoke } from "../core/tauri.js";
 import { isBackgroundVisible } from "../../shared/background-state.js";
 import { loadOutput } from "../../shared/output-state.js";
@@ -288,6 +288,7 @@ const CTRL = [
 ];
 
 function pvUi() {
+  if (nativeOn) return natUi();
   const has = pvVideos().length > 0;
   for (const id of CTRL) $(id).disabled = !has;
   $("pv-toggle").innerHTML = pv.dir !== 0 ? ICON.pause : ICON.play;
@@ -356,6 +357,25 @@ let nativeImg = null;
 let nativeOn = false;
 let frameSeq = 0;
 
+const nat = { n: 0, t: 0, d: 0, playing: false, loop: true, rate: 1 };
+let seeking = false;
+
+function natUi() {
+  const has = nat.n > 0;
+  for (const id of CTRL) $(id).disabled = !has;
+  $("pv-toggle").innerHTML = nat.playing ? ICON.pause : ICON.play;
+  $("pv-restart").innerHTML = ICON.restart;
+  $("pv-loop").innerHTML = ICON.loop;
+  $("pv-loop").classList.toggle("on", has && nat.loop);
+  $("pv-speed").textContent = nat.rate + "×";
+  const f = nat.d > 0 ? nat.t / nat.d : 0;
+  if (!seeking) $("pv-seek").value = String(Math.round(f * 1000));
+  $("pv-seek").style.setProperty("--p", f * 100 + "%");
+  $("pv-time").textContent = has
+    ? `${fmt(nat.t)} / ${fmt(nat.d)}`
+    : "0:00 / 0:00";
+}
+
 function showFrame(path, n) {
   if (!nativeImg) return;
   const url = convertFileSrc(path) + "?v=" + n;
@@ -382,6 +402,15 @@ async function startNativePreview() {
   const cfg = await nativePreview(true);
   await window.__TAURI__.event.listen("player-status", (e) => {
     const line = String(e.payload ?? "");
+    if (line.startsWith("pos: ")) {
+      try {
+        const p = JSON.parse(line.slice(5));
+        if (p) Object.assign(nat, p);
+        else nat.n = 0;
+      } catch {}
+      natUi();
+      return;
+    }
     if (line.startsWith("frame: ")) showFrame(cfg.path, Number(line.slice(7)));
   });
 }
@@ -445,42 +474,70 @@ export function initPreview() {
   pvHost.addEventListener("loadedmetadata", pvScrubUi, true);
   new ResizeObserver(applyScale).observe(pvHost);
 
-  const toggle = () => (pv.dir !== 0 ? pvStop() : pvPlay());
+  const toggle = () => {
+    if (nativeOn) return nativeTransport("toggle");
+    return pv.dir !== 0 ? pvStop() : pvPlay();
+  };
   $("pv-toggle").addEventListener("click", toggle);
   pvHost.addEventListener("click", () => {
-    if (pvVideos().length) toggle();
+    if (nativeOn ? nat.n > 0 : pvVideos().length) toggle();
   });
   $("pv-restart").addEventListener("click", () => {
+    if (nativeOn) return nativeTransport("restart");
     for (const v of pvVideos()) v.currentTime = 0;
     pvPlay();
   });
-  $("pv-back").addEventListener("click", () => seekBy(-5));
-  $("pv-fwd").addEventListener("click", () => seekBy(5));
+  $("pv-back").addEventListener("click", () =>
+    nativeOn ? nativeTransport("seek_by", -5) : seekBy(-5),
+  );
+  $("pv-fwd").addEventListener("click", () =>
+    nativeOn ? nativeTransport("seek_by", 5) : seekBy(5),
+  );
   $("pv-loop").addEventListener("click", () => {
+    if (nativeOn) return nativeTransport("loop", nat.loop ? 0 : 1);
     pv.loop = !(pvMain() || pvVideos()[0])?.loop;
     applyVideoPrefs();
     pvUi();
   });
   $("pv-speed").addEventListener("click", () => {
-    pv.rate = RATES[(RATES.indexOf(pv.rate) + 1) % RATES.length];
+    const cur = nativeOn ? nat.rate : pv.rate;
+    const next = RATES[(RATES.indexOf(cur) + 1) % RATES.length];
+    if (nativeOn) return nativeTransport("rate", next);
+    pv.rate = next;
     applyVideoPrefs();
     pvUi();
   });
 
-  // Seek: jeda selagi digeser, lanjut putar bila tadinya sedang putar.
   const seek = $("pv-seek");
   let resume = false;
+  let lastSeek = 0;
   seek.addEventListener("pointerdown", () => {
-    resume = pv.dir !== 0;
+    seeking = true;
+    resume = !nativeOn && pv.dir !== 0;
+  });
+  seek.addEventListener("pointerup", () => {
+    setTimeout(() => (seeking = false), 150);
   });
   seek.addEventListener("input", () => {
-    if (pv.dir !== 0) pvStop();
     const f = Number(seek.value) / 1000;
+    if (nativeOn) {
+      const now = performance.now();
+      if (now - lastSeek > 90) {
+        lastSeek = now;
+        nativeTransport("seek", f * nat.d);
+      }
+      return;
+    }
+    if (pv.dir !== 0) pvStop();
     for (const v of pvVideos())
       if (Number.isFinite(v.duration)) v.currentTime = f * v.duration;
     pvScrubUi();
   });
   seek.addEventListener("change", () => {
+    if (nativeOn) {
+      nativeTransport("seek", (Number(seek.value) / 1000) * nat.d);
+      return;
+    }
     if (resume) pvPlay();
     resume = false;
   });
