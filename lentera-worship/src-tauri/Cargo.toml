@@ -29,7 +29,7 @@ tauri = { version = "2.12.4", features = ["protocol-asset"] }
 tauri-plugin-log = "2"
 tauri-plugin-dialog = "2"
 zip = { version = "2", default-features = false, features = ["deflate"] }
-prost-reflect = "0.14"
+prost-reflect = "0.16"
 grafton-ndi = { version = "0.9", optional = true }
 uuid = { version = "1", features = ["v4"] }
 natord = "1"
