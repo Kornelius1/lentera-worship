@@ -1,6 +1,6 @@
 import { $, setStatus } from "../core/utils.js";
 import { on } from "../core/bus.js";
-import { openDialog, playAlpha } from "../core/tauri.js";
+import { openDialog } from "../core/tauri.js";
 import { askConfirm } from "./confirm.js";
 import { openInputDialog } from "./inputs.js";
 import { showPopup, closePopup, popupOpenFor } from "./popup-menu.js";
