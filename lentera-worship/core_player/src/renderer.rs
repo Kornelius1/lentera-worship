@@ -1,4 +1,5 @@
 use std::num::NonZeroU64;
+use std::sync::atomic::{AtomicBool, Ordering as AtomicOrdering};
 use std::sync::Arc;
 use winit::window::Window;
 
@@ -29,6 +30,10 @@ pub enum Kind<'a> {
         tex: &'a ImageTex,
         opacity: f32,
     },
+    Live {
+        tex: &'a ImageTex,
+        opacity: f32,
+    },
 }
 
 pub struct DrawItem<'a> {
@@ -39,6 +44,24 @@ pub struct DrawItem<'a> {
     pub blur: [f32; 2],
 }
 
+pub struct Offscreen {
+    texture: wgpu::Texture,
+    view: wgpu::TextureView,
+    buffer: wgpu::Buffer,
+    bpr: u32,
+    pub w: u32,
+    pub h: u32,
+    bgr: bool,
+    ready: Arc<AtomicBool>,
+    pub in_flight: bool,
+}
+
+pub struct Readback {
+    pub w: u32,
+    pub h: u32,
+    pub bgr: bool,
+    pub rgba: Vec<u8>,
+}
 pub struct Gpu {
     surface: wgpu::Surface<'static>,
     device: wgpu::Device,
@@ -52,6 +75,7 @@ pub struct Gpu {
     sampler: wgpu::Sampler,
     image: wgpu::RenderPipeline,
     img_layout: wgpu::BindGroupLayout,
+    live: wgpu::RenderPipeline,
 }
 
 fn plane_texture(device: &wgpu::Device, size: (u32, u32)) -> wgpu::Texture {
@@ -266,6 +290,7 @@ impl Gpu {
             push_constant_ranges: &[],
         });
         let image = make_pipeline(&device, &image_pl, &shader, "fs_image", format);
+        let live = make_pipeline(&device, &image_pl, &shader, "fs_live", format);
 
         Self {
             surface,
@@ -280,6 +305,7 @@ impl Gpu {
             sampler,
             image,
             img_layout,
+            live,
         }
     }
 
@@ -426,6 +452,7 @@ impl Gpu {
                     [*opacity, *mode as f32, it.blur[0], it.blur[1]]
                 }
                 Kind::Image { opacity, .. } => [*opacity, 0.0, it.blur[0], it.blur[1]],
+                Kind::Live { opacity, .. } => [*opacity, 0.0, 0.0, 0.0],
             };
             let v: [f32; 16] = [
                 it.corners[0][0],
@@ -495,6 +522,11 @@ impl Gpu {
                     pass.set_bind_group(0, &self.draw_group, &[offset]);
                     pass.set_bind_group(1, &tex.bind_group, &[]);
                 }
+                Kind::Live { tex, .. } => {
+                    pass.set_pipeline(&self.live);
+                    pass.set_bind_group(0, &self.draw_group, &[offset]);
+                    pass.set_bind_group(1, &tex.bind_group, &[]);
+                }
             }
             pass.draw(0..6, 0..1);
         }
@@ -516,100 +548,6 @@ impl Gpu {
         self.draw_pass(&mut encoder, &view, scissor, items, count);
         self.queue.submit(Some(encoder.finish()));
         frame.present();
-        Ok(())
-    }
-
-    pub fn render_offscreen(
-        &self,
-        w: u32,
-        h: u32,
-        scissor: (u32, u32, u32, u32),
-        items: &[DrawItem],
-        path: &str,
-    ) -> Result<(), String> {
-        let count = self.write_draws(items);
-        let extent = wgpu::Extent3d {
-            width: w,
-            height: h,
-            depth_or_array_layers: 1,
-        };
-        let tex = self.device.create_texture(&wgpu::TextureDescriptor {
-            label: None,
-            size: extent,
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format: self.config.format,
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
-            view_formats: &[],
-        });
-        let view = tex.create_view(&wgpu::TextureViewDescriptor::default());
-        let bpr = (w * 4 + 255) / 256 * 256;
-        let buf = self.device.create_buffer(&wgpu::BufferDescriptor {
-            label: None,
-            size: (bpr * h) as u64,
-            usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
-        let mut encoder = self
-            .device
-            .create_command_encoder(&wgpu::CommandEncoderDescriptor { label: None });
-        self.draw_pass(&mut encoder, &view, scissor, items, count);
-        encoder.copy_texture_to_buffer(
-            wgpu::TexelCopyTextureInfo {
-                texture: &tex,
-                mip_level: 0,
-                origin: wgpu::Origin3d::ZERO,
-                aspect: wgpu::TextureAspect::All,
-            },
-            wgpu::TexelCopyBufferInfo {
-                buffer: &buf,
-                layout: wgpu::TexelCopyBufferLayout {
-                    offset: 0,
-                    bytes_per_row: Some(bpr),
-                    rows_per_image: Some(h),
-                },
-            },
-            extent,
-        );
-        self.queue.submit(Some(encoder.finish()));
-        let slice = buf.slice(..);
-        let (tx, rx) = std::sync::mpsc::channel();
-        slice.map_async(wgpu::MapMode::Read, move |r| {
-            let _ = tx.send(r);
-        });
-        let _ = self.device.poll(wgpu::PollType::Wait);
-        rx.recv()
-            .map_err(|e| e.to_string())?
-            .map_err(|e| e.to_string())?;
-        let data = slice.get_mapped_range();
-        let bgr = matches!(
-            self.config.format,
-            wgpu::TextureFormat::Bgra8Unorm | wgpu::TextureFormat::Bgra8UnormSrgb
-        );
-        let mut rgb = Vec::with_capacity((w * h * 3) as usize);
-        for y in 0..h {
-            let start = (y * bpr) as usize;
-            let row = &data[start..start + (w * 4) as usize];
-            for p in row.chunks_exact(4) {
-                if bgr {
-                    rgb.extend_from_slice(&[p[2], p[1], p[0]]);
-                } else {
-                    rgb.extend_from_slice(&p[..3]);
-                }
-            }
-        }
-        drop(data);
-        buf.unmap();
-        let tmp = format!("{path}.tmp");
-        {
-            let file = std::fs::File::create(&tmp).map_err(|e| e.to_string())?;
-            let mut out = std::io::BufWriter::new(file);
-            image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 80)
-                .encode(&rgb, w, h, image::ExtendedColorType::Rgb8)
-                .map_err(|e| e.to_string())?;
-        }
-        let _ = std::fs::rename(&tmp, path);
         Ok(())
     }
 
@@ -638,5 +576,154 @@ impl Gpu {
                 depth_or_array_layers: 1,
             },
         );
+    }
+
+    pub fn new_offscreen(&self, w: u32, h: u32) -> Offscreen {
+        let texture = self.device.create_texture(&wgpu::TextureDescriptor {
+            label: None,
+            size: wgpu::Extent3d {
+                width: w,
+                height: h,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: self.config.format,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+            view_formats: &[],
+        });
+        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+        let bpr = (w * 4 + 255) / 256 * 256;
+        let buffer = self.device.create_buffer(&wgpu::BufferDescriptor {
+            label: None,
+            size: (bpr * h) as u64,
+            usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let bgr = matches!(
+            self.config.format,
+            wgpu::TextureFormat::Bgra8Unorm | wgpu::TextureFormat::Bgra8UnormSrgb
+        );
+        Offscreen {
+            texture,
+            view,
+            buffer,
+            bpr,
+            w,
+            h,
+            bgr,
+            ready: Arc::new(AtomicBool::new(false)),
+            in_flight: false,
+        }
+    }
+
+    pub fn offscreen_submit(
+        &self,
+        off: &mut Offscreen,
+        scissor: (u32, u32, u32, u32),
+        items: &[DrawItem],
+    ) {
+        let count = self.write_draws(items);
+        let mut encoder = self
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor { label: None });
+        self.draw_pass(&mut encoder, &off.view, scissor, items, count);
+        encoder.copy_texture_to_buffer(
+            wgpu::TexelCopyTextureInfo {
+                texture: &off.texture,
+                mip_level: 0,
+                origin: wgpu::Origin3d::ZERO,
+                aspect: wgpu::TextureAspect::All,
+            },
+            wgpu::TexelCopyBufferInfo {
+                buffer: &off.buffer,
+                layout: wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(off.bpr),
+                    rows_per_image: Some(off.h),
+                },
+            },
+            wgpu::Extent3d {
+                width: off.w,
+                height: off.h,
+                depth_or_array_layers: 1,
+            },
+        );
+        self.queue.submit(Some(encoder.finish()));
+        off.ready.store(false, AtomicOrdering::Relaxed);
+        let flag = off.ready.clone();
+        off.buffer
+            .slice(..)
+            .map_async(wgpu::MapMode::Read, move |r| {
+                if r.is_ok() {
+                    flag.store(true, AtomicOrdering::Relaxed);
+                }
+            });
+        off.in_flight = true;
+    }
+
+    pub fn offscreen_poll(&self) {
+        let _ = self.device.poll(wgpu::PollType::Poll);
+    }
+
+    pub fn offscreen_take(&self, off: &mut Offscreen) -> Option<Readback> {
+        if !off.in_flight || !off.ready.load(AtomicOrdering::Relaxed) {
+            return None;
+        }
+        let data = off.buffer.slice(..).get_mapped_range();
+        let row = (off.w * 4) as usize;
+        let mut rgba = Vec::with_capacity(row * off.h as usize);
+        for y in 0..off.h as usize {
+            let start = y * off.bpr as usize;
+            rgba.extend_from_slice(&data[start..start + row]);
+        }
+        drop(data);
+        off.buffer.unmap();
+        off.in_flight = false;
+        off.ready.store(false, AtomicOrdering::Relaxed);
+        Some(Readback {
+            w: off.w,
+            h: off.h,
+            bgr: off.bgr,
+            rgba,
+        })
+    }
+
+    pub fn new_live_tex(&self, w: u32, h: u32) -> ImageTex {
+        let texture = self.device.create_texture(&wgpu::TextureDescriptor {
+            label: None,
+            size: wgpu::Extent3d {
+                width: w,
+                height: h,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Bgra8Unorm,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            view_formats: &[],
+        });
+        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+        let bind_group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: None,
+            layout: &self.img_layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::Sampler(&self.sampler),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::TextureView(&view),
+                },
+            ],
+        });
+        ImageTex {
+            texture,
+            bind_group,
+            size: (w as f32, h as f32),
+        }
     }
 }

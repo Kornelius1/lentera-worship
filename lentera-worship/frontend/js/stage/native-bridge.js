@@ -31,6 +31,7 @@ const state = {
   message: null,
   slide: null,
   preview: null,
+  screen: loadScreen(),
 };
 
 let chain = Promise.resolve();
@@ -156,7 +157,7 @@ export async function initNativeBridge() {
   });
 }
 
-export async function nativePreview(on, width = 480, fps = 12) {
+export async function nativePreview(on, width = 480, fps = 25) {
   const t = tauri();
   const dir = await t.path.tempDir();
   const path = await t.path.join(dir, "lentera-preview.jpg");

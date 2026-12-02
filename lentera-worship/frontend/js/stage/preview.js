@@ -287,29 +287,9 @@ const CTRL = [
   "pv-seek",
 ];
 
-function pvUi() {
-  const has = pvVideos().length > 0;
-  for (const id of CTRL) $(id).disabled = !has;
-  $("pv-toggle").innerHTML = pv.dir !== 0 ? ICON.pause : ICON.play;
-  $("pv-restart").innerHTML = ICON.restart;
-  $("pv-loop").innerHTML = ICON.loop;
-  $("pv-loop").classList.toggle(
-    "on",
-    has && !!(pvMain() || pvVideos()[0]).loop,
-  );
-  $("pv-speed").textContent = pv.rate + "×";
-  pvScrubUi();
-}
+function pvUi() {}
 
-function pvScrubUi() {
-  const m = pvMain();
-  const f = m ? m.currentTime / m.duration : 0;
-  $("pv-seek").value = String(Math.round(f * 1000));
-  $("pv-seek").style.setProperty("--p", f * 100 + "%");
-  $("pv-time").textContent = m
-    ? `${fmt(m.currentTime)} / ${fmt(m.duration)}`
-    : "0:00 / 0:00";
-}
+function pvScrubUi() {}
 
 function pvStop() {
   cancelAnimationFrame(pv.raf);
@@ -355,16 +335,16 @@ function applyVideoPrefs() {
 let nativeImg = null;
 let nativeOn = false;
 
-let frameLatest = 0;
+let frameShown = 0;
 let frameSession = Date.now();
 
 function showFrame(path, n) {
-  if (!nativeImg) return;
-  frameLatest = n;
+  if (!nativeImg || n <= frameShown) return;
   const url = convertFileSrc(path) + "?v=" + frameSession + "-" + n;
   const next = new Image();
   next.onload = () => {
-    if (n !== frameLatest) return;
+    if (n <= frameShown) return;
+    frameShown = n;
     nativeImg.src = url;
     nativeImg.style.visibility = "visible";
   };

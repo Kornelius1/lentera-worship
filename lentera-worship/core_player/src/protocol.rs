@@ -137,11 +137,6 @@ pub enum Cmd {
         path: String,
         fps: u32,
     },
-    Transport {
-        action: String,
-        #[serde(default)]
-        value: f64,
-    },
 }
 
 fn yes() -> bool {
