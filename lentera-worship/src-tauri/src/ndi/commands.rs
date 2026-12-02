@@ -76,7 +76,7 @@ pub async fn ndi_preview_start(
     let app = window.app_handle().clone();
     let tag = slot.unwrap_or_else(|| "default".into());
     let key = format!("{}:{tag}", window.label());
-    let w = width.unwrap_or(480) as usize;
+    let w = width.unwrap_or(640) as usize;
     let fps = fps.unwrap_or(0);
     tauri::async_runtime::spawn_blocking(move || {
         super::preview::start(app, key, name, w, fps, on_frame)
@@ -109,3 +109,31 @@ pub async fn ndi_preview_start(
 #[cfg(not(feature = "ndi"))]
 #[tauri::command]
 pub fn ndi_preview_stop(_window: tauri::WebviewWindow, _slot: Option<String>) {}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ndi_set_config_clamps_max_fps_and_preserves_zero() {
+        ndi_set_config(Some(120), None);
+        assert_eq!(MAX_FPS.load(Ordering::Relaxed), HARD_MAX_FPS);
+
+        ndi_set_config(Some(24), None);
+        assert_eq!(MAX_FPS.load(Ordering::Relaxed), 24);
+
+        ndi_set_config(Some(0), None);
+        assert_eq!(MAX_FPS.load(Ordering::Relaxed), 0);
+    }
+
+    #[test]
+    fn ndi_set_config_updates_stats_flag_independently() {
+        ndi_set_config(Some(30), Some(true));
+        assert_eq!(MAX_FPS.load(Ordering::Relaxed), 30);
+        assert!(STATS_ON.load(Ordering::Relaxed));
+
+        ndi_set_config(None, Some(false));
+        assert_eq!(MAX_FPS.load(Ordering::Relaxed), 30);
+        assert!(!STATS_ON.load(Ordering::Relaxed));
+    }
+}

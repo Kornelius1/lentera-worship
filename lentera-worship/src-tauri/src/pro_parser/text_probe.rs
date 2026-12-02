@@ -1,17 +1,6 @@
-use super::reflect::{field, flag, list, msg, num, pool, string};
-use prost_reflect::{DynamicMessage, Value};
+use super::reflect::{flag, list, msg, num, pool, string};
+use prost_reflect::DynamicMessage;
 use std::path::Path;
-
-fn int(m: &DynamicMessage, name: &str) -> i64 {
-    match field(m, name) {
-        Some(Value::I32(v)) => v as i64,
-        Some(Value::I64(v)) => v,
-        Some(Value::U32(v)) => v as i64,
-        Some(Value::U64(v)) => v as i64,
-        Some(Value::EnumNumber(v)) => v as i64,
-        _ => 0,
-    }
-}
 
 fn describe(t: &DynamicMessage) -> String {
     let attrs = msg(t, "attributes");
