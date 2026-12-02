@@ -1,13 +1,60 @@
 ﻿use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
+use std::sync::atomic::{AtomicU32, Ordering as AtomicOrdering};
+use std::sync::mpsc::TryRecvError;
 use std::time::{Duration, Instant};
 
 use video_core::{Decoder, RgbaDecoder};
 
+use crate::assets::Asset;
 use crate::message::{self, Clip, PartKind};
+use crate::ndi::Live;
 use crate::protocol::{Background, Layer, Message, Slide, Transition};
 use crate::renderer::{DrawItem, Gpu, ImageTex, Kind, VideoTex};
 use crate::text::TextEngine;
+
+pub static PULLED: AtomicU32 = AtomicU32::new(0);
+pub static STARVED: AtomicU32 = AtomicU32::new(0);
+
+fn ndi_name(input: &Option<serde_json::Value>) -> Option<String> {
+    let n = input.as_ref()?.get("ndi")?.as_str()?.trim();
+    if n.is_empty() {
+        None
+    } else {
+        Some(n.to_string())
+    }
+}
+
+struct LiveTex {
+    live: Live,
+    tex: Option<ImageTex>,
+}
+
+impl LiveTex {
+    fn new(name: &str) -> Self {
+        Self {
+            live: Live::open(name),
+            tex: None,
+        }
+    }
+
+    fn tick(&mut self, gpu: &Gpu) {
+        let Some(f) = self.live.take() else {
+            return;
+        };
+        let stale = match &self.tex {
+            Some(t) => t.size != (f.w as f32, f.h as f32),
+            None => true,
+        };
+        if stale {
+            self.tex = Some(gpu.new_live_tex(f.w, f.h));
+        }
+        if let Some(t) = &self.tex {
+            gpu.upload_image(t, &f.bgra);
+        }
+        self.live.give_back(f.bgra);
+    }
+}
 
 #[derive(Clone, Copy)]
 enum Fit {
@@ -149,6 +196,10 @@ struct VideoLayer {
 impl VideoLayer {
     fn open(gpu: &Gpu, path: &str) -> Result<Self, String> {
         let info = video_core::probe(path)?;
+        println!(
+            "info: klip {}x{} @ {:.2} fps, {}, {}",
+            info.width, info.height, info.fps, info.codec, info.pix_fmt
+        );
         if info.pix_fmt != video_core::SUPPORTED_PIX_FMT {
             return Err(format!(
                 "format piksel {} belum didukung, butuh {}",
@@ -174,13 +225,20 @@ impl VideoLayer {
         while self.clock.pulled <= due {
             match self.decoder.frames.try_recv() {
                 Ok(buf) => {
+                    PULLED.fetch_add(1, AtomicOrdering::Relaxed);
                     self.clock.pulled += 1;
                     self.clock.mark_started(now);
                     if let Some(old) = latest.replace(buf) {
                         self.decoder.give_back(old);
                     }
                 }
-                Err(_) => break,
+                Err(TryRecvError::Empty) => {
+                    if self.clock.started {
+                        STARVED.fetch_add(1, AtomicOrdering::Relaxed);
+                    }
+                    break;
+                }
+                Err(TryRecvError::Disconnected) => break,
             }
         }
         if let Some(buf) = latest {
@@ -241,18 +299,56 @@ impl RgbaLayer {
         while self.clock.pulled <= due {
             match self.decoder.frames.try_recv() {
                 Ok(buf) => {
+                    PULLED.fetch_add(1, AtomicOrdering::Relaxed);
                     self.clock.pulled += 1;
                     self.clock.mark_started(now);
                     if let Some(old) = latest.replace(buf) {
                         self.decoder.give_back(old);
                     }
                 }
-                Err(_) => break,
+                Err(TryRecvError::Empty) => {
+                    if self.clock.started {
+                        STARVED.fetch_add(1, AtomicOrdering::Relaxed);
+                    }
+                    break;
+                }
+                Err(TryRecvError::Disconnected) => break,
             }
         }
         if let Some(buf) = latest {
             gpu.upload_image(&self.tex, &buf);
             self.decoder.give_back(buf);
+        }
+    }
+
+    fn from_parts(
+        gpu: &Gpu,
+        path: &str,
+        info: &video_core::ClipInfo,
+        decoder: RgbaDecoder,
+        first: Option<Vec<u8>>,
+    ) -> Self {
+        let tex = match &first {
+            Some(f) => gpu.new_image_tex(info.width, info.height, f),
+            None => gpu.new_image_tex(info.width, info.height, &vec![0u8; info.rgba_bytes()]),
+        };
+        let got = first.is_some();
+        if let Some(f) = first {
+            decoder.give_back(f);
+        }
+        let mut clock = Clock::new(info.fps, info.duration);
+        if got {
+            clock.started = true;
+            clock.pulled = 1;
+            clock.last = Instant::now();
+        }
+        Self {
+            tex,
+            decoder,
+            path: path.to_string(),
+            clock,
+            size: (info.width as f32, info.height as f32),
+            info: info.clone(),
         }
     }
 }
@@ -313,10 +409,11 @@ struct SlideState {
 impl SlideState {
     fn has_media(&self) -> bool {
         match &self.slide {
-            Some(s) => s
-                .layers
-                .iter()
-                .any(|l| l.kind == "image" || (l.kind == "video" && l.alpha_mode.is_none())),
+            Some(s) => s.layers.iter().any(|l| {
+                l.kind == "image"
+                    || l.kind == "input"
+                    || (l.kind == "video" && l.alpha_mode.is_none())
+            }),
             None => false,
         }
     }
@@ -719,6 +816,7 @@ pub struct Scene {
     msg_epoch: Instant,
     msg_key: String,
     msg_cache: HashMap<(u32, u32), Vec<MsgPart>>,
+    live: HashMap<String, LiveTex>,
 }
 
 impl Scene {
@@ -747,6 +845,7 @@ impl Scene {
             msg_epoch: now,
             msg_key: String::new(),
             msg_cache: HashMap::new(),
+            live: HashMap::new(),
         }
     }
 
@@ -779,6 +878,7 @@ impl Scene {
                 .map_or(false, |o| !o.st.pool.is_empty() || !o.st.plain.is_empty())
             || self.bg_video.is_some()
             || self.bg_old.as_ref().map_or(false, |o| o.video.is_some())
+            || !self.live.is_empty()
     }
 
     pub fn animating(&self) -> bool {
@@ -830,46 +930,45 @@ impl Scene {
         self.msg_t0 = now;
     }
 
-    pub fn set_background(&mut self, gpu: &Gpu, bg: Option<Background>) {
-        let want_loop = bg.as_ref().map_or(true, |b| b.looped);
+    pub fn same_background(&self, b: &Background) -> bool {
+        matches!(&self.bg, Some(c) if c.kind == b.kind && c.src == b.src)
+    }
+
+    pub fn set_background(&mut self, gpu: &Gpu, bg: Option<Background>, asset: Option<Asset>) {
         let same = match (&self.bg, &bg) {
             (Some(a), Some(b)) => a.kind == b.kind && a.src == b.src,
             (None, None) => true,
             _ => false,
         };
-        let kind = fx_kind(&self.trans.bg);
-        let animate = !same
-            && self.bg.is_some()
-            && bg.is_some()
-            && kind != FxKind::Cut
-            && self.trans.ms_bg > 0;
-
-        let mut want_video: Option<String> = None;
-        if let Some(b) = &bg {
-            let gif = b.src.to_ascii_lowercase().ends_with(".gif");
-            match b.kind.as_str() {
-                "color" => {}
-                "video" => want_video = Some(b.src.clone()),
-                "image" if gif => want_video = Some(b.src.clone()),
-                "image" => self.ensure_image(gpu, &b.src),
-                other => println!("info: latar {other} belum didukung"),
-            }
+        if same && asset.is_none() {
+            self.bg = bg;
+            return;
         }
-        let mut old_video = self.bg_video.take();
-        if let Some(p) = &want_video {
-            let keep = matches!(&old_video, Some((k, _)) if k == p);
-            if keep {
-                self.bg_video = old_video.take();
-            } else {
-                match RgbaLayer::open(gpu, p) {
-                    Ok(v) => self.bg_video = Some((p.clone(), v)),
-                    Err(e) => println!("error: {e}"),
+        let kind = fx_kind(&self.trans.bg);
+        let animate =
+            self.bg.is_some() && bg.is_some() && kind != FxKind::Cut && self.trans.ms_bg > 0;
+
+        let old_video = self.bg_video.take();
+        let mut new_video: Option<(String, RgbaLayer)> = None;
+        if let (Some(b), Some(a)) = (&bg, asset) {
+            match a {
+                Asset::Image { w, h, rgba } => {
+                    let tex = gpu.new_image_tex(w, h, &rgba);
+                    self.images.insert(b.src.clone(), tex);
+                }
+                Asset::Clip {
+                    info,
+                    decoder,
+                    first,
+                } => {
+                    new_video = Some((
+                        b.src.clone(),
+                        RgbaLayer::from_parts(gpu, &b.src, &info, decoder, first),
+                    ));
                 }
             }
         }
-        if let Some((_, v)) = self.bg_video.as_mut() {
-            v.clock.looping = want_loop;
-        }
+        self.bg_video = new_video;
         let old_bg = std::mem::replace(&mut self.bg, bg);
         self.bg_old = if animate {
             Some(BgOut {
@@ -1021,6 +1120,12 @@ impl Scene {
             "image" => {
                 if let Some(p) = layer.path.as_ref() {
                     self.ensure_image(gpu, p);
+                }
+                None
+            }
+            "input" => {
+                if ndi_name(&layer.input).is_none() {
+                    println!("info: kamera belum didukung di pemutar native");
                 }
                 None
             }
@@ -1229,7 +1334,12 @@ impl Scene {
             Some(o) => {
                 let p = anim_p(o.start, o.ms, now);
                 let (lo, ln, veil) = fx_looks(o.kind, p, g.ow, false);
-                if let Some(l) = lo {
+                let solid = self.bg.as_ref().map_or(false, |b| b.opacity >= 0.999);
+                let keep = solid && matches!(o.kind, FxKind::Fade | FxKind::Zoom);
+                if let Some(mut l) = lo {
+                    if keep {
+                        l.op = 1.0;
+                    }
                     self.push_bg(items, g, &o.bg, o.video.as_ref(), l);
                 }
                 if let Some(l) = ln {
@@ -1577,5 +1687,63 @@ impl Scene {
         if let Some((_, v)) = self.bg_video.as_mut() {
             apply_transport(v, action, value);
         }
+    }
+
+    fn sync_live(&mut self) {
+        let mut want: HashSet<String> = HashSet::new();
+        let mut slides: Vec<&SlideState> = vec![&self.cur];
+        if let Some(o) = &self.old {
+            slides.push(&o.st);
+        }
+        for st in slides {
+            if let Some(s) = &st.slide {
+                for l in &s.layers {
+                    if l.kind == "input" {
+                        if let Some(n) = ndi_name(&l.input) {
+                            want.insert(n);
+                        }
+                    }
+                }
+            }
+        }
+        let mut bgs: Vec<&Option<Background>> = vec![&self.bg];
+        if let Some(o) = &self.bg_old {
+            bgs.push(&o.bg);
+        }
+        for b in bgs.into_iter().flatten() {
+            if b.kind == "input" {
+                if let Some(n) = ndi_name(&b.input) {
+                    want.insert(n);
+                }
+            }
+        }
+        self.live.retain(|k, _| want.contains(k));
+        for n in want {
+            if !self.live.contains_key(&n) {
+                self.live.insert(n.clone(), LiveTex::new(&n));
+            }
+        }
+    }
+
+    fn bg_is_live(&self) -> bool {
+        self.bg
+            .as_ref()
+            .filter(|b| b.kind == "input")
+            .and_then(|b| ndi_name(&b.input))
+            .is_some()
+    }
+
+    fn bg_ready(&self) -> bool {
+        if let Some(n) = self
+            .bg
+            .as_ref()
+            .filter(|b| b.kind == "input")
+            .and_then(|b| ndi_name(&b.input))
+        {
+            return self.live.get(&n).map_or(true, |l| l.tex.is_some());
+        }
+        self.bg_video
+            .as_ref()
+            .map_or(true, |(_, v)| v.clock.started)
     }
 }

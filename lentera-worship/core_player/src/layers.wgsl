@@ -107,3 +107,10 @@ fn fs_image(inp: VsOut) -> @location(0) vec4<f32> {
     }
     return acc * op;
 }
+
+@fragment
+fn fs_live(inp: VsOut) -> @location(0) vec4<f32> {
+    let c = textureSampleLevel(tex_y, samp, inp.uv, 0.0);
+    let op = draw.extra.x;
+    return vec4<f32>(c.rgb * op, op);
+}
