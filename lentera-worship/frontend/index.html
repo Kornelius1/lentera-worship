@@ -1,428 +1,874 @@
 <!doctype html>
 <html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Lentera Worship - Control Center</title>
+    <link rel="stylesheet" href="css/fontawesome/css/all.min.css" />
+    <link rel="stylesheet" href="css/base.css" />
+    <link rel="stylesheet" href="css/panes.css" />
+    <link rel="stylesheet" href="css/bottom.css" />
+    <link rel="stylesheet" href="css/editor.css" />
+    <link rel="stylesheet" href="css/inputs.css" />
+    <link rel="stylesheet" href="css/bible.css" />
+    <link rel="stylesheet" href="css/song.css" />
+    <link rel="stylesheet" href="css/settings.css" />
+    <link rel="stylesheet" href="css/formatting.css" />
+  </head>
 
-<head>
-  <meta charset="UTF-8" />
-  <title>Lentera Worship - Control Center</title>
-  <link rel="stylesheet" href="css/fontawesome/css/all.min.css" />
-  <link rel="stylesheet" href="css/base.css" />
-  <link rel="stylesheet" href="css/panes.css" />
-  <link rel="stylesheet" href="css/bottom.css" />
-  <link rel="stylesheet" href="css/editor.css" />
-  <link rel="stylesheet" href="css/inputs.css" />
-  <link rel="stylesheet" href="css/bible.css" />
-  <link rel="stylesheet" href="css/song.css" />
-  <link rel="stylesheet" href="css/settings.css" />
-  <link rel="stylesheet" href="css/formatting.css" />
-</head>
-
-<body>
-  <div id="app">
-    <header id="titlebar">
-      <img id="app-logo" src="icons/app.png" alt="" data-tauri-drag-region />
-      <nav id="menubar"></nav>
-      <div id="tb-drag" data-tauri-drag-region></div>
-      <div id="win-ctl">
-        <button id="win-min" aria-label="Minimize">
-          <svg viewBox="0 0 10 10"><path d="M0 5h10" /></svg>
-        </button>
-        <button id="win-max" aria-label="Maximize">
-          <svg class="ic-max" viewBox="0 0 10 10"><rect x=".5" y=".5" width="9" height="9" /></svg>
-          <svg class="ic-res" viewBox="0 0 10 10"><path d="M2.5 2.5V.5h7v7h-2M.5 2.5h7v7h-7z" /></svg>
-        </button>
-        <button id="win-close" class="close" aria-label="Close">
-          <svg viewBox="0 0 10 10"><path d="M0 0l10 10M10 0L0 10" /></svg>
-        </button>
-      </div>
-    </header>
-
-    <main id="workspace">
-      <aside id="library">
-        <div class="ex-head">
-          <span>Media</span>
-          <span id="lib-count"></span>
-          <span class="sp"></span>
-          <button class="ex-act" id="lib-new" title="New group" aria-label="New group">
-            <svg viewBox="0 0 16 16"><path d="M1 3h5l1.5 1.5H15V13H1z" /></svg>
+  <body>
+    <div id="app">
+      <header id="titlebar">
+        <img id="app-logo" src="icons/app.png" alt="" data-tauri-drag-region />
+        <nav id="menubar"></nav>
+        <div id="tb-drag" data-tauri-drag-region></div>
+        <div id="win-ctl">
+          <button id="win-min" aria-label="Minimize">
+            <svg viewBox="0 0 10 10"><path d="M0 5h10" /></svg>
           </button>
-          <button class="ex-act" id="lib-add" title="Add files to selected group…" aria-label="Add files">
-            <svg viewBox="0 0 16 16"><path d="M7.5 2h1v5.5H14v1H8.5V14h-1V8.5H2v-1h5.5z" /></svg>
+          <button id="win-max" aria-label="Maximize">
+            <svg class="ic-max" viewBox="0 0 10 10">
+              <rect x=".5" y=".5" width="9" height="9" />
+            </svg>
+            <svg class="ic-res" viewBox="0 0 10 10">
+              <path d="M2.5 2.5V.5h7v7h-2M.5 2.5h7v7h-7z" />
+            </svg>
           </button>
-          <button class="ex-act" id="lib-song" title="Add song" aria-label="Add song">
-            <i class="fa-solid fa-music"></i>
-          </button>
-          <button class="ex-act" id="lib-import-song" title="Import songs" aria-label="Import songs">
-            <i class="fa-solid fa-file-import"></i>
-          </button>
-          <button class="ex-act" id="lib-sort" title="Sort selected group" aria-label="Sort">
-            <svg viewBox="0 0 16 16"><path d="M2 3.5h12V5H2zM2 7.25h8.5v1.5H2zM2 11h5v1.5H2z" /></svg>
-          </button>
-          <button class="ex-act" id="lib-del" title="Delete selected group / item" aria-label="Delete">
-            <svg viewBox="0 0 16 16"><path d="M5 1h6v1.5h3.5V4h-13V2.5H5zM3 5h10l-.7 9.5H3.7z" /></svg>
+          <button id="win-close" class="close" aria-label="Close">
+            <svg viewBox="0 0 10 10"><path d="M0 0l10 10M10 0L0 10" /></svg>
           </button>
         </div>
-        <div id="lib-list" tabindex="0"></div>
-      </aside>
+      </header>
 
-      <section id="sorter">
-        <div class="pane-title">
-          <span>Slide</span>
-          <span id="slide-count"></span>
-          <span class="sp"></span>
-          <button class="clear-btn" id="tb-edit" title="Edit slide" aria-label="Edit slide">
-            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M11 2.5l2.5 2.5L5.5 13H3v-2.5z" />
-              <path d="M9.5 4l2.5 2.5" />
-            </svg>
-          </button>
-          <button class="clear-btn" id="tb-blank" aria-pressed="false" title="Show / hide audience screen" aria-label="Show or hide audience screen">
-            <svg class="eye-open" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M1 8s2.6-4.5 7-4.5S15 8 15 8s-2.6 4.5-7 4.5S1 8 1 8z" />
-              <circle cx="8" cy="8" r="2" />
-            </svg>
-            <svg class="eye-closed" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M1.5 6.5C3.2 9.2 5.5 10.5 8 10.5s4.8-1.3 6.5-4" />
-              <path d="M3.6 9.3L2.4 11M8 10.5v2M12.4 9.3l1.2 1.7" />
-            </svg>
-          </button>
-          <button class="clear-btn" id="tb-audience" aria-pressed="false" title="Turn audience screen on / off" aria-label="Toggle audience window">
-            <i class="fa-solid fa-display"></i>
-          </button>
-          <span class="pane-sep"></span>
-          <div class="zoom-ctl">
-            <span class="zoom-lbl">Slide Size</span>
-            <button class="zoom-btn" id="zoom-out" title="Zoom out" aria-label="Zoom out">
-              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M3.5 8h9" /></svg>
+      <main id="workspace">
+        <aside id="library">
+          <div class="ex-head">
+            <span>Foreground</span>
+            <span id="lib-count"></span>
+            <span class="sp"></span>
+            <button
+              class="ex-act"
+              id="lib-new"
+              title="New group"
+              aria-label="New group"
+            >
+              <svg viewBox="0 0 16 16">
+                <path d="M1 3h5l1.5 1.5H15V13H1z" />
+              </svg>
             </button>
-            <input type="range" id="zoom" min="120" max="380" value="200" aria-label="Thumbnail size" />
-            <button class="zoom-btn" id="zoom-in" title="Zoom in" aria-label="Zoom in">
-              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M3.5 8h9M8 3.5v9" /></svg>
+            <button
+              class="ex-act"
+              id="lib-add"
+              title="Add files to selected group…"
+              aria-label="Add files"
+            >
+              <svg viewBox="0 0 16 16">
+                <path d="M7.5 2h1v5.5H14v1H8.5V14h-1V8.5H2v-1h5.5z" />
+              </svg>
+            </button>
+            <button
+              class="ex-act"
+              id="lib-song"
+              title="Add song"
+              aria-label="Add song"
+            >
+              <i class="fa-solid fa-music"></i>
+            </button>
+            <button
+              class="ex-act"
+              id="lib-import-song"
+              title="Import songs"
+              aria-label="Import songs"
+            >
+              <i class="fa-solid fa-file-import"></i>
+            </button>
+            <button
+              class="ex-act"
+              id="lib-sort"
+              title="Sort selected group"
+              aria-label="Sort"
+            >
+              <svg viewBox="0 0 16 16">
+                <path d="M2 3.5h12V5H2zM2 7.25h8.5v1.5H2zM2 11h5v1.5H2z" />
+              </svg>
+            </button>
+            <button
+              class="ex-act"
+              id="lib-del"
+              title="Delete selected group / item"
+              aria-label="Delete"
+            >
+              <svg viewBox="0 0 16 16">
+                <path d="M5 1h6v1.5h3.5V4h-13V2.5H5zM3 5h10l-.7 9.5H3.7z" />
+              </svg>
             </button>
           </div>
-        </div>
-        <div id="warn-slot"></div>
-        <div id="slide-grid"></div>
-      </section>
+          <div id="lib-list" tabindex="0"></div>
+        </aside>
 
-      <aside id="props">
-        <div class="pane-title">Properties</div>
-        <div id="props-scroll">
-          <p class="muted" id="props-empty">Select a slide.</p>
-          <div class="body" id="props-body" hidden>
-            <div class="ed-grid">
-              <div class="ed-f s2">
-                <label class="ed-fl" for="p-rotation">Rotation</label>
-                <input type="number" id="p-rotation" step="0.1" />
-              </div>
-              <div class="ed-f s2">
-                <label class="ed-fl" for="p-opacity">Opacity</label>
-                <div style="display:flex;gap:6px;align-items:center">
-                  <input type="range" id="p-opacity" min="0" max="1" step="0.01" />
-                  <span id="p-opacity-v" style="width:36px;text-align:right"></span>
+        <section id="sorter">
+          <div class="pane-title">
+            <span>Slide Foreground</span>
+
+            <span class="sp"></span>
+            <button
+              class="clear-btn"
+              id="tb-edit"
+              title="Edit slide"
+              aria-label="Edit slide"
+            >
+              <svg
+                viewBox="0 0 16 16"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.3"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M11 2.5l2.5 2.5L5.5 13H3v-2.5z" />
+                <path d="M9.5 4l2.5 2.5" />
+              </svg>
+            </button>
+            <button
+              class="clear-btn"
+              id="tb-blank"
+              aria-pressed="false"
+              title="Show / hide audience screen"
+              aria-label="Show or hide audience screen"
+            >
+              <svg
+                class="eye-open"
+                viewBox="0 0 16 16"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.3"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path
+                  d="M1 8s2.6-4.5 7-4.5S15 8 15 8s-2.6 4.5-7 4.5S1 8 1 8z"
+                />
+                <circle cx="8" cy="8" r="2" />
+              </svg>
+              <svg
+                class="eye-closed"
+                viewBox="0 0 16 16"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.3"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M1.5 6.5C3.2 9.2 5.5 10.5 8 10.5s4.8-1.3 6.5-4" />
+                <path d="M3.6 9.3L2.4 11M8 10.5v2M12.4 9.3l1.2 1.7" />
+              </svg>
+            </button>
+            <button
+              class="clear-btn"
+              id="tb-audience"
+              aria-pressed="false"
+              title="Turn audience screen on / off"
+              aria-label="Toggle audience window"
+            >
+              <i class="fa-solid fa-display"></i>
+            </button>
+            <span class="pane-sep"></span>
+            <div class="zoom-ctl">
+              <span class="zoom-lbl">Slide Size</span>
+              <button
+                class="zoom-btn"
+                id="zoom-out"
+                title="Zoom out"
+                aria-label="Zoom out"
+              >
+                <svg
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.4"
+                  stroke-linecap="round"
+                  aria-hidden="true"
+                >
+                  <path d="M3.5 8h9" />
+                </svg>
+              </button>
+              <input
+                type="range"
+                id="zoom"
+                min="120"
+                max="380"
+                value="200"
+                aria-label="Thumbnail size"
+              />
+              <button
+                class="zoom-btn"
+                id="zoom-in"
+                title="Zoom in"
+                aria-label="Zoom in"
+              >
+                <svg
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.4"
+                  stroke-linecap="round"
+                  aria-hidden="true"
+                >
+                  <path d="M3.5 8h9M8 3.5v9" />
+                </svg>
+              </button>
+            </div>
+          </div>
+          <div id="warn-slot"></div>
+          <div id="slide-grid"></div>
+        </section>
+
+        <aside id="props">
+          <div class="pane-title">Properties</div>
+          <div id="props-scroll">
+            <p class="muted" id="props-empty">Select a slide.</p>
+            <div class="body" id="props-body" hidden>
+              <div class="ed-grid">
+                <div class="ed-f s2">
+                  <label class="ed-fl" for="p-rotation">Rotation</label>
+                  <input type="number" id="p-rotation" step="0.1" />
+                </div>
+                <div class="ed-f s2">
+                  <label class="ed-fl" for="p-opacity">Opacity</label>
+                  <div style="display: flex; gap: 6px; align-items: center">
+                    <input
+                      type="range"
+                      id="p-opacity"
+                      min="0"
+                      max="1"
+                      step="0.01"
+                    />
+                    <span
+                      id="p-opacity-v"
+                      style="width: 36px; text-align: right"
+                    ></span>
+                  </div>
+                </div>
+                <div class="ed-f s2">
+                  <span class="ed-fl">Align</span>
+                  <div class="ed-seg">
+                    <button
+                      type="button"
+                      data-ralign="left"
+                      title="Left-aligned"
+                      aria-label="Left-aligned"
+                    >
+                      <svg
+                        viewBox="0 0 16 16"
+                        width="14"
+                        height="14"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"
+                      >
+                        <path d="M2 1.5V14.5" />
+                        <rect x="4" y="4" width="9" height="3" />
+                        <rect x="4" y="9" width="6" height="3" />
+                      </svg>
+                    </button>
+                    <button
+                      type="button"
+                      data-ralign="center"
+                      title="Horizontal-center"
+                      aria-label="Horizontal-center"
+                    >
+                      <svg
+                        viewBox="0 0 16 16"
+                        width="14"
+                        height="14"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"
+                      >
+                        <path d="M8 1.5V14.5" />
+                        <rect x="3" y="4" width="10" height="3" />
+                        <rect x="5" y="9" width="6" height="3" />
+                      </svg>
+                    </button>
+                    <button
+                      type="button"
+                      data-ralign="right"
+                      title="Right-aligned"
+                      aria-label="Right-aligned"
+                    >
+                      <svg
+                        viewBox="0 0 16 16"
+                        width="14"
+                        height="14"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"
+                      >
+                        <path d="M14 1.5V14.5" />
+                        <rect x="3" y="4" width="9" height="3" />
+                        <rect x="6" y="9" width="6" height="3" />
+                      </svg>
+                    </button>
+                    <button
+                      type="button"
+                      data-ralign="top"
+                      title="Top-aligned"
+                      aria-label="Top-aligned"
+                    >
+                      <svg
+                        viewBox="0 0 16 16"
+                        width="14"
+                        height="14"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"
+                      >
+                        <path d="M1.5 2H14.5" />
+                        <rect x="4" y="4" width="3" height="9" />
+                        <rect x="9" y="4" width="3" height="6" />
+                      </svg>
+                    </button>
+                    <button
+                      type="button"
+                      data-ralign="middle"
+                      title="Vertical-center"
+                      aria-label="Vertical-center"
+                    >
+                      <svg
+                        viewBox="0 0 16 16"
+                        width="14"
+                        height="14"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"
+                      >
+                        <path d="M1.5 8H14.5" />
+                        <rect x="4" y="3" width="3" height="10" />
+                        <rect x="9" y="5" width="3" height="6" />
+                      </svg>
+                    </button>
+                    <button
+                      type="button"
+                      data-ralign="bottom"
+                      title="Bottom-aligned"
+                      aria-label="Bottom-aligned"
+                    >
+                      <svg
+                        viewBox="0 0 16 16"
+                        width="14"
+                        height="14"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"
+                      >
+                        <path d="M1.5 14H14.5" />
+                        <rect x="4" y="3" width="3" height="9" />
+                        <rect x="9" y="6" width="3" height="6" />
+                      </svg>
+                    </button>
+                  </div>
                 </div>
               </div>
-              <div class="ed-f s2">
-                <span class="ed-fl">Align</span>
-                <div class="ed-seg">
-                  <button type="button" data-ralign="left" title="Left-aligned" aria-label="Left-aligned">
-                    <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                      <path d="M2 1.5V14.5" /><rect x="4" y="4" width="9" height="3" /><rect x="4" y="9" width="6" height="3" />
-                    </svg>
-                  </button>
-                  <button type="button" data-ralign="center" title="Horizontal-center" aria-label="Horizontal-center">
-                    <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                      <path d="M8 1.5V14.5" /><rect x="3" y="4" width="10" height="3" /><rect x="5" y="9" width="6" height="3" />
-                    </svg>
-                  </button>
-                  <button type="button" data-ralign="right" title="Right-aligned" aria-label="Right-aligned">
-                    <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                      <path d="M14 1.5V14.5" /><rect x="3" y="4" width="9" height="3" /><rect x="6" y="9" width="6" height="3" />
-                    </svg>
-                  </button>
-                  <button type="button" data-ralign="top" title="Top-aligned" aria-label="Top-aligned">
-                    <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                      <path d="M1.5 2H14.5" /><rect x="4" y="4" width="3" height="9" /><rect x="9" y="4" width="3" height="6" />
-                    </svg>
-                  </button>
-                  <button type="button" data-ralign="middle" title="Vertical-center" aria-label="Vertical-center">
-                    <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                      <path d="M1.5 8H14.5" /><rect x="4" y="3" width="3" height="10" /><rect x="9" y="5" width="3" height="6" />
-                    </svg>
-                  </button>
-                  <button type="button" data-ralign="bottom" title="Bottom-aligned" aria-label="Bottom-aligned">
-                    <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                      <path d="M1.5 14H14.5" /><rect x="4" y="3" width="3" height="9" /><rect x="9" y="6" width="3" height="6" />
-                    </svg>
-                  </button>
-                </div>
+            </div>
+
+            <div id="preview">
+              <div class="pv-title">Preview</div>
+              <div id="pv-host" class="thumb"></div>
+              <div class="pv-seekrow">
+                <input
+                  type="range"
+                  id="pv-seek"
+                  min="0"
+                  max="1000"
+                  value="0"
+                  aria-label="Video position"
+                />
+                <span id="pv-time">0:00 / 0:00</span>
+              </div>
+              <div class="pv-controls">
+                <button
+                  class="pv-btn"
+                  id="pv-restart"
+                  title="Restart from beginning"
+                  aria-label="Restart from beginning"
+                ></button>
+                <button
+                  class="pv-btn pill"
+                  id="pv-back"
+                  title="Rewind 5 seconds"
+                >
+                  -5s
+                </button>
+                <button
+                  class="pv-btn primary"
+                  id="pv-toggle"
+                  title="Play / Pause"
+                  aria-label="Play / Pause"
+                ></button>
+                <button
+                  class="pv-btn pill"
+                  id="pv-fwd"
+                  title="Fast forward 5 seconds"
+                >
+                  +5s
+                </button>
+                <button
+                  class="pv-btn"
+                  id="pv-loop"
+                  title="Loop continuously"
+                  aria-label="Loop"
+                ></button>
+                <button
+                  class="pv-btn pill"
+                  id="pv-speed"
+                  title="Playback speed"
+                >
+                  1x
+                </button>
               </div>
             </div>
           </div>
+        </aside>
+      </main>
 
-          <div id="preview">
-            <div class="pv-title">Preview</div>
-            <div id="pv-host" class="thumb"></div>
-            <div class="pv-seekrow">
-              <input type="range" id="pv-seek" min="0" max="1000" value="0" aria-label="Video position" />
-              <span id="pv-time">0:00 / 0:00</span>
-            </div>
-            <div class="pv-controls">
-              <button class="pv-btn" id="pv-restart" title="Restart from beginning" aria-label="Restart from beginning"></button>
-              <button class="pv-btn pill" id="pv-back" title="Rewind 5 seconds">-5s</button>
-              <button class="pv-btn primary" id="pv-toggle" title="Play / Pause" aria-label="Play / Pause"></button>
-              <button class="pv-btn pill" id="pv-fwd" title="Fast forward 5 seconds">+5s</button>
-              <button class="pv-btn" id="pv-loop" title="Loop continuously" aria-label="Loop"></button>
-              <button class="pv-btn pill" id="pv-speed" title="Playback speed">1x</button>
-            </div>
-          </div>
-        </div>
-      </aside>
-    </main>
-
-    <div id="toolbar">
-      <div class="tb-group" id="tb-grp-bible">
-        <button class="tb" id="tb-bible" title="Bible" aria-label="Bible">
-          <i class="fa-solid fa-book-bible"></i>
-        </button>
-      </div>
-      <span class="sp"></span>
-      <div class="tb-group" id="tb-grp-trans">
-        <label class="tr-f">Foreground
-          <select id="tr-fg">
-            <option value="none">None</option>
-            <option value="fade">Fade</option>
-            <option value="zoom">Zoom</option>
-            <option value="slide">Slide</option>
-            <option value="blur">Blur</option>
-            <option value="wipe">Wipe</option>
-            <option value="dip">Black fade</option>
-          </select>
-          <select id="tr-ms-fg" title="Slide duration">
-            <option value="150">150 ms</option>
-            <option value="300">300 ms</option>
-            <option value="500">500 ms</option>
-            <option value="800">800 ms</option>
-          </select>
-        </label>
-        <label class="tr-f">Background
-          <select id="tr-bg">
-            <option value="none">None</option>
-            <option value="fade">Fade</option>
-            <option value="zoom">Zoom</option>
-            <option value="slide">Slide</option>
-            <option value="blur">Blur</option>
-            <option value="wipe">Wipe</option>
-            <option value="dip">Black fade</option>
-          </select>
-          <select id="tr-ms-bg" title="Background duration">
-            <option value="150">150 ms</option>
-            <option value="300">300 ms</option>
-            <option value="500">500 ms</option>
-            <option value="800">800 ms</option>
-          </select>
-        </label>
-      </div>
-      <span id="tb-status"></span>
-    </div>
-
-    <div id="media-panel">
-      <section id="bg-explorer">
-        <div class="ex-head">
-          <span>Background</span>
-          <span id="ex-count"></span>
-          <span class="sp"></span>
-          <button class="ex-act" id="ex-new" title="New group" aria-label="New group">
-            <svg viewBox="0 0 16 16"><path d="M1 3h5l1.5 1.5H15V13H1z" /></svg>
-          </button>
-          <button class="ex-act" id="ex-add-file" title="Add file to selected group…" aria-label="Add file">
-            <svg viewBox="0 0 16 16"><path d="M7.5 2h1v5.5H14v1H8.5V14h-1V8.5H2v-1h5.5z" /></svg>
-          </button>
-          <button class="ex-act" id="ex-sort" title="Sort selected groups" aria-label="Sort">
-            <svg viewBox="0 0 16 16"><path d="M2 3.5h12V5H2zM2 7.25h8.5v1.5H2zM2 11h5v1.5H2z" /></svg>
-          </button>
-          <button class="ex-act" id="ex-delete" title="Delete selected groups / items" aria-label="Delete">
-            <svg viewBox="0 0 16 16"><path d="M5 1h6v1.5h3.5V4h-13V2.5H5zM3 5h10l-.7 9.5H3.7z" /></svg>
+      <div id="toolbar">
+        <div class="tb-group" id="tb-grp-bible">
+          <button class="tb" id="tb-bible" title="Bible" aria-label="Bible">
+            <i class="fa-solid fa-book-bible"></i>
           </button>
         </div>
-        <div id="ex-list" tabindex="0"></div>
-      </section>
+        <span class="sp"></span>
+        <div class="tb-group" id="tb-grp-trans">
+          <label class="tr-f"
+            >Foreground
+            <select id="tr-fg">
+              <option value="none">None</option>
+              <option value="fade">Fade</option>
+              <option value="zoom">Zoom</option>
+              <option value="slide">Slide</option>
+              <option value="blur">Blur</option>
+              <option value="wipe">Wipe</option>
+              <option value="dip">Black fade</option>
+            </select>
+            <select id="tr-ms-fg" title="Slide duration">
+              <option value="150">150 ms</option>
+              <option value="300">300 ms</option>
+              <option value="500">500 ms</option>
+              <option value="800">800 ms</option>
+            </select>
+          </label>
+          <label class="tr-f"
+            >Background
+            <select id="tr-bg">
+              <option value="none">None</option>
+              <option value="fade">Fade</option>
+              <option value="zoom">Zoom</option>
+              <option value="slide">Slide</option>
+              <option value="blur">Blur</option>
+              <option value="wipe">Wipe</option>
+              <option value="dip">Black fade</option>
+            </select>
+            <select id="tr-ms-bg" title="Background duration">
+              <option value="150">150 ms</option>
+              <option value="300">300 ms</option>
+              <option value="500">500 ms</option>
+              <option value="800">800 ms</option>
+            </select>
+          </label>
+        </div>
+        <span id="tb-status"></span>
+      </div>
 
-      <section id="bg-detail">
-        <div class="pane-title">
-          <span>Slide Background</span>
-          <span class="sp"></span>
-          <button class="clear-btn" id="bg-toggle" aria-pressed="false" title="Click: show / hide background. Right-click: remove background" aria-label="Show or hide background">
-            <svg class="eye-open" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M1 8s2.6-4.5 7-4.5S15 8 15 8s-2.6 4.5-7 4.5S1 8 1 8z" />
-              <circle cx="8" cy="8" r="2" />
-            </svg>
-            <svg class="eye-closed" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M1.5 6.5C3.2 9.2 5.5 10.5 8 10.5s4.8-1.3 6.5-4" />
-              <path d="M3.6 9.3L2.4 11M8 10.5v2M12.4 9.3l1.2 1.7" />
-            </svg>
-          </button>
-          <span class="pane-sep"></span>
-          <div class="zoom-ctl">
-            <span class="zoom-lbl">Slide Size</span>
-            <button class="zoom-btn" id="bg-zoom-out" title="Zoom out" aria-label="Zoom out">
-              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M3.5 8h9" /></svg>
+      <div id="media-panel">
+        <section id="bg-explorer">
+          <div class="ex-head">
+            <span>Background</span>
+            <span id="ex-count"></span>
+            <span class="sp"></span>
+            <button
+              class="ex-act"
+              id="ex-new"
+              title="New group"
+              aria-label="New group"
+            >
+              <svg viewBox="0 0 16 16">
+                <path d="M1 3h5l1.5 1.5H15V13H1z" />
+              </svg>
             </button>
-            <input type="range" id="bg-zoom" min="100" max="300" value="160" aria-label="Background thumbnail size" />
-            <button class="zoom-btn" id="bg-zoom-in" title="Zoom in" aria-label="Zoom in">
-              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M3.5 8h9M8 3.5v9" /></svg>
+            <button
+              class="ex-act"
+              id="ex-add-file"
+              title="Add file to selected group…"
+              aria-label="Add file"
+            >
+              <svg viewBox="0 0 16 16">
+                <path d="M7.5 2h1v5.5H14v1H8.5V14h-1V8.5H2v-1h5.5z" />
+              </svg>
+            </button>
+            <button
+              class="ex-act"
+              id="ex-sort"
+              title="Sort selected groups"
+              aria-label="Sort"
+            >
+              <svg viewBox="0 0 16 16">
+                <path d="M2 3.5h12V5H2zM2 7.25h8.5v1.5H2zM2 11h5v1.5H2z" />
+              </svg>
+            </button>
+            <button
+              class="ex-act"
+              id="ex-delete"
+              title="Delete selected groups / items"
+              aria-label="Delete"
+            >
+              <svg viewBox="0 0 16 16">
+                <path d="M5 1h6v1.5h3.5V4h-13V2.5H5zM3 5h10l-.7 9.5H3.7z" />
+              </svg>
             </button>
           </div>
+          <div id="ex-list" tabindex="0"></div>
+        </section>
+
+        <section id="bg-detail">
+          <div class="pane-title">
+            <span>Slide Background</span>
+            <span class="sp"></span>
+            <button
+              class="clear-btn"
+              id="bg-toggle"
+              aria-pressed="false"
+              title="Click: show / hide background. Right-click: remove background"
+              aria-label="Show or hide background"
+            >
+              <svg
+                class="eye-open"
+                viewBox="0 0 16 16"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.3"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path
+                  d="M1 8s2.6-4.5 7-4.5S15 8 15 8s-2.6 4.5-7 4.5S1 8 1 8z"
+                />
+                <circle cx="8" cy="8" r="2" />
+              </svg>
+              <svg
+                class="eye-closed"
+                viewBox="0 0 16 16"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.3"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M1.5 6.5C3.2 9.2 5.5 10.5 8 10.5s4.8-1.3 6.5-4" />
+                <path d="M3.6 9.3L2.4 11M8 10.5v2M12.4 9.3l1.2 1.7" />
+              </svg>
+            </button>
+            <span class="pane-sep"></span>
+            <div class="zoom-ctl">
+              <span class="zoom-lbl">Slide Size</span>
+              <button
+                class="zoom-btn"
+                id="bg-zoom-out"
+                title="Zoom out"
+                aria-label="Zoom out"
+              >
+                <svg
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.4"
+                  stroke-linecap="round"
+                  aria-hidden="true"
+                >
+                  <path d="M3.5 8h9" />
+                </svg>
+              </button>
+              <input
+                type="range"
+                id="bg-zoom"
+                min="100"
+                max="300"
+                value="160"
+                aria-label="Background thumbnail size"
+              />
+              <button
+                class="zoom-btn"
+                id="bg-zoom-in"
+                title="Zoom in"
+                aria-label="Zoom in"
+              >
+                <svg
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.4"
+                  stroke-linecap="round"
+                  aria-hidden="true"
+                >
+                  <path d="M3.5 8h9M8 3.5v9" />
+                </svg>
+              </button>
+            </div>
+          </div>
+          <div id="bg-slides" tabindex="0">
+            <div id="bg-grid" hidden></div>
+            <div id="bg-drop" role="button" tabindex="0">
+              <svg viewBox="0 0 24 24">
+                <path
+                  d="M19 15v4H5v-4H3v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4zM11 4.8L7.4 8.4 6 7l6-6 6 6-1.4 1.4L13 4.8V16h-2z"
+                  transform="translate(0 1)"
+                />
+              </svg>
+              <b>Drag files here</b>
+              <span>or click to upload</span>
+            </div>
+          </div>
+        </section>
+
+        <section id="msg-panel">
+          <div class="pane-title"><span>Message</span></div>
+          <div id="msg-body"></div>
+        </section>
+      </div>
+    </div>
+
+    <input
+      type="color"
+      id="bg-color"
+      value="#000000"
+      style="position: fixed; left: -9999px; opacity: 0; pointer-events: none"
+      tabindex="-1"
+      aria-hidden="true"
+    />
+
+    <dialog id="inputs-dlg">
+      <header class="in-head">
+        <div class="in-tabs" role="tablist">
+          <button data-tab="video" class="on" role="tab">Video</button>
+          <button data-tab="audio" role="tab" hidden>Audio</button>
         </div>
-        <div id="bg-slides" tabindex="0">
-          <div id="bg-grid" hidden></div>
-          <div id="bg-drop" role="button" tabindex="0">
-            <svg viewBox="0 0 24 24">
-              <path d="M19 15v4H5v-4H3v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4zM11 4.8L7.4 8.4 6 7l6-6 6 6-1.4 1.4L13 4.8V16h-2z" transform="translate(0 1)" />
-            </svg>
-            <b>Drag files here</b>
-            <span>or click to upload</span>
+      </header>
+      <div class="in-body">
+        <div class="in-list-wrap">
+          <ul id="in-items" class="in-list"></ul>
+          <div class="in-listbar">
+            <button id="in-add" title="Add input" aria-label="Add input">
+              <i class="fa-solid fa-plus"></i>
+            </button>
+            <button id="in-rm" title="Remove input" aria-label="Remove input">
+              <i class="fa-solid fa-minus"></i>
+            </button>
           </div>
         </div>
-      </section>
 
-      <section id="msg-panel">
-        <div class="pane-title"><span>Message</span></div>
-        <div id="msg-body"></div>
-      </section>
-    </div>
-  </div>
+        <section id="in-video">
+          <div class="in-preview-wrap">
+            <video id="in-preview" autoplay muted playsinline hidden></video>
+            <img id="in-preview-img" hidden alt="" />
+            <div id="in-pick" hidden></div>
+            <span id="in-res">—</span>
+          </div>
+          <div class="grp">
+            <label class="row"
+              ><span>Name</span><input id="v-name" placeholder="Input Name"
+            /></label>
+            <label class="row"
+              ><span>Device</span
+              ><select id="v-device"></select
+            ></label>
+            <div class="row">
+              <span>Format</span><b id="v-format" class="val">SDR</b>
+            </div>
+          </div>
+          <div class="grp" hidden>
+            <label class="row"
+              ><span>Audio Source</span
+              ><select id="v-audio"></select
+            ></label>
+            <label class="row"
+              ><span>Audio Delay</span>
+              <span class="unit"
+                ><input
+                  id="v-delay"
+                  type="number"
+                  min="0"
+                  max="5000"
+                  step="10"
+                  value="0"
+                /><em>ms</em></span
+              >
+            </label>
+            <label class="row"
+              ><span>Volume</span>
+              <span class="slide"
+                ><input
+                  id="v-vol"
+                  type="range"
+                  min="-60"
+                  max="6"
+                  step="0.5"
+                  value="0"
+                /><output id="v-vol-o">0dB</output></span
+              >
+            </label>
+          </div>
+        </section>
 
-  <input type="color" id="bg-color" value="#000000" style="position:fixed;left:-9999px;opacity:0;pointer-events:none" tabindex="-1" aria-hidden="true" />
+        <section id="in-audio" hidden>
+          <div class="grp">
+            <label class="row"
+              ><span>Name</span><input id="a-name" placeholder="Input Name"
+            /></label>
+            <label class="row"
+              ><span>Source</span
+              ><select id="a-device"></select
+            ></label>
+            <div class="row stack">
+              <span>Mode</span>
+              <div class="seg" id="a-mode">
+                <button data-m="off">Off</button>
+                <button data-m="on">On</button>
+                <button data-m="autooff">Auto Off</button>
+                <button data-m="autoon">Auto On</button>
+              </div>
+              <small id="a-mode-hint"></small>
+            </div>
+          </div>
+          <div class="grp">
+            <label class="row"
+              ><span>Delay</span>
+              <span class="unit"
+                ><input
+                  id="a-delay"
+                  type="number"
+                  min="0"
+                  max="5000"
+                  step="10"
+                  value="0"
+                /><em>ms</em></span
+              >
+            </label>
+            <label class="row"
+              ><span>Volume</span>
+              <span class="slide"
+                ><input
+                  id="a-vol"
+                  type="range"
+                  min="-60"
+                  max="6"
+                  step="0.5"
+                  value="0"
+                /><output id="a-vol-o">0dB</output></span
+              >
+            </label>
+            <div class="row stack">
+              <span class="row-h"
+                >Channels
+                <span class="links"
+                  ><a href="#" id="a-ch-all">All</a
+                  ><a href="#" id="a-ch-none">None</a></span
+                >
+              </span>
+              <div id="a-channels"></div>
+            </div>
+          </div>
+        </section>
 
-  <dialog id="inputs-dlg">
-    <header class="in-head">
-      <div class="in-tabs" role="tablist">
-        <button data-tab="video" class="on" role="tab">Video</button>
-        <button data-tab="audio" role="tab" hidden>Audio</button>
-      </div>
-    </header>
-    <div class="in-body">
-      <div class="in-list-wrap">
-        <ul id="in-items" class="in-list"></ul>
-        <div class="in-listbar">
-          <button id="in-add" title="Add input" aria-label="Add input"><i class="fa-solid fa-plus"></i></button>
-          <button id="in-rm" title="Remove input" aria-label="Remove input"><i class="fa-solid fa-minus"></i></button>
-        </div>
-      </div>
-
-      <section id="in-video">
-        <div class="in-preview-wrap">
-          <video id="in-preview" autoplay muted playsinline hidden></video>
-          <img id="in-preview-img" hidden alt="" />
-          <div id="in-pick" hidden></div>
-          <span id="in-res">—</span>
-        </div>
-        <div class="grp">
-          <label class="row"><span>Name</span><input id="v-name" placeholder="Input Name" /></label>
-          <label class="row"><span>Device</span><select id="v-device"></select></label>
-          <div class="row"><span>Format</span><b id="v-format" class="val">SDR</b></div>
-        </div>
         <div class="grp" hidden>
-          <label class="row"><span>Audio Source</span><select id="v-audio"></select></label>
-          <label class="row"><span>Audio Delay</span>
-            <span class="unit"><input id="v-delay" type="number" min="0" max="5000" step="10" value="0" /><em>ms</em></span>
-          </label>
-          <label class="row"><span>Volume</span>
-            <span class="slide"><input id="v-vol" type="range" min="-60" max="6" step="0.5" value="0" /><output id="v-vol-o">0dB</output></span>
+          <label class="row"
+            ><span>Audio Transition</span>
+            <span class="slide"
+              ><input
+                id="in-trans"
+                type="range"
+                min="0"
+                max="5"
+                step="0.1"
+                value="1"
+              /><output id="in-trans-o">1,0s</output></span
+            >
           </label>
         </div>
-      </section>
-
-      <section id="in-audio" hidden>
-        <div class="grp">
-          <label class="row"><span>Name</span><input id="a-name" placeholder="Input Name" /></label>
-          <label class="row"><span>Source</span><select id="a-device"></select></label>
-          <div class="row stack">
-            <span>Mode</span>
-            <div class="seg" id="a-mode">
-              <button data-m="off">Off</button>
-              <button data-m="on">On</button>
-              <button data-m="autooff">Auto Off</button>
-              <button data-m="autoon">Auto On</button>
-            </div>
-            <small id="a-mode-hint"></small>
-          </div>
-        </div>
-        <div class="grp">
-          <label class="row"><span>Delay</span>
-            <span class="unit"><input id="a-delay" type="number" min="0" max="5000" step="10" value="0" /><em>ms</em></span>
-          </label>
-          <label class="row"><span>Volume</span>
-            <span class="slide"><input id="a-vol" type="range" min="-60" max="6" step="0.5" value="0" /><output id="a-vol-o">0dB</output></span>
-          </label>
-          <div class="row stack">
-            <span class="row-h">Channels
-              <span class="links"><a href="#" id="a-ch-all">All</a><a href="#" id="a-ch-none">None</a></span>
-            </span>
-            <div id="a-channels"></div>
-          </div>
-        </div>
-      </section>
-
-      <div class="grp" hidden>
-        <label class="row"><span>Audio Transition</span>
-          <span class="slide"><input id="in-trans" type="range" min="0" max="5" step="0.1" value="1" /><output id="in-trans-o">1,0s</output></span>
-        </label>
+        <div id="in-ndi-box" class="grp ndi"></div>
       </div>
-      <div id="in-ndi-box" class="grp ndi"></div>
-    </div>
-    <footer class="in-foot">
-      <button id="in-cancel" type="button">Cancel</button>
-      <button id="in-close" type="button" class="primary">Done</button>
-    </footer>
-  </dialog>
+      <footer class="in-foot">
+        <button id="in-cancel" type="button">Cancel</button>
+        <button id="in-close" type="button" class="primary">Done</button>
+      </footer>
+    </dialog>
 
-  <dialog id="settings-dlg">
-    <h2>Settings</h2>
-    <h3>Audience output</h3>
-    <label class="row"><span>Resolution</span>
-      <select id="out-preset">
-        <option value="1920x1080">16:9 Full HD</option>
-        <option value="3840x2160">16:9 4K</option>
-        <option value="1920x1200">16:10</option>
-        <option value="1024x768">4:3</option>
-        <option value="custom">Custom…</option>
-      </select>
-    </label>
-    <div class="row" id="out-custom" hidden>
-      <input id="out-w" type="number" min="320" max="16384" step="1" /> ×
-      <input id="out-h" type="number" min="240" max="16384" step="1" />
-    </div>
-    <div class="cf-btns">
-      <button id="out-save" type="button" class="cf-btn primary">Save</button>
-    </div>
-  </dialog>
+    <dialog id="settings-dlg">
+      <h2>Settings</h2>
+      <h3>Audience output</h3>
+      <label class="row"
+        ><span>Resolution</span>
+        <select id="out-preset">
+          <option value="1920x1080">16:9 Full HD</option>
+          <option value="3840x2160">16:9 4K</option>
+          <option value="1920x1200">16:10</option>
+          <option value="1024x768">4:3</option>
+          <option value="custom">Custom…</option>
+        </select>
+      </label>
+      <div class="row" id="out-custom" hidden>
+        <input id="out-w" type="number" min="320" max="16384" step="1" /> ×
+        <input id="out-h" type="number" min="240" max="16384" step="1" />
+      </div>
+      <div class="cf-btns">
+        <button id="out-save" type="button" class="cf-btn primary">Save</button>
+      </div>
+    </dialog>
 
-  <dialog id="about-dlg">
-    <h2>Lentera Worship</h2>
-    <p>Version <span id="about-ver"></span></p>
-    <p>Free and open source software, licensed under MIT OR Apache-2.0.</p>
-    <div data-ndi-only hidden>
-      <h3>Third-party components</h3>
-      <p>
-        NDI® support uses the NDI SDK by Vizrt NDI AB.
-        NDI® is a registered trademark of Vizrt NDI AB.
-        <a href="#" data-ndi-link>ndi.video</a>
-      </p>
-      <p>
-        The bundled NDI library (Processing.NDI.Lib.x64.dll) is licensed under
-        NDI’s own terms, not under MIT or Apache-2.0.
-      </p>
-      <p>Copyright © 2023-2026 Vizrt NDI AB. All rights reserved.</p>
-    </div>
-    <form method="dialog"><button class="cf-btn">Close</button></form>
-  </dialog>
+    <dialog id="about-dlg">
+      <h2>Lentera Worship</h2>
+      <p>Version <span id="about-ver"></span></p>
+      <p>Free and open source software, licensed under MIT OR Apache-2.0.</p>
+      <div data-ndi-only hidden>
+        <h3>Third-party components</h3>
+        <p>
+          NDI® support uses the NDI SDK by Vizrt NDI AB. NDI® is a registered
+          trademark of Vizrt NDI AB.
+          <a href="#" data-ndi-link>ndi.video</a>
+        </p>
+        <p>
+          The bundled NDI library (Processing.NDI.Lib.x64.dll) is licensed under
+          NDI’s own terms, not under MIT or Apache-2.0.
+        </p>
+        <p>Copyright © 2023-2026 Vizrt NDI AB. All rights reserved.</p>
+      </div>
+      <form method="dialog"><button class="cf-btn">Close</button></form>
+    </dialog>
 
-  <script src="shared/input-player.js"></script>
-  <script src="shared/cam-source.js"></script>
-  <script src="shared/slide-renderer.js"></script>
-  <script src="shared/message-renderer.js"></script>
-  <script type="module" src="js/main.js"></script>
-</body>
-
+    <script src="shared/input-player.js"></script>
+    <script src="shared/cam-source.js"></script>
+    <script src="shared/slide-renderer.js"></script>
+    <script src="shared/message-renderer.js"></script>
+    <script type="module" src="js/main.js"></script>
+  </body>
 </html>

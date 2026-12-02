@@ -23,7 +23,7 @@ pub struct NdiStatus {
 
 #[cfg(windows)]
 fn registry_env(name: &str) -> Option<String> {
-    use winreg::{RegKey, enums::*};
+    use winreg::{enums::*, RegKey};
     let sys = RegKey::predef(HKEY_LOCAL_MACHINE)
         .open_subkey(r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment")
         .ok()
@@ -63,8 +63,7 @@ fn system_dir() -> Option<PathBuf> {
     dir.join(DLL).is_file().then_some(dir)
 }
 
-/// Prioritas: DLL bundel dulu, lalu runtime sistem.
-fn runtime_dir() -> Option<PathBuf> {
+pub(crate) fn runtime_dir() -> Option<PathBuf> {
     bundled_dir().or_else(system_dir)
 }
 
@@ -116,7 +115,7 @@ pub fn ndi_open_download() -> Result<(), String> {
 
 #[cfg(feature = "ndi")]
 mod worker {
-    use super::{NdiSource, prepare_dll_path};
+    use super::{prepare_dll_path, NdiSource};
     use grafton_ndi::{Finder, FinderOptions, NDI};
     use std::path::PathBuf;
     use std::sync::atomic::{AtomicBool, Ordering};
@@ -176,7 +175,8 @@ mod worker {
 
             let list = match finder.sources(Duration::from_millis(0)) {
                 Ok(l) => l,
-                Err(_) => {
+                Err(e) => {
+                    eprintln!("ndi finder error: {e}");
                     std::thread::sleep(Duration::from_millis(500));
                     continue;
                 }
@@ -228,12 +228,12 @@ pub async fn ndi_discover() -> Result<Vec<NdiSource>, String> {
 
 #[cfg(feature = "ndi")]
 mod preview {
-    use super::{HARD_MAX_FPS, MAX_FPS, STATS_ON, prepare_dll_path, runtime_dir};
+    use super::{prepare_dll_path, runtime_dir, HARD_MAX_FPS, MAX_FPS, STATS_ON};
     use fast_image_resize::images::{Image, ImageRef};
     use fast_image_resize::{FilterType, PixelType, ResizeAlg, ResizeOptions, Resizer};
     use grafton_ndi::{
-        Finder, FinderOptions, FrameSync, LineStrideOrSize, NDI, Receiver, ReceiverBandwidth,
-        ReceiverColorFormat, ReceiverOptions, ScanType,
+        Finder, FinderOptions, FrameSync, LineStrideOrSize, Receiver, ReceiverBandwidth,
+        ReceiverColorFormat, ReceiverOptions, ScanType, NDI,
     };
     use jpeg_encoder::{ColorType, Encoder, SamplingFactor};
     use serde::Serialize;

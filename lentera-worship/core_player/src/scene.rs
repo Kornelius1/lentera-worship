@@ -1,5 +1,4 @@
-﻿use std::cmp::Ordering;
-use std::collections::{HashMap, HashSet};
+﻿use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicU32, Ordering as AtomicOrdering};
 use std::sync::mpsc::TryRecvError;
 use std::time::{Duration, Instant};
@@ -92,20 +91,8 @@ impl Clock {
         }
     }
 
-    fn reset(&mut self, origin: f64) {
-        self.origin = origin;
-        self.elapsed = 0.0;
-        self.started = false;
-        self.pulled = 0;
-        self.last = Instant::now();
-    }
-
     fn end_gap(&self) -> f64 {
         (self.duration - self.origin).max(0.0)
-    }
-
-    fn ended(&self) -> bool {
-        !self.looping && self.duration > 0.0 && self.elapsed >= self.end_gap()
     }
 
     fn mark_started(&mut self, now: Instant) {
@@ -131,59 +118,7 @@ impl Clock {
         }
         (self.elapsed * self.fps) as u64
     }
-
-    fn position(&self) -> f64 {
-        let t = self.origin + self.elapsed;
-        if self.duration > 0.0 {
-            if self.looping {
-                t % self.duration
-            } else {
-                t.min(self.duration)
-            }
-        } else {
-            t
-        }
-    }
 }
-
-trait Playable {
-    fn clock(&self) -> &Clock;
-    fn clock_mut(&mut self) -> &mut Clock;
-    fn restart_at(&mut self, secs: f64);
-}
-
-fn resume(c: &mut dyn Playable) {
-    if c.clock().ended() {
-        c.restart_at(0.0);
-    }
-    c.clock_mut().playing = true;
-}
-
-fn seek_to(c: &mut dyn Playable, secs: f64) {
-    let d = c.clock().duration;
-    let max = if d > 0.0 {
-        (d - 1.0 / c.clock().fps).max(0.0)
-    } else {
-        secs.max(0.0)
-    };
-    c.restart_at(secs.clamp(0.0, max));
-}
-
-fn apply_transport(c: &mut dyn Playable, action: &str, value: f64) {
-    match action {
-        "play" => resume(c),
-        "pause" => c.clock_mut().playing = false,
-        "restart" => {
-            c.restart_at(0.0);
-            c.clock_mut().playing = true;
-        }
-        "seek" => seek_to(c, value),
-        "loop" => c.clock_mut().looping = value != 0.0,
-        "rate" => c.clock_mut().rate = value.clamp(0.25, 4.0),
-        _ => {}
-    }
-}
-
 struct VideoLayer {
     tex: VideoTex,
     decoder: Decoder,
@@ -244,26 +179,6 @@ impl VideoLayer {
         if let Some(buf) = latest {
             gpu.upload(&self.tex, &buf);
             self.decoder.give_back(buf);
-        }
-    }
-}
-
-impl Playable for VideoLayer {
-    fn clock(&self) -> &Clock {
-        &self.clock
-    }
-
-    fn clock_mut(&mut self) -> &mut Clock {
-        &mut self.clock
-    }
-
-    fn restart_at(&mut self, secs: f64) {
-        match Decoder::start_at(&self.path, &self.info, 4, secs) {
-            Ok(d) => {
-                self.decoder = d;
-                self.clock.reset(secs);
-            }
-            Err(e) => println!("error: {e}"),
         }
     }
 }
@@ -351,35 +266,6 @@ impl RgbaLayer {
             info: info.clone(),
         }
     }
-}
-
-impl Playable for RgbaLayer {
-    fn clock(&self) -> &Clock {
-        &self.clock
-    }
-
-    fn clock_mut(&mut self) -> &mut Clock {
-        &mut self.clock
-    }
-
-    fn restart_at(&mut self, secs: f64) {
-        match RgbaDecoder::start_at(&self.path, &self.info, 3, secs) {
-            Ok(d) => {
-                self.decoder = d;
-                self.clock.reset(secs);
-            }
-            Err(e) => println!("error: {e}"),
-        }
-    }
-}
-
-pub struct TransportStatus {
-    pub n: usize,
-    pub t: f64,
-    pub d: f64,
-    pub playing: bool,
-    pub looping: bool,
-    pub rate: f64,
 }
 
 fn is_gif(path: &str) -> bool {
@@ -867,6 +753,7 @@ impl Scene {
         self.cur = SlideState::default();
         self.old = None;
         self.prune_images();
+        self.sync_live();
     }
 
     pub fn has_video(&self) -> bool {
@@ -936,17 +823,30 @@ impl Scene {
 
     pub fn set_background(&mut self, gpu: &Gpu, bg: Option<Background>, asset: Option<Asset>) {
         let same = match (&self.bg, &bg) {
-            (Some(a), Some(b)) => a.kind == b.kind && a.src == b.src,
+            (Some(a), Some(b)) => {
+                a.kind == b.kind && a.src == b.src && ndi_name(&a.input) == ndi_name(&b.input)
+            }
             (None, None) => true,
             _ => false,
         };
         if same && asset.is_none() {
+            if let (Some(b), Some((_, v))) = (&bg, self.bg_video.as_mut()) {
+                v.clock.looping = b.looped;
+            }
             self.bg = bg;
+            self.sync_live();
             return;
         }
-        let kind = fx_kind(&self.trans.bg);
-        let animate =
-            self.bg.is_some() && bg.is_some() && kind != FxKind::Cut && self.trans.ms_bg > 0;
+        let live_new = bg
+            .as_ref()
+            .map_or(false, |b| b.kind == "input" && ndi_name(&b.input).is_some());
+        let mut kind = fx_kind(&self.trans.bg);
+        let mut ms = self.trans.ms_bg;
+        if live_new && (kind == FxKind::Cut || ms == 0) {
+            kind = FxKind::Fade;
+            ms = 150;
+        }
+        let animate = self.bg.is_some() && bg.is_some() && kind != FxKind::Cut && ms > 0;
 
         let old_video = self.bg_video.take();
         let mut new_video: Option<(String, RgbaLayer)> = None;
@@ -961,10 +861,9 @@ impl Scene {
                     decoder,
                     first,
                 } => {
-                    new_video = Some((
-                        b.src.clone(),
-                        RgbaLayer::from_parts(gpu, &b.src, &info, decoder, first),
-                    ));
+                    let mut rl = RgbaLayer::from_parts(gpu, &b.src, &info, decoder, first);
+                    rl.clock.looping = b.looped;
+                    new_video = Some((b.src.clone(), rl));
                 }
             }
         }
@@ -977,12 +876,13 @@ impl Scene {
                 queued: Instant::now(),
                 start: None,
                 kind,
-                ms: self.trans.ms_bg,
+                ms,
             })
         } else {
             None
         };
         self.prune_images();
+        self.sync_live();
     }
 
     pub fn set_slide(&mut self, gpu: &Gpu, mut slide: Slide) {
@@ -1037,6 +937,7 @@ impl Scene {
             None
         };
         self.prune_images();
+        self.sync_live();
     }
 
     fn prepare_plain(
@@ -1206,6 +1107,9 @@ impl Scene {
     }
 
     pub fn tick(&mut self, gpu: &Gpu) {
+        for lt in self.live.values_mut() {
+            lt.tick(gpu);
+        }
         let now = Instant::now();
         self.cur.advance(gpu);
         if let Some(o) = self.old.as_mut() {
@@ -1221,20 +1125,19 @@ impl Scene {
         }
 
         let cur_ready = self.cur.ready();
+        let bg_wait: u64 = if self.bg_is_live() { 5000 } else { 1500 };
         if let Some(o) = self.old.as_mut() {
             if o.start.is_none()
-                && (cur_ready || now.duration_since(o.queued) >= Duration::from_millis(400))
+                && (cur_ready || now.duration_since(o.queued) >= Duration::from_millis(bg_wait))
             {
                 o.start = Some(now);
             }
         }
-        let bg_ready = self
-            .bg_video
-            .as_ref()
-            .map_or(true, |(_, v)| v.clock.started);
+        let bg_ready = self.bg_ready();
+        let bg_wait: u64 = if self.bg_is_live() { 5000 } else { 1500 };
         if let Some(o) = self.bg_old.as_mut() {
             if o.start.is_none()
-                && (bg_ready || now.duration_since(o.queued) >= Duration::from_millis(1500))
+                && (bg_ready || now.duration_since(o.queued) >= Duration::from_millis(bg_wait))
             {
                 o.start = Some(now);
             }
@@ -1256,6 +1159,7 @@ impl Scene {
         }
         if fg_done || bg_done {
             self.prune_images();
+            self.sync_live();
         }
 
         if !self.msg_on && self.msg_cfg.is_some() && self.msg_alpha(now) <= 0.001 {
@@ -1405,6 +1309,20 @@ impl Scene {
                 clip,
                 blur: [0.0, 0.0],
             });
+        } else if b.kind == "input" {
+            if let Some(t) = ndi_name(&b.input)
+                .and_then(|n| self.live.get(&n))
+                .and_then(|lt| lt.tex.as_ref())
+            {
+                let (bx, uv) = fit_box(fit, [0.0, 0.0, g.ow, g.oh], t.size);
+                items.push(DrawItem {
+                    corners: quad(bx),
+                    uv,
+                    kind: Kind::Live { tex: t, opacity },
+                    clip,
+                    blur: [0.0, 0.0],
+                });
+            }
         } else if b.kind == "image" {
             if let Some(t) = self.images.get(&b.src) {
                 let (bx, uv) = fit_box(fit, [0.0, 0.0, g.ow, g.oh], t.size);
@@ -1578,6 +1496,23 @@ impl Scene {
                         blur: [0.0, 0.0],
                     });
                 }
+                "input" => {
+                    let Some(t) = ndi_name(&l.input)
+                        .and_then(|n| self.live.get(&n))
+                        .and_then(|lt| lt.tex.as_ref())
+                    else {
+                        continue;
+                    };
+                    let (bx, fit) = layer_fit(l, rw, rh);
+                    let (boxed, uv) = fit_box(fit, bx, t.size);
+                    items.push(DrawItem {
+                        corners: quad(boxed),
+                        uv,
+                        kind: Kind::Live { tex: t, opacity },
+                        clip,
+                        blur: [0.0, 0.0],
+                    });
+                }
                 _ => {}
             }
         }
@@ -1636,56 +1571,6 @@ impl Scene {
                     }
                 }
             }
-        }
-    }
-    pub fn transport_status(&self) -> Option<TransportStatus> {
-        let mut clocks: Vec<&Clock> = Vec::new();
-        for v in self.cur.pool.values() {
-            clocks.push(&v.clock);
-        }
-        for v in self.cur.plain.values() {
-            clocks.push(&v.clock);
-        }
-        if let Some((_, v)) = self.bg_video.as_ref() {
-            clocks.push(&v.clock);
-        }
-        let main = clocks.iter().copied().max_by(|a, b| {
-            a.duration
-                .partial_cmp(&b.duration)
-                .unwrap_or(Ordering::Equal)
-        })?;
-        Some(TransportStatus {
-            n: clocks.len(),
-            t: main.position(),
-            d: main.duration,
-            playing: main.playing && !main.ended(),
-            looping: main.looping,
-            rate: main.rate,
-        })
-    }
-
-    pub fn transport(&mut self, action: &str, value: f64) {
-        let status = self.transport_status();
-        let (action, value) = match action {
-            "toggle" => (
-                if status.as_ref().map_or(false, |s| s.playing) {
-                    "pause"
-                } else {
-                    "play"
-                },
-                value,
-            ),
-            "seek_by" => ("seek", status.as_ref().map_or(0.0, |s| s.t) + value),
-            other => (other, value),
-        };
-        for v in self.cur.pool.values_mut() {
-            apply_transport(v, action, value);
-        }
-        for v in self.cur.plain.values_mut() {
-            apply_transport(v, action, value);
-        }
-        if let Some((_, v)) = self.bg_video.as_mut() {
-            apply_transport(v, action, value);
         }
     }
 

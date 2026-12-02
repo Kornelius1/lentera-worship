@@ -23,7 +23,7 @@ mod imp {
     use super::{runtime_dir, Frame, FPS};
     use grafton_ndi::{
         Finder, FinderOptions, FrameSync, Receiver, ReceiverBandwidth, ReceiverColorFormat,
-        ReceiverOptions, ScanType, VideoFrame, NDI,
+        ReceiverOptions, ScanType, NDI,
     };
     use std::path::Path;
     use std::sync::atomic::{AtomicBool, Ordering};
@@ -31,7 +31,6 @@ mod imp {
     use std::time::{Duration, Instant};
 
     const FIRST_FRAME_WAIT: Duration = Duration::from_secs(8);
-    const STALL_LIMIT: Duration = Duration::from_secs(3);
 
     struct Shared {
         frame: Mutex<Option<Frame>>,
@@ -58,10 +57,6 @@ mod imp {
                 std::env::set_var("PATH", format!("{};{old}", dir.display()))
             };
         });
-    }
-
-    fn stamp(v: &VideoFrame) -> i64 {
-        v.timestamp()
     }
 
     impl Live {
@@ -96,10 +91,6 @@ mod imp {
             if let Ok(mut s) = self.shared.spare.lock() {
                 *s = buf;
             }
-        }
-
-        pub fn connected(&self) -> bool {
-            self.shared.connected.load(Ordering::Relaxed)
         }
     }
 
@@ -184,29 +175,36 @@ mod imp {
         }
     }
 
+    fn sample_hash(data: &[u8]) -> u64 {
+        let mut h: u64 = data.len() as u64;
+        for b in data.iter().step_by(4099) {
+            h = h.wrapping_mul(31).wrapping_add(*b as u64);
+        }
+        h
+    }
+
     fn capture(sync: &FrameSync, shared: &Shared, stop: &AtomicBool) -> Exit {
         let started = Instant::now();
-        let mut last_new = started;
-        let mut last_stamp: Option<i64> = None;
+        let mut last_hash: Option<u64> = None;
         let mut had_frame = false;
         let mut next = Instant::now();
 
         while !stop.load(Ordering::Relaxed) {
             if let Some(v) = sync.capture_video(ScanType::Progressive) {
-                let st = stamp(&v);
-                if last_stamp != Some(st) {
-                    last_stamp = Some(st);
-                    last_new = Instant::now();
-                    if copy_frame(&v, shared) {
+                let w = v.width() as usize;
+                let h = v.height() as usize;
+                let data = v.data();
+                let hash = sample_hash(data);
+                if last_hash != Some(hash) {
+                    last_hash = Some(hash);
+                    if copy_frame(w, h, data, shared) {
                         had_frame = true;
                         shared.connected.store(true, Ordering::Relaxed);
                     }
                 }
             }
 
-            let limit = if had_frame { STALL_LIMIT } else { FIRST_FRAME_WAIT };
-            let since = if had_frame { last_new } else { started };
-            if since.elapsed() > limit {
+            if !had_frame && started.elapsed() > FIRST_FRAME_WAIT {
                 return Exit::Lost;
             }
 
@@ -222,10 +220,7 @@ mod imp {
         Exit::Stopped
     }
 
-    fn copy_frame(v: &VideoFrame, shared: &Shared) -> bool {
-        let w = v.width() as usize;
-        let h = v.height() as usize;
-        let data = v.data();
+    fn copy_frame(w: usize, h: usize, data: &[u8], shared: &Shared) -> bool {
         if w == 0 || h == 0 {
             return false;
         }

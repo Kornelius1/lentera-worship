@@ -59,6 +59,11 @@
   letter-spacing: 0.06em;
 }
 
+#lib-count {
+  font-weight: 500;
+  color: #888;
+}
+
 .lib-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
