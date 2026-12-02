@@ -9,7 +9,7 @@ use crate::ndi::config::{HARD_MAX_FPS, MAX_FPS};
 use crate::ndi::runtime_dir;
 
 pub(super) const LOW_BW_MAX_W: usize = 640;
-const THUMB_AUTO_FPS: f64 = 15.0;
+const THUMB_AUTO_FPS: f64 = 24.0;
 
 pub(super) struct Sub {
     pub(super) max_w: usize,
@@ -53,7 +53,8 @@ impl Hub {
     }
 }
 
-pub(super) static HUBS: LazyLock<Mutex<HashMap<String, Arc<Hub>>>> = LazyLock::new(Default::default);
+pub(super) static HUBS: LazyLock<Mutex<HashMap<String, Arc<Hub>>>> =
+    LazyLock::new(Default::default);
 
 pub(super) fn eff_fps(req: u32, max_w: usize, src: f64, cap: u32) -> f64 {
     let cap = (if cap == 0 {
@@ -144,4 +145,30 @@ pub(crate) fn start(
 
     rx.recv_timeout(Duration::from_secs(10))
         .map_err(|_| "PREVIEW_TIMEOUT".to_string())?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn eff_fps_uses_thumb_auto_fps_for_low_bw_when_req_zero() {
+        let fps = eff_fps(0, LOW_BW_MAX_W, 60.0, 0);
+        assert!((fps - THUMB_AUTO_FPS).abs() < f64::EPSILON);
+    }
+
+    #[test]
+    fn eff_fps_clamps_to_source_and_cap() {
+        let fps = eff_fps(60, 1280, 24.0, 30);
+        assert!((fps - 24.0).abs() < f64::EPSILON);
+
+        let capped = eff_fps(50, 1280, 60.0, 20);
+        assert!((capped - 20.0).abs() < f64::EPSILON);
+    }
+
+    #[test]
+    fn eff_fps_enforces_minimum_one_fps() {
+        let fps = eff_fps(1, 480, 30.0, 0);
+        assert!((fps - 1.0).abs() < f64::EPSILON);
+    }
 }
