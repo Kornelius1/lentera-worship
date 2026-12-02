@@ -47,7 +47,6 @@ pub struct App {
     sized: bool,
     shown: bool,
     preview: Option<PreviewCfg>,
-    last_pos: String,
     encoder: crate::preview::Encoder,
     pv_ms: f32,
     pv_n: u32,
@@ -55,7 +54,6 @@ pub struct App {
     pv_tick: f32,
     pv_render: f32,
     win_n: u32,
-    stat_t: Instant,
     offscreen: Option<crate::renderer::Offscreen>,
     proxy: EventLoopProxy<Command>,
     bg_seq: u64,
@@ -73,7 +71,6 @@ impl App {
             sized: false,
             shown: false,
             preview: None,
-            last_pos: String::new(),
             encoder: crate::preview::Encoder::new(),
             pv_ms: 0.0,
             pv_n: 0,
@@ -81,7 +78,6 @@ impl App {
             pv_tick: 0.0,
             pv_render: 0.0,
             win_n: 0,
-            stat_t: Instant::now(),
             offscreen: None,
             proxy,
             bg_seq: 0,
@@ -181,6 +177,9 @@ impl App {
                 self.scene.set_output(o.w, o.h);
                 if let Some(gpu) = &self.gpu {
                     self.scene.rebuild_text(gpu);
+                }
+                if let Some(f) = o.fps {
+                    crate::ndi::FPS.store(f, std::sync::atomic::Ordering::Relaxed);
                 }
             }
             Cmd::Screen { mode, index } => {
@@ -286,33 +285,6 @@ impl App {
         self.pv_n += 1;
     }
 
-    fn stats(&mut self) {
-        if self.stat_t.elapsed() < Duration::from_secs(1) {
-            return;
-        }
-        if self.pv_n > 0 || self.win_n > 0 {
-            let n = self.pv_n.max(1) as f32;
-            println!(
-                "info: native {} fps, preview {} frame ({:.1} ms: tick {:.1}, render {:.1}), dilewati {}, decoder ambil {} kosong {}",
-                self.win_n,
-                self.pv_n,
-                self.pv_ms / n,
-                self.pv_tick / n,
-                self.pv_render / n,
-                self.pv_skip,
-                crate::scene::PULLED.swap(0, std::sync::atomic::Ordering::Relaxed),
-                crate::scene::STARVED.swap(0, std::sync::atomic::Ordering::Relaxed),
-            );
-        }
-        self.stat_t = Instant::now();
-        self.win_n = 0;
-        self.pv_n = 0;
-        self.pv_ms = 0.0;
-        self.pv_tick = 0.0;
-        self.pv_render = 0.0;
-        self.pv_skip = 0;
-    }
-
     fn apply_background(&mut self, bg: Option<Background>, asset: Option<Asset>) {
         if let Some(gpu) = self.gpu.as_ref() {
             self.scene.set_background(gpu, bg, asset);
@@ -342,6 +314,12 @@ impl App {
         let as_clip = match b.kind.as_str() {
             "video" => true,
             "image" => gif,
+            "input" => {
+                self.bg_seq += 1;
+                self.bg_pending = None;
+                self.apply_background(Some(b), None);
+                return;
+            }
             other => {
                 self.bg_pending = None;
                 println!("info: latar {other} belum didukung");

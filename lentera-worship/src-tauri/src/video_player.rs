@@ -115,7 +115,11 @@ where
 
 fn spawn(app: &AppHandle) -> Result<Running, String> {
     let exe = exe_path(app)?;
-    let mut child = player_command(&exe)
+    let mut cmd = player_command(&exe);
+    if let Some(dir) = crate::ndi::runtime_dir() {
+        cmd.env("LENTERA_NDI_DIR", dir);
+    }
+    let mut child = cmd
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())

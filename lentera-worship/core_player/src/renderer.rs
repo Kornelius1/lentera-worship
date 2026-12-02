@@ -452,7 +452,7 @@ impl Gpu {
                     [*opacity, *mode as f32, it.blur[0], it.blur[1]]
                 }
                 Kind::Image { opacity, .. } => [*opacity, 0.0, it.blur[0], it.blur[1]],
-                Kind::Live { opacity, .. } => [*opacity, 0.0, 0.0, 0.0],
+                Kind::Live { opacity, .. } => [*opacity, 0.0, it.blur[0], it.blur[1]],
             };
             let v: [f32; 16] = [
                 it.corners[0][0],

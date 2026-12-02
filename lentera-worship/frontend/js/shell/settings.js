@@ -8,7 +8,6 @@ import {
 } from "../stage/native-bridge.js";
 
 const invoke = (cmd, args) => window.__TAURI__.core.invoke(cmd, args);
-const listen = (ev, cb) => window.__TAURI__.event.listen(ev, cb);
 
 const dlg = await loadDialog("settings-dlg", "partials/settings-dlg.html");
 const preset = document.getElementById("out-preset");
@@ -56,41 +55,6 @@ const applyCustom = () => {
 ow.addEventListener("change", applyCustom);
 oh.addEventListener("change", applyCustom);
 
-const NDI_KEY = "lw-ndi";
-const FPS_CHOICES = [
-  [0, "Auto (follow source, up to 60)"],
-  [24, "24 fps"],
-  [25, "25 fps"],
-  [30, "30 fps"],
-  [50, "50 fps"],
-  [60, "60 fps"],
-];
-const normFps = (v) =>
-  FPS_CHOICES.some(([n]) => n === Number(v)) ? Number(v) : 0;
-
-function loadNdi() {
-  try {
-    const o = JSON.parse(localStorage.getItem(NDI_KEY));
-    if (o) return { maxFps: normFps(o.maxFps), stats: !!o.stats };
-  } catch {}
-  return { maxFps: 0, stats: false };
-}
-
-function applyNdi(c) {
-  invoke("ndi_set_config", { maxFps: c.maxFps, stats: c.stats }).catch(
-    () => {},
-  );
-}
-
-function saveNdi(patch) {
-  const next = { ...loadNdi(), ...patch };
-  try {
-    localStorage.setItem(NDI_KEY, JSON.stringify(next));
-  } catch {}
-  applyNdi(next);
-  return next;
-}
-
 function el(tag, attrs = {}, ...kids) {
   const n = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) {
@@ -101,10 +65,6 @@ function el(tag, attrs = {}, ...kids) {
   n.append(...kids);
   return n;
 }
-
-const LEVEL_COLOR = { ok: "#3fb950", warn: "#d29922", bad: "#f85149" };
-const LEVEL_LABEL = { ok: "Good", warn: "Tight", bad: "Overloaded" };
-const num = (x, d = 1) => String(+Number(x).toFixed(d));
 
 function hintText(s) {
   switch (s.hint) {
@@ -186,103 +146,12 @@ async function initNdi() {
   }
   if (!status || !status.enabled) return;
 
-  const cfg = loadNdi();
-  applyNdi(cfg);
-
-  const sel = el("select", { id: "ndi-max-fps" });
-  for (const [n, label] of FPS_CHOICES)
-    sel.append(el("option", { value: String(n), text: label }));
-  sel.value = String(cfg.maxFps);
-
-  const chk = el("input", { type: "checkbox", id: "ndi-stats" });
-  chk.checked = cfg.stats;
-
-  const panel = el("div", { id: "ndi-stats-panel" });
-  panel.hidden = !cfg.stats;
-
-  const section = el(
-    "div",
-    { id: "ndi-settings" },
-    el("h3", { text: "NDI" }),
-    el("label", { class: "row" }, el("span", { text: "Max frame rate" }), sel),
-    el("small", {
-      class: "muted",
-      text: "Applies to NDI inputs only. Video files play at their own frame rate.",
-    }),
-    el(
-      "label",
-      { class: "row" },
-      el("span", { text: "Performance stats" }),
-      chk,
-    ),
-    panel,
-  );
-
+  const section = el("div", { id: "ndi-settings" }, el("h3", { text: "NDI" }));
   dlg.insertBefore(section, dlg.querySelector(".cf-btns"));
   section.append(buildIpcBench());
-
-  sel.addEventListener("change", () => saveNdi({ maxFps: Number(sel.value) }));
-  chk.addEventListener("change", () => {
-    saveNdi({ stats: chk.checked });
-    panel.hidden = !chk.checked;
-    if (chk.checked) renderStats();
-  });
-
-  const rows = new Map();
-
-  function renderStats() {
-    const now = Date.now();
-    for (const [k, v] of rows) if (now - v.at > 3000) rows.delete(k);
-
-    panel.replaceChildren();
-    if (!rows.size) {
-      panel.append(
-        el("small", {
-          class: "muted",
-          text: "Waiting for data. Stats appear while an NDI input is on screen.",
-        }),
-      );
-      return;
-    }
-
-    for (const { s } of rows.values()) {
-      const color = LEVEL_COLOR[s.level] || LEVEL_COLOR.ok;
-      panel.append(
-        el(
-          "div",
-          {
-            style: `margin:6px 0;padding:6px 8px;border-left:3px solid ${color}`,
-          },
-          el("div", {
-            style: "font-weight:600",
-            text: `${s.source}  ·  ${LEVEL_LABEL[s.level] || ""}`,
-          }),
-          el("div", {
-            text:
-              `Source ${s.srcW}×${s.srcH} @ ${num(s.srcFps, 2)} fps  ·  ` +
-              `Output ${num(s.outFps)} fps (target ${num(s.targetFps, 2)})`,
-          }),
-          el("div", {
-            text:
-              `Encode ${num(s.encodeMs)} ms of ${num(s.budgetMs)} ms budget  ·  ` +
-              `Dropped ${s.dropped}/s  ·  ${num(s.mbit)} Mbit/s  ·  ` +
-              `${s.fullBandwidth ? "full" : "low"} bandwidth`,
-          }),
-          el("div", { class: "muted", text: hintText(s) }),
-        ),
-      );
-    }
-  }
-
-  await listen("ndi-stats", (e) => {
-    rows.set(e.payload.source, { s: e.payload, at: Date.now() });
-    if (dlg.open && !panel.hidden) renderStats();
-  });
-
-  setInterval(() => {
-    if (dlg.open && !panel.hidden) renderStats();
-  }, 1000);
 }
+
+initNdi();
 
 initNdi();
 

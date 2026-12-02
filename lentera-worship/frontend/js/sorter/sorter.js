@@ -232,8 +232,6 @@ export function applySlides(slides, warnings, bundleName) {
   state.liveIndex = -1;
   state.selectedLayer = -1;
   cancelScheduledEmit();
-
-  $("slide-count").textContent = `(${state.slides.length})`;
   renderWarnings(warnings || []);
 
   grid.replaceChildren();
