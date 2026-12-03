@@ -12,11 +12,13 @@ import {
   fieldTip,
   getUnit,
   setUnit,
+  ALPHA_OPTS,
 } from "./fields.js";
 import { ed, L, q, onEd, fireEd } from "./session.js";
 import { renderOverlay, renderPreview, updateGeometry } from "./canvas.js";
 import { push } from "./history.js";
 import { round } from "../core/utils.js";
+import { styleBar, hasStyle } from "./stylesync.js";
 
 const closedSecs = new Set(); // bagian yang sedang dilipat; diingat antar render
 
@@ -52,6 +54,8 @@ export function syncField(path, value) {
   const t = q(`.ed-f[data-path="${path}"] textarea`);
   if (t && document.activeElement !== t) t.value = value ?? "";
 }
+
+const STYLE_GROUPS = new Set(["Transform", "Media"]);
 
 function fieldRow(f, l) {
   if (f.t === "line") {
@@ -102,6 +106,24 @@ function fieldRow(f, l) {
 
   if (f.tip) row.title = f.tip;
   row.appendChild(el("span", "ed-fl", f.label));
+
+  if (f.t === "alpha") {
+    const sel = el("select");
+    for (const [val, name] of ALPHA_OPTS) {
+      const o = el("option", null, name);
+      o.value = val;
+      sel.appendChild(o);
+    }
+    sel.value = l.alpha_mode == null ? "" : String(l.alpha_mode);
+    sel.addEventListener("change", () => {
+      l.alpha_mode = sel.value === "" ? null : Number(sel.value);
+      fireEd("changed");
+      renderPreview();
+      push();
+    });
+    row.appendChild(sel);
+    return row;
+  }
 
   // pilihan satuan
   if (f.t === "unit") {
@@ -330,6 +352,7 @@ export function renderFields() {
   if (!l) return;
   let grp = null;
   let grid = null;
+  const secs = new Map();
   for (const f of FIELDS) {
     if (f.when && !f.when(l)) continue;
     if (f.grp !== grp) {
@@ -343,8 +366,12 @@ export function renderFields() {
       grid = el("div", "ed-grid");
       d.append(el("summary", null, g), grid);
       box.appendChild(d);
+      secs.set(g, d);
     }
     grid.appendChild(fieldRow(f, l));
+  }
+  for (const [g, d] of secs) {
+    if (hasStyle(g, l)) d.appendChild(styleBar(g));
   }
 }
 

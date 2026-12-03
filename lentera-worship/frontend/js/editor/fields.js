@@ -4,6 +4,14 @@ import { baseName } from "../core/utils.js";
 
 const SR = window.SlideRenderer;
 
+export const ALPHA_OPTS = [
+  ["", "Normal video (no alpha)"],
+  ["0", "Straight"],
+  ["1", "Premultiplied"],
+  ["2", "No alpha"],
+  ["3", "Alpha matte"],
+];
+
 export const FONTS = [
   ["Arial, sans-serif", "Arial"],
   ["'Segoe UI', sans-serif", "Segoe UI"],
@@ -367,6 +375,15 @@ export const FIELDS = [
       ["SCALE_BEHAVIOR_FILL", "Fill"],
       ["SCALE_BEHAVIOR_FIT", "Fit"],
     ],
+  },
+  {
+    grp: "Media",
+    path: "alpha_mode",
+    label: "Alpha",
+    tip: "Transparency",
+    t: "alpha",
+    span: 2,
+    when: isVideo,
   },
   { grp: "Media", path: "looped", label: "Loop", t: "tog", when: isVideo },
   { grp: "Media", path: "muted", label: "Mute", t: "tog", when: isVideo },
