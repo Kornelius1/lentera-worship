@@ -74,7 +74,6 @@ export function syncSettings() {
   syncEye();
 }
 
-// ---------- sinkronisasi dari background-state ----------
 export function syncPanel(bg) {
   ps.cur = bg || null;
   const isMedia = !!bg && bg.kind !== "color";
@@ -85,36 +84,4 @@ export function syncPanel(bg) {
     );
   refreshArea();
   syncSettings();
-}
-
-// ---------- zoom thumbnail ----------
-export function initBgZoom() {
-  const grid = $("bg-grid");
-  const range = $("bg-zoom");
-  const out = $("bg-zoom-out");
-  const inn = $("bg-zoom-in");
-  if (!grid || !range) return;
-  const STEP = 20;
-
-  const apply = () => {
-    const min = Number(range.min),
-      max = Number(range.max),
-      v = Number(range.value);
-    range.style.setProperty("--fill", ((v - min) / (max - min)) * 100 + "%");
-    grid.style.setProperty("--bgt", `${v}px`);
-    out.disabled = v <= min;
-    inn.disabled = v >= max;
-  };
-  const nudge = (d) => {
-    range.value = Math.min(
-      Number(range.max),
-      Math.max(Number(range.min), Number(range.value) + d),
-    );
-    apply();
-  };
-
-  range.addEventListener("input", apply);
-  out.addEventListener("click", () => nudge(-STEP));
-  inn.addEventListener("click", () => nudge(STEP));
-  apply();
 }
