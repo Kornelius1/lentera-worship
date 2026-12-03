@@ -5,7 +5,7 @@ import { importFile } from "../sorter/bundle-import.js";
 import { resetConfirmations } from "../ui/confirm.js";
 import { openAbout } from "./about.js";
 import { openSettings } from "./settings.js";
-import { resetSizes } from "../ui/resizer.js";
+import { resetSizes, togglePanel, isPanelHidden } from "../ui/resizer.js";
 import { openLibraryFind, deleteActiveSlide } from "../library/library.js";
 import {
   newWindow,
@@ -34,12 +34,6 @@ const openUrl = (url) => async () => {
   }
 };
 
-function togglePane(id, cls) {
-  const el = $(id);
-  el.hidden = !el.hidden;
-  if (cls) $("workspace").classList.toggle(cls, el.hidden);
-}
-
 // Theme
 const THEME_KEY = "pc.theme";
 function setTheme(t) {
@@ -60,20 +54,15 @@ const pressed = (id) => () => $(id).getAttribute("aria-pressed") === "true";
 const press = (id) => () => $(id).click(); // reuse the existing button, so logic isn't duplicated
 
 function resetLayout() {
-  // 1. tampilkan semua panel
-  for (const id of ["library", "props", "media-panel", "msg-panel", "toolbar"])
-    $(id).hidden = false;
-  $("workspace").classList.remove("no-lib", "no-props");
-
-  // 2. kembalikan ukuran panel
+  $("toolbar").hidden = false;
   resetSizes();
 
-  // 3. kembalikan slider zoom (default dari HTML)
   for (const [id, val] of [
     ["zoom", 200],
     ["bg-zoom", 160],
   ]) {
-    const el = $(id);
+    const el = document.getElementById(id);
+    if (!el) continue;
     el.value = val;
     el.dispatchEvent(new Event("input", { bubbles: true }));
     el.dispatchEvent(new Event("change", { bubbles: true }));
@@ -140,26 +129,38 @@ const MENUS = [
   {
     label: "View",
     items: [
-      // {
-      //   label: "Media Library",
-      //   checked: visible("library"),
-      //   run: () => togglePane("library", "no-lib"),
-      // },
-      // {
-      //   label: "Properties Panel",
-      //   checked: visible("props"),
-      //   run: () => togglePane("props", "no-props"),
-      // },
-      // {
-      //   label: "Background Panel",
-      //   checked: visible("media-panel"),
-      //   run: toggleHidden("media-panel"),
-      // },
-      // {
-      //   label: "Message Panel",
-      //   checked: visible("msg-panel"),
-      //   run: toggleHidden("msg-panel"),
-      // },
+      {
+        label: "Foreground Library",
+        checked: () => !isPanelHidden("library"),
+        run: () => togglePanel("library"),
+      },
+      {
+        label: "Slide Foreground",
+        checked: () => !isPanelHidden("sorter"),
+        run: () => togglePanel("sorter"),
+      },
+      {
+        label: "Properties",
+        checked: () => !isPanelHidden("props"),
+        run: () => togglePanel("props"),
+      },
+      { sep: true },
+      {
+        label: "Background Library",
+        checked: () => !isPanelHidden("bg-explorer"),
+        run: () => togglePanel("bg-explorer"),
+      },
+      {
+        label: "Slide Background",
+        checked: () => !isPanelHidden("bg-detail"),
+        run: () => togglePanel("bg-detail"),
+      },
+      {
+        label: "Message",
+        checked: () => !isPanelHidden("msg-panel"),
+        run: () => togglePanel("msg-panel"),
+      },
+      { sep: true },
       {
         label: "Bible & Transitions Bar",
         checked: visible("toolbar"),
