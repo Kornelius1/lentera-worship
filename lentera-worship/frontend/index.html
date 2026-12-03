@@ -13,6 +13,7 @@
     <link rel="stylesheet" href="css/song.css" />
     <link rel="stylesheet" href="css/settings.css" />
     <link rel="stylesheet" href="css/formatting.css" />
+    <link rel="stylesheet" href="css/layout.css" />
   </head>
 
   <body>
@@ -21,6 +22,62 @@
         <img id="app-logo" src="icons/app.png" alt="" data-tauri-drag-region />
         <nav id="menubar"></nav>
         <div id="tb-drag" data-tauri-drag-region></div>
+        <div id="tb-grp-panels">
+          <button
+            class="tb"
+            data-panel-toggle="library"
+            aria-pressed="true"
+            title="Foreground library"
+            aria-label="Foreground library"
+          >
+            <i class="fa-solid fa-folder-open"></i>
+          </button>
+          <button
+            class="tb"
+            data-panel-toggle="sorter"
+            aria-pressed="true"
+            title="Slide Foreground"
+            aria-label="Slide Foreground"
+          >
+            <i class="fa-solid fa-images"></i>
+          </button>
+          <button
+            class="tb"
+            data-panel-toggle="props"
+            aria-pressed="true"
+            title="Properties and preview"
+            aria-label="Properties and preview"
+          >
+            <i class="fa-solid fa-sliders"></i>
+          </button>
+          <button
+            class="tb"
+            data-panel-toggle="bg-explorer"
+            aria-pressed="true"
+            title="Background library"
+            aria-label="Background library"
+          >
+            <i class="fa-regular fa-folder-open"></i>
+          </button>
+          <button
+            class="tb"
+            data-panel-toggle="bg-detail"
+            aria-pressed="true"
+            title="Slide Background"
+            aria-label="Slide Background"
+          >
+            <i class="fa-regular fa-images"></i>
+          </button>
+          <button
+            class="tb"
+            data-panel-toggle="msg-panel"
+            aria-pressed="true"
+            title="Message"
+            aria-label="Message"
+          >
+            <i class="fa-solid fa-message"></i>
+          </button>
+        </div>
         <div id="win-ctl">
           <button id="win-min" aria-label="Minimize">
             <svg viewBox="0 0 10 10"><path d="M0 5h10" /></svg>
@@ -603,7 +660,12 @@
               >
                 <i class="fa-solid fa-table-cells-large"></i>
               </button>
-              <div class="ex-menu view-menu" id="bg-view-menu" role="menu" hidden>
+              <div
+                class="ex-menu view-menu"
+                id="bg-view-menu"
+                role="menu"
+                hidden
+              >
                 <button class="ex-menu-i" role="menuitemradio" data-view="xl">
                   <span class="ex-menu-dot"></span>Extra large icons
                 </button>
