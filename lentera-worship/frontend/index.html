@@ -175,50 +175,53 @@
               <i class="fa-solid fa-display"></i>
             </button>
             <span class="pane-sep"></span>
-            <div class="zoom-ctl">
-              <span class="zoom-lbl">Slide Size</span>
+            <div class="view-ctl">
               <button
-                class="zoom-btn"
-                id="zoom-out"
-                title="Zoom out"
-                aria-label="Zoom out"
+                class="ex-act"
+                id="view-btn"
+                title="View"
+                aria-label="View"
+                aria-haspopup="menu"
               >
-                <svg
-                  viewBox="0 0 16 16"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.4"
-                  stroke-linecap="round"
-                  aria-hidden="true"
-                >
-                  <path d="M3.5 8h9" />
-                </svg>
+                <i class="fa-solid fa-table-cells-large"></i>
               </button>
-              <input
-                type="range"
-                id="zoom"
-                min="120"
-                max="380"
-                value="200"
-                aria-label="Thumbnail size"
-              />
-              <button
-                class="zoom-btn"
-                id="zoom-in"
-                title="Zoom in"
-                aria-label="Zoom in"
-              >
-                <svg
-                  viewBox="0 0 16 16"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.4"
-                  stroke-linecap="round"
-                  aria-hidden="true"
+              <div class="ex-menu view-menu" id="view-menu" role="menu" hidden>
+                <button class="ex-menu-i" role="menuitemradio" data-view="xl">
+                  <span class="ex-menu-dot"></span>Extra large icons
+                </button>
+                <button
+                  class="ex-menu-i"
+                  role="menuitemradio"
+                  data-view="large"
                 >
-                  <path d="M3.5 8h9M8 3.5v9" />
-                </svg>
-              </button>
+                  <span class="ex-menu-dot"></span>Large icons
+                </button>
+                <button
+                  class="ex-menu-i"
+                  role="menuitemradio"
+                  data-view="medium"
+                >
+                  <span class="ex-menu-dot"></span>Medium icons
+                </button>
+                <button
+                  class="ex-menu-i"
+                  role="menuitemradio"
+                  data-view="small"
+                >
+                  <span class="ex-menu-dot"></span>Small icons
+                </button>
+                <div class="ex-menu-sep" role="separator"></div>
+                <button class="ex-menu-i" role="menuitemradio" data-view="list">
+                  <span class="ex-menu-dot"></span>List
+                </button>
+                <button
+                  class="ex-menu-i"
+                  role="menuitemradio"
+                  data-view="tiles"
+                >
+                  <span class="ex-menu-dot"></span>Tiles
+                </button>
+              </div>
             </div>
           </div>
           <div id="warn-slot"></div>
@@ -590,50 +593,53 @@
               </svg>
             </button>
             <span class="pane-sep"></span>
-            <div class="zoom-ctl">
-              <span class="zoom-lbl">Slide Size</span>
+            <div class="view-ctl">
               <button
-                class="zoom-btn"
-                id="bg-zoom-out"
-                title="Zoom out"
-                aria-label="Zoom out"
+                class="ex-act"
+                id="bg-view-btn"
+                title="View"
+                aria-label="View"
+                aria-haspopup="menu"
               >
-                <svg
-                  viewBox="0 0 16 16"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.4"
-                  stroke-linecap="round"
-                  aria-hidden="true"
-                >
-                  <path d="M3.5 8h9" />
-                </svg>
+                <i class="fa-solid fa-table-cells-large"></i>
               </button>
-              <input
-                type="range"
-                id="bg-zoom"
-                min="100"
-                max="300"
-                value="160"
-                aria-label="Background thumbnail size"
-              />
-              <button
-                class="zoom-btn"
-                id="bg-zoom-in"
-                title="Zoom in"
-                aria-label="Zoom in"
-              >
-                <svg
-                  viewBox="0 0 16 16"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.4"
-                  stroke-linecap="round"
-                  aria-hidden="true"
+              <div class="ex-menu view-menu" id="bg-view-menu" role="menu" hidden>
+                <button class="ex-menu-i" role="menuitemradio" data-view="xl">
+                  <span class="ex-menu-dot"></span>Extra large icons
+                </button>
+                <button
+                  class="ex-menu-i"
+                  role="menuitemradio"
+                  data-view="large"
                 >
-                  <path d="M3.5 8h9M8 3.5v9" />
-                </svg>
-              </button>
+                  <span class="ex-menu-dot"></span>Large icons
+                </button>
+                <button
+                  class="ex-menu-i"
+                  role="menuitemradio"
+                  data-view="medium"
+                >
+                  <span class="ex-menu-dot"></span>Medium icons
+                </button>
+                <button
+                  class="ex-menu-i"
+                  role="menuitemradio"
+                  data-view="small"
+                >
+                  <span class="ex-menu-dot"></span>Small icons
+                </button>
+                <div class="ex-menu-sep" role="separator"></div>
+                <button class="ex-menu-i" role="menuitemradio" data-view="list">
+                  <span class="ex-menu-dot"></span>List
+                </button>
+                <button
+                  class="ex-menu-i"
+                  role="menuitemradio"
+                  data-view="tiles"
+                >
+                  <span class="ex-menu-dot"></span>Tiles
+                </button>
+              </div>
             </div>
           </div>
           <div id="bg-slides" tabindex="0">

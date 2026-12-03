@@ -8,20 +8,20 @@ import {
 } from "../../shared/background-state.js";
 import * as G from "../library/groups.js";
 import { ps } from "./bg-shared.js";
-import {
-  applyTile,
-  refreshArea,
-  syncEye,
-  syncSettings,
-  initBgZoom,
-} from "./bg-view.js";
 import { air } from "./bg-actions.js";
 import { initDropzone } from "./bg-dropzone.js";
 import { initBgKeys } from "./bg-keys.js";
 import { initBgMenu } from "./bg-menu.js";
 import { initGridNav } from "../ui/grid-nav.js";
+import {
+  applyTile,
+  refreshArea,
+  syncEye,
+  syncSettings,
+  syncPanel,
+} from "./bg-view.js";
+import { initViewMenu } from "../ui/view-menu.js";
 
-// Kompatibilitas: library.js dan background-state.js masih mengimpor dari file ini.
 export { pick } from "./bg-actions.js";
 export { syncPanel } from "./bg-view.js";
 
@@ -62,6 +62,13 @@ export function initBackgroundPanel() {
   });
 
   initBgMenu();
-  initBgZoom();
+  initViewMenu({
+    btn: $("bg-view-btn"),
+    menu: $("bg-view-menu"),
+    grid: $("bg-grid"),
+    key: "view.bg",
+    cssVar: "--bgt",
+    sizes: { xl: 300, large: 220, medium: 160, small: 100 },
+  });
   refresh();
 }
