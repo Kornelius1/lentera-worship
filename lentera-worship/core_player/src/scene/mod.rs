@@ -289,27 +289,14 @@ impl Scene {
         self.cur.advance(gpu, now);
         self.perf.record("fg_cur", t.elapsed());
 
-        if let Some(o) = self.old.as_mut() {
-            let t = Instant::now();
-            o.st.advance(gpu, now);
-            self.perf.record("fg_old", t.elapsed());
-        }
-
         if let Some(m) = self.bg_media.as_mut() {
             let t = Instant::now();
             m.advance(gpu, now);
             self.perf.record("bg_cur", t.elapsed());
         }
 
-        if let Some(o) = self.bg_old.as_mut() {
-            if let Some(m) = o.media.as_mut() {
-                let t = Instant::now();
-                m.advance(gpu, now);
-                self.perf.record("bg_old", t.elapsed());
-            }
-        }
-
         let fg_ready = self.cur.ready();
+        
         if let Some(o) = self.old.as_mut() {
             if o.start.is_none() {
                 if fg_ready {
