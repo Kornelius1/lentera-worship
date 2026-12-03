@@ -91,7 +91,11 @@ body {
 }
 .dd-item .chk {
   position: absolute;
-  left: 10px;
+  left: 12px;
+  font-size: 8px;
+  line-height: 1;
+  top: 50%;
+  transform: translateY(-50%);
 }
 .dd-key {
   color: #999;

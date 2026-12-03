@@ -251,7 +251,41 @@ body.lw-drag-v video {
   font-size: 11px;
 }
 
-#workspace,
-#media-panel {
-  contain: layout;
+.pane-title .view-ctl {
+  flex: none;
+}
+
+.pane-title .clear-btn,
+.pane-title .pane-sep {
+  flex: none;
+}
+
+.ex-menu {
+  border-radius: 2px;
+}
+
+.ex-menu-i {
+  border-radius: 2px;
+}
+
+select,
+#msg-body button,
+#msg-body textarea,
+#msg-body input[type="number"],
+.in-list-wrap,
+.grp,
+.in-tabs,
+.in-tabs button,
+.seg,
+.seg button,
+.cf-btn,
+.f input[type="number"],
+.tg,
+.pv-btn,
+.lib-btns button {
+  border-radius: 2px;
+}
+
+#inputs-dlg :is(input[type="text"], input[type="number"], input:not([type])) {
+  border-radius: 2px;
 }
