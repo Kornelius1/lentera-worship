@@ -54,7 +54,7 @@ httpmock = "0.7"
 winreg = "0.52"
 
 [profile.dev]
-opt-level = 3
+opt-level = 2
 debug-assertions = true
 overflow-checks = false
 
