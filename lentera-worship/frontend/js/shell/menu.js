@@ -248,7 +248,7 @@ function fillItems(parent, items) {
 
     const chk = document.createElement("span");
     chk.className = "chk";
-    chk.textContent = it.checked && it.checked() ? "✓" : "";
+    chk.textContent = it.checked && it.checked() ? "●" : "";
     const lab = document.createElement("span");
     lab.textContent = it.label;
     const key = document.createElement("span");

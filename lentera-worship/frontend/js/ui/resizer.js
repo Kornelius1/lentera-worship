@@ -1,10 +1,9 @@
 const KEY = "pc.layout.v2";
 const DEF = { libW: 240, propsW: 300, bgW: 240, msgW: 300, bottomH: 220 };
-const MIN = { libW: 140, propsW: 200, bgW: 140, msgW: 200, bottomH: 120 };
+const MIN = { libW: 160, propsW: 200, bgW: 150, msgW: 200, bottomH: 120 };
 const SPLIT = 6;
 const CENTER_MIN = 240;
 const APP_MIN = 220;
-const SNAP = 40;
 
 const ROWS = [
   {
