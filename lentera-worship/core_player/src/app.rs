@@ -58,6 +58,8 @@ pub struct App {
     proxy: EventLoopProxy<Command>,
     bg_seq: u64,
     bg_pending: Option<Background>,
+    bg_loading: bool,
+    bg_asked: Instant,
 }
 
 impl App {
@@ -82,6 +84,8 @@ impl App {
             proxy,
             bg_seq: 0,
             bg_pending: None,
+            bg_loading: false,
+            bg_asked: Instant::now(),
         }
     }
 
@@ -310,25 +314,33 @@ impl App {
             self.apply_background(Some(b), None);
             return;
         }
-        let gif = b.src.to_ascii_lowercase().ends_with(".gif");
-        let as_clip = match b.kind.as_str() {
-            "video" => true,
-            "image" => gif,
+        match b.kind.as_str() {
+            "video" | "image" => {
+                self.bg_asked = Instant::now();
+                self.bg_pending = Some(b);
+                if !self.bg_loading {
+                    self.start_bg_load();
+                }
+            }
             "input" => {
-                self.bg_seq += 1;
                 self.bg_pending = None;
                 self.apply_background(Some(b), None);
-                return;
             }
             other => {
                 self.bg_pending = None;
                 println!("info: latar {other} belum didukung");
-                return;
             }
+        }
+    }
+
+    fn start_bg_load(&mut self) {
+        let Some(b) = self.bg_pending.as_ref() else {
+            return;
         };
+        let as_clip = b.kind == "video" || b.src.to_ascii_lowercase().ends_with(".gif");
         let seq = self.bg_seq;
         let path = b.src.clone();
-        self.bg_pending = Some(b);
+        self.bg_loading = true;
         let proxy = self.proxy.clone();
         std::thread::spawn(move || {
             let t0 = Instant::now();
@@ -337,7 +349,11 @@ impl App {
             } else {
                 assets::load_image(&path)
             };
-            println!("info: latar dimuat {} ms", t0.elapsed().as_millis());
+            println!(
+                "info: latar dimuat {} ms ({})",
+                t0.elapsed().as_millis(),
+                path
+            );
             let _ = proxy.send_event(Command::BgReady { seq, result });
         });
     }
@@ -370,14 +386,22 @@ impl ApplicationHandler<Command> for App {
         match cmd {
             Command::Proto(c) => self.handle(event_loop, c),
             Command::BgReady { seq, result } => {
+                self.bg_loading = false;
                 if seq != self.bg_seq {
+                    self.start_bg_load();
                     return;
                 }
                 let Some(b) = self.bg_pending.take() else {
                     return;
                 };
                 match result {
-                    Ok(asset) => self.apply_background(Some(b), Some(asset)),
+                    Ok(asset) => {
+                        println!(
+                            "info: latar siap {} ms sejak diminta",
+                            self.bg_asked.elapsed().as_millis()
+                        );
+                        self.apply_background(Some(b), Some(asset));
+                    }
                     Err(e) => println!("error: {e}"),
                 }
                 if let Some(p) = self.preview.as_mut() {
