@@ -127,6 +127,7 @@ function layerEl(l) {
     if (!l.src) return null;
     if (l.kind === "video" && l.alpha_mode != null) {
       el.append(alphaFrameEl(l));
+      if (Number(l.alpha_mode) === 2) el.style.background = "#000";
     } else {
       el.append(
         mediaEl(l.kind, l.src, {
