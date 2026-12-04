@@ -387,7 +387,7 @@
     });
     return el;
   }
-  
+
   function layerElement(layer, preview) {
     const wrap = document.createElement("div");
     applyLayerBox(wrap, layer);
@@ -395,14 +395,16 @@
 
     switch (layer.kind) {
       case "video":
-      case "image":
+      case "image": {
         if (!layer.src) return null;
         if (layer.kind === "video" && layer.alpha_mode != null) {
           wrap.appendChild(alphaElement(layer, preview));
+          if (Number(layer.alpha_mode) === 2) wrap.style.background = "#000";
           break;
         }
         wrap.appendChild(mediaElement(layer, preview));
         break;
+      }
       case "input":
         wrap.appendChild(inputElement(layer, preview));
         break;

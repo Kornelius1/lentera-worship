@@ -5,11 +5,10 @@ import { baseName } from "../core/utils.js";
 const SR = window.SlideRenderer;
 
 export const ALPHA_OPTS = [
-  ["", "Normal video (no alpha)"],
+  ["", "Auto (.mov = Straight)"],
   ["0", "Straight"],
   ["1", "Premultiplied"],
   ["2", "No alpha"],
-  ["3", "Alpha matte"],
 ];
 
 export const FONTS = [

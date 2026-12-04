@@ -30,7 +30,9 @@ export function toPayload(slide) {
         l.kind === "video" &&
         typeof l.path === "string" &&
         /\.mov$/i.test(l.path);
-      const alpha_mode = l.alpha_mode == null && isMov ? 0 : l.alpha_mode;
+      let alpha_mode = l.alpha_mode == null && isMov ? 0 : l.alpha_mode;
+      if (alpha_mode > 2) alpha_mode = 0;
+      else if (alpha_mode == null && isMov) alpha_mode = 0;
       return { ...l, src, alpha_mode };
     });
   const firstMedia = layers.find((l) => l.src);

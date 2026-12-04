@@ -107,15 +107,14 @@ pub(crate) fn prepare_layer(
         "color" | "text" => None,
         "video" if layer.alpha_mode.is_none() => prepare_plain(gpu, layer, plain, reuse_plain),
         "video" => {
-            let mode = match layer.alpha_mode {
-                Some(m) if m <= 1 => m,
-                _ => return None,
-            };
+            if !matches!(layer.alpha_mode, Some(m) if m <= 2) {
+                return None;
+            }
             if layer.status.as_deref() != Some("OK") {
                 return None;
             }
             let path = layer.path.as_ref()?;
-            let base = format!("{path}|{mode}");
+            let base = format!("{path}");
             let mut key = base.clone();
             let mut n = 0;
             while pool.contains_key(&key) {

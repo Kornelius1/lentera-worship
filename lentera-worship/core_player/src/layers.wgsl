@@ -58,11 +58,18 @@ fn video_tap(uv: vec2<f32>) -> vec4<f32> {
         vec3<f32>(0.0),
         vec3<f32>(1.0),
     );
+
+    let valid = select(0.0, 1.0, yr > 0.0);
     var pm = rgb * a;
-    if (u32(draw.extra.y) == 1u) {
+    var oa = a;
+    let m = u32(draw.extra.y);
+    if (m == 1u) {
         pm = rgb;
+    } else if (m == 2u) {
+        pm = rgb;
+        oa = 1.0;
     }
-    return vec4<f32>(pm, a);
+    return vec4<f32>(pm * valid, oa * valid);
 }
 
 @fragment
