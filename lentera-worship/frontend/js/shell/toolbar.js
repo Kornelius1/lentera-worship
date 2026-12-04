@@ -2,7 +2,7 @@ import { $ } from "../core/utils.js";
 import { state } from "../core/state.js";
 import { showSlide, toggleBlank } from "../sorter/fg-slides.js";
 import { importFile } from "../sorter/fg-slides-import.js";
-import { closeMenus } from "./menu.js";
+import { closeMenus } from "./menu.js"; 
 import { openBible } from "../bible/bible.js";
 
 export function initToolbar() {
