@@ -23,6 +23,9 @@ export function initViewMenu({
     try {
       localStorage.setItem(key, view);
     } catch {}
+    requestAnimationFrame(() =>
+      grid.dispatchEvent(new CustomEvent("view:changed", { bubbles: true })),
+    );
   };
 
   const close = () => {

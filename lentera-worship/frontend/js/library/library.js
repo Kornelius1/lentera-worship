@@ -110,6 +110,20 @@ async function withSyncAsync(fn) {
   }
 }
 
+let writeQ = Promise.resolve();
+let pendingWrites = 0;
+
+function queueWrite(fn) {
+  pendingWrites++;
+  syncing = true;
+  writeQ = writeQ
+    .then(fn)
+    .catch(console.error)
+    .finally(() => {
+      if (--pendingWrites === 0) syncing = false;
+    });
+}
+
 export async function deleteActiveSlide() {
   const i = state.activeIndex;
   const s = state.slides[i];
@@ -375,7 +389,7 @@ export function initLibrary() {
       .filter((l) => l.kind === "text" && l.text)
       .map((l) => l.text)
       .join("\n");
-    withSyncAsync(() => lib.updateItem(gid, itemId, { slide: next }));
+    queueWrite(() => lib.updateItem(gid, itemId, { slide: next }));
   });
   $("slide-grid").addEventListener("keydown", (e) => {
     if (e.key === "Delete") {
