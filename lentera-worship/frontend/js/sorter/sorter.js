@@ -295,4 +295,7 @@ export function initSorter() {
       emit("slide:shown", true);
     }
   });
+  grid.addEventListener("view:changed", () => {
+    state.slides.forEach((_, i) => renderThumb(i));
+  });
 }

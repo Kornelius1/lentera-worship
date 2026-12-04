@@ -572,3 +572,47 @@ body.ex-dragging * {
 .card.live .thumb {
   box-shadow: 0 0 0 2px #ff3b30;
 }
+
+#bg-grid[data-view="list"] {
+  grid-template-columns: 1fr;
+  gap: 4px;
+}
+#bg-grid[data-view="list"] .bgt {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+}
+#bg-grid[data-view="list"] .bgt-thumb {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+}
+#bg-grid[data-view="list"] .bgt-cap {
+  margin-top: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#bg-grid[data-view="tiles"] {
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+}
+#bg-grid[data-view="tiles"] .bgt {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+}
+#bg-grid[data-view="tiles"] .bgt-thumb {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+}
+#bg-grid[data-view="tiles"] .bgt-cap {
+  margin-top: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
