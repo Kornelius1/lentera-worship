@@ -1,10 +1,10 @@
 import { state as S } from "../core/state.js";
 import { on } from "../core/bus.js";
-import { MEDIA_FILTER, kindOf } from "./media.js";
+import { MEDIA_FILTER, kindOf } from "./media-kinds.js";
 import { itemName } from "../core/store.js";
 import { createTree } from "../ui/tree.js";
-import { previewTile, air } from "../background/bg-actions.js";
-import * as G from "./groups.js";
+import { previewTile, air } from "../background/bg-slides-actions.js";
+import * as G from "./bg-lib-store.js";
 
 export function initExplorer() {
   const tree = createTree({

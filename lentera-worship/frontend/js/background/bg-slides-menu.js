@@ -1,9 +1,9 @@
 // Menu klik kanan (tile dan area kosong) + color picker.
 import { $ } from "../core/utils.js";
 import { showPopup } from "../ui/tree.js";
-import * as G from "../library/groups.js";
-import { chooseFiles } from "./bg-dropzone.js";
-import { selectTile, editItem } from "./bg-actions.js";
+import * as G from "../library/bg-lib-store.js";
+import { chooseFiles } from "./bg-slides-dropzone.js";
+import { selectTile, editItem } from "./bg-slides-actions.js";
 
 let colorTarget = null; // item whose color is being edited; null = add a new color
 

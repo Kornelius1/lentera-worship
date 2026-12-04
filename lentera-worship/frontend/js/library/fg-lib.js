@@ -1,11 +1,11 @@
 import { state } from "../core/state.js";
 import { emit, on } from "../core/bus.js";
 import { $, setStatus } from "../core/utils.js";
-import { LIB_FILTER, libKindOf } from "./media.js";
+import { LIB_FILTER, libKindOf } from "./media-kinds.js";
 import { createTree } from "../ui/tree.js";
-import { pick } from "../background/background-panel.js";
-import { showGroupSlides, showSlide, initBlankDeck } from "../sorter/sorter.js";
-import { resolveTag } from "./tags.js";
+import { pick } from "../background/bg-slides.js";
+import { showGroupSlides, showSlide, initBlankDeck } from "../sorter/fg-slides.js";
+import { resolveTag } from "./fg-tag-presets.js";
 import { itemName } from "../core/store.js";
 import { createRemoteStore } from "../core/remote-store.js";
 

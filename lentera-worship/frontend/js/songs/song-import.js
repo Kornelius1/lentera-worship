@@ -1,6 +1,6 @@
 // Stage 2: import song files (OpenLyrics XML, OpenSong, plain text).
 import { setStatus } from "../core/utils.js";
-import { lib } from "../library/library.js";
+import { lib } from "../library/fg-lib.js";
 import { splitLyrics, normalizeNames, addSongParts } from "./songs.js";
 
 const ALLOWED_EXT = new Set(["xml", "txt"]); // OpenLyrics/OpenSong = .xml, plain text = .txt

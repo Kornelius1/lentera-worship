@@ -3,7 +3,7 @@ import { $, clamp, round } from "../core/utils.js";
 import { state, curLayer } from "../core/state.js";
 import { on } from "../core/events.js";
 import { scheduleEmit } from "../stage/audience.js";
-import { renderThumb, refreshThumbBackgrounds } from "../sorter/sorter.js";
+import { renderThumb, refreshThumbBackgrounds } from "../sorter/fg-slides.js";
 import { renderPreviewSoon } from "../stage/preview.js";
 
 function alignLayer(l, how) {

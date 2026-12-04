@@ -1,12 +1,12 @@
 import { $, setStatus } from "../core/utils.js";
 import { state } from "../core/state.js";
-import { refreshThumbBackgrounds } from "../sorter/sorter.js";
-import { importFile } from "../sorter/bundle-import.js";
+import { refreshThumbBackgrounds } from "../sorter/fg-slides.js";
+import { importFile } from "../sorter/fg-slides-import.js";
 import { resetConfirmations } from "../ui/confirm.js";
 import { openAbout } from "./about.js";
 import { openSettings } from "./settings.js";
 import { resetSizes, togglePanel, isPanelHidden } from "../ui/resizer.js";
-import { openLibraryFind, deleteActiveSlide } from "../library/library.js";
+import { openLibraryFind, deleteActiveSlide } from "../library/fg-lib.js";
 import {
   newWindow,
   saveSession,
@@ -19,7 +19,7 @@ import {
   baseName,
   autosaveOn,
   setAutosave,
-} from "../core/session.js";
+} from "../core/file-session.js";
 
 const win = window.__TAURI__.window.getCurrentWindow();
 

@@ -1,7 +1,7 @@
 import { $ } from "../core/utils.js";
-import * as G from "../library/groups.js";
+import * as G from "../library/bg-lib-store.js";
 import { askConfirm } from "../ui/confirm.js";
-import { label } from "./bg-shared.js";
+import { label } from "./bg-slides-shared.js";
 
 export function initBgKeys() {
   $("bg-slides").addEventListener("keydown", (e) => {

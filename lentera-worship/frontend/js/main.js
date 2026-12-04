@@ -13,7 +13,7 @@ import {
   initSorter,
   refreshThumbBackgrounds,
   renderThumb,
-} from "./sorter/sorter.js";
+} from "./sorter/fg-slides.js";
 import {
   initPreview,
   renderPreview,
@@ -25,13 +25,13 @@ import {
   renderLibrary,
   lib,
   refreshGrid,
-} from "./library/library.js";
+} from "./library/fg-lib.js";
 import {
   initBackgroundPanel,
   syncPanel,
-} from "./background/background-panel.js";
-import { loadGroups } from "./library/groups.js";
-import { initExplorer } from "./library/explorer.js";
+} from "./background/bg-slides.js";
+import { loadGroups } from "./library/bg-lib-store.js";
+import { initExplorer } from "./library/bg-lib.js";
 import { syncCamsSoon } from "./stage/cam-usage.js";
 import { on } from "./core/bus.js";
 import { broadcastMessage } from "./stage/message-state.js";
@@ -45,7 +45,7 @@ import "./songs/song-import.js";
 import "./shell/settings.js";
 import { loadOutput, saveOutput } from "../shared/output-state.js";
 import { emitPayload, toPayload } from "./stage/audience.js";
-import { openLaunchFile, initSessionTracking } from "./core/session.js";
+import { openLaunchFile, initSessionTracking } from "./core/file-session.js";
 import { initNativeBridge } from "./stage/native-bridge.js";
 
 const applyOutputRatio = () => {

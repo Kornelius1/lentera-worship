@@ -1,7 +1,7 @@
 import { state } from "../core/state.js";
 import { emit, on } from "../core/bus.js";
 import { showPopup } from "../ui/tree.js";
-import { mergeTags, textOn, resolveTag } from "../library/tags.js";
+import { mergeTags, textOn, resolveTag } from "../library/fg-tag-presets.js";
 import { openEditor } from "../editor/index.js";
 
 export const tagOf = (s) => {
