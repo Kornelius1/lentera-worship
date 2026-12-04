@@ -3,9 +3,9 @@ import {
   setBackground,
   patchBackground,
 } from "../../shared/background-state.js";
-import * as G from "../library/groups.js";
-import { ps, toBg, isLive } from "./bg-shared.js";
-import { refreshArea, syncSettings } from "./bg-view.js";
+import * as G from "../library/bg-lib-store.js";
+import { ps, toBg, isLive } from "./bg-slides-shared.js";
+import { refreshArea, syncSettings } from "./bg-slides-tiles.js";
 import { state } from "../core/state.js";
 import { refreshPreviewBackground } from "../stage/preview.js";
 

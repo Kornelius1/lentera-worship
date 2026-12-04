@@ -1,7 +1,7 @@
 // Stage 1: add a song by pasting lyrics. One song = one group, one verse = one slide.
 import { setStatus } from "../core/utils.js";
-import { lib } from "../library/library.js";
-import { resolveTag } from "../library/tags.js";
+import { lib } from "../library/fg-lib.js";
+import { resolveTag } from "../library/fg-tag-presets.js";
 import { loadOutput } from "../../shared/output-state.js";
 
 const SECTION = /^\s*\[\s*(.+?)\s*\]\s*$/;

@@ -10,9 +10,9 @@ import {
   emitBlank,
   cancelScheduledEmit,
 } from "../stage/audience.js";
-import { createBlankSlide, itemToSlide } from "./slide-model.js";
-import { decorateCard, openTagMenu, initSorterTags } from "./sorter-tags.js";
-import { initSorterNav } from "./sorter-nav.js";
+import { createBlankSlide, itemToSlide } from "./fg-slides-model.js";
+import { decorateCard, openTagMenu, initSorterTags } from "./fg-slides-tags.js";
+import { initSorterNav } from "./fg-slides-view.js";
 import { initGridNav } from "../ui/grid-nav.js";
 import { syncCamsSoon } from "../stage/cam-usage.js";
 import { openEditor } from "../editor/index.js";

@@ -6,12 +6,12 @@ import {
   setBackgroundVisible,
   isBackgroundVisible,
 } from "../../shared/background-state.js";
-import * as G from "../library/groups.js";
-import { ps } from "./bg-shared.js";
-import { air } from "./bg-actions.js";
-import { initDropzone } from "./bg-dropzone.js";
-import { initBgKeys } from "./bg-keys.js";
-import { initBgMenu } from "./bg-menu.js";
+import * as G from "../library/bg-lib-store.js";
+import { ps } from "./bg-slides-shared.js";
+import { air } from "./bg-slides-actions.js";
+import { initDropzone } from "./bg-slides-dropzone.js";
+import { initBgKeys } from "./bg-slides-keys.js";
+import { initBgMenu } from "./bg-slides-menu.js";
 import { initGridNav } from "../ui/grid-nav.js";
 import {
   applyTile,
@@ -19,11 +19,11 @@ import {
   syncEye,
   syncSettings,
   syncPanel,
-} from "./bg-view.js";
+} from "./bg-slides-tiles.js";
 import { initViewMenu } from "../ui/view-menu.js";
 
-export { pick } from "./bg-actions.js";
-export { syncPanel } from "./bg-view.js";
+export { pick } from "./bg-slides-actions.js";
+export { syncPanel } from "./bg-slides-tiles.js";
 
 // ---------- init (panggil SETELAH loadGroups) ----------
 export function initBackgroundPanel() {

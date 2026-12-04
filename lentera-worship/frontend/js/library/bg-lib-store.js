@@ -1,5 +1,5 @@
 import { createStore, uid } from "../core/store.js";
-import { kindOf } from "./media.js";
+import { kindOf } from "./media-kinds.js";
 
 export const store = createStore({
   name: "groups",

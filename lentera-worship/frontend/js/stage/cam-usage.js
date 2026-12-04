@@ -1,8 +1,8 @@
 import { getBackground } from "../../shared/background-state.js";
 import { debounce } from "../core/utils.js";
 import { state } from "../core/state.js";
-import { lib } from "../library/library.js";
-import * as G from "../library/groups.js";
+import { lib } from "../library/fg-lib.js";
+import * as G from "../library/bg-lib-store.js";
 
 const wantedCams = () => {
   const wanted = new Set();

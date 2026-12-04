@@ -2,7 +2,7 @@
 import { $ } from "../core/utils.js";
 import { emit } from "../core/bus.js";
 import { invoke, openDialog } from "../core/tauri.js";
-import { applySlides } from "./sorter.js";
+import { applySlides } from "./fg-slides.js";
 
 function showMessage(text, color) {
   const grid = $("slide-grid");
