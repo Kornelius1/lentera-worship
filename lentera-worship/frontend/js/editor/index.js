@@ -1,10 +1,10 @@
 // Pengendali editor: membuka/menutup, Simpan/Batal, pintasan keyboard, dan merangkai modul lain.
 // Modul UI (canvas, filmstrip, layers, inspector, textedit) tidak saling memanggil;
 // mereka berkabar lewat event di session.js, dan keputusan navigasinya diambil di sini.
-import { setStatus } from "../utils.js";
-import { state } from "../state.js";
-import { emit } from "../bus.js";
-import { askConfirm } from "../confirm.js";
+import { setStatus } from "../core/utils.js";
+import { state } from "../core/state.js";
+import { emit } from "../core/bus.js";
+import { askConfirm } from "../ui/confirm.js";
 import { el } from "./dom.js";
 import { isText } from "./fields.js";
 import { ed, L, q, snapshot, isDirty, onEd } from "./session.js";
@@ -207,7 +207,6 @@ const SKELETON = `
     <button class="ed-btn" data-a="redo" title="Redo (Ctrl+Y)">Redo</button>
     <span class="ed-vr"></span>
     <button class="ed-btn" data-a="bg" aria-pressed="true" title="Show / hide background">Background</button>
-    <span class="ed-vr"></span>
     <button class="ed-btn" data-a="help" title="Keyboard shortcuts (F1)">?</button>
     <span class="ed-vr"></span>
     <button class="ed-btn" data-a="cancel" title="Cancel (Esc)">Cancel</button>

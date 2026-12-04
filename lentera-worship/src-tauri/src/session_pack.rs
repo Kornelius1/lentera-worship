@@ -1,19 +1,17 @@
 use crate::pro_parser::media::safe_relative;
-use serde::{Deserialize};
+use serde::Deserialize;
 use serde_json::Value;
 use std::collections::HashMap;
 use std::fs::{self, File};
 use std::io::{self, Read, Seek, Write};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
-use zip::{CompressionMethod, ZipArchive, ZipWriter};
 use zip::write::SimpleFileOptions;
+use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
 const VERSION: u64 = 2;
 const MAX_ENTRIES: usize = 20_000;
 const MAX_TOTAL: u64 = 20 * 1024 * 1024 * 1024; // 20 GB
-
-
 
 #[derive(Deserialize)]
 pub struct ExportRequest {
@@ -23,7 +21,13 @@ pub struct ExportRequest {
 
 fn safe_name(s: &str) -> String {
     s.chars()
-        .map(|c| if c.is_alphanumeric() || matches!(c, ' ' | '-' | '_' | '.') { c } else { '_' })
+        .map(|c| {
+            if c.is_alphanumeric() || matches!(c, ' ' | '-' | '_' | '.') {
+                c
+            } else {
+                '_'
+            }
+        })
         .collect()
 }
 
@@ -46,19 +50,24 @@ fn walk(v: &mut Value, f: &mut dyn FnMut(&mut String)) {
     }
 }
 
-
 fn e<T: std::fmt::Display>(x: T) -> String {
     x.to_string()
 }
 
-
 fn add_file<W: Write + Seek>(zip: &mut ZipWriter<W>, name: &str, src: &Path) -> Result<(), String> {
     // Media sudah terkompresi: simpan apa adanya. Teks/.pro: deflate.
-    let method = match src.extension().and_then(|x| x.to_str()).map(|x| x.to_ascii_lowercase()).as_deref() {
+    let method = match src
+        .extension()
+        .and_then(|x| x.to_str())
+        .map(|x| x.to_ascii_lowercase())
+        .as_deref()
+    {
         Some("pro") | Some("json") => CompressionMethod::Deflated,
         _ => CompressionMethod::Stored,
     };
-    let opts = SimpleFileOptions::default().compression_method(method).large_file(true);
+    let opts = SimpleFileOptions::default()
+        .compression_method(method)
+        .large_file(true);
     zip.start_file(name, opts).map_err(e)?;
     let mut f = File::open(src).map_err(|x| format!("{}: {x}", src.display()))?;
     io::copy(&mut f, zip).map_err(e)?;
@@ -85,7 +94,10 @@ pub fn export_session(req: ExportRequest) -> Result<Vec<String>, String> {
             warnings.push(format!("file not found, not included: {s}"));
             return;
         }
-        let name = p.file_name().map(|n| safe_name(&n.to_string_lossy())).unwrap_or_default();
+        let name = p
+            .file_name()
+            .map(|n| safe_name(&n.to_string_lossy()))
+            .unwrap_or_default();
         let rel = format!("media/{:03}-{}", order.len() + 1, name);
         map.insert(s.clone(), rel.clone());
         order.push((s.clone(), rel.clone()));
@@ -97,8 +109,10 @@ pub fn export_session(req: ExportRequest) -> Result<Vec<String>, String> {
     }
 
     data["version"] = Value::from(VERSION);
-    zip.start_file("manifest.json", SimpleFileOptions::default()).map_err(e)?;
-    zip.write_all(&serde_json::to_vec(&data).map_err(e)?).map_err(e)?;
+    zip.start_file("manifest.json", SimpleFileOptions::default())
+        .map_err(e)?;
+    zip.write_all(&serde_json::to_vec(&data).map_err(e)?)
+        .map_err(e)?;
     zip.finish().map_err(e)?;
     Ok(warnings)
 }
@@ -112,7 +126,9 @@ fn extract(pack: &Path, dir: &Path) -> Result<(), String> {
     for i in 0..ar.len() {
         let mut f = ar.by_index(i).map_err(e)?;
         // enclosed_name menolak ".." dan path absolut (zip-slip)
-        let rel = f.enclosed_name().ok_or_else(|| format!("entri tidak aman: {}", f.name()))?;
+        let rel = f
+            .enclosed_name()
+            .ok_or_else(|| format!("entri tidak aman: {}", f.name()))?;
         if f.is_dir() {
             continue;
         }
@@ -121,7 +137,11 @@ fn extract(pack: &Path, dir: &Path) -> Result<(), String> {
             fs::create_dir_all(parent).map_err(e)?;
         }
         // ukuran di header bisa bohong; batasi dari yang benar-benar terbaca
-        let n = io::copy(&mut (&mut f).take(MAX_TOTAL - total + 1), &mut File::create(out).map_err(e)?).map_err(e)?;
+        let n = io::copy(
+            &mut (&mut f).take(MAX_TOTAL - total + 1),
+            &mut File::create(out).map_err(e)?,
+        )
+        .map_err(e)?;
         total += n;
         if total > MAX_TOTAL {
             return Err("isi paket melebihi batas ukuran".into());
@@ -145,10 +165,13 @@ pub fn import_session(pack: &Path, data_dir: &Path) -> Result<Value, String> {
             .map_err(|_| "manifest.json not found in package")?
             .read_to_string(&mut s)
             .map_err(e)?;
-        let mut v: Value = serde_json::from_str(&s).map_err(|x| format!("corrupt manifest: {x}"))?;
+        let mut v: Value =
+            serde_json::from_str(&s).map_err(|x| format!("corrupt manifest: {x}"))?;
         let ver = v["version"].as_u64().unwrap_or(0);
         if ver != VERSION {
-            return Err(format!("unsupported package version {ver} (expected {VERSION})"));
+            return Err(format!(
+                "unsupported package version {ver} (expected {VERSION})"
+            ));
         }
         let mut bad: Option<String> = None;
         walk(&mut v, &mut |s: &mut String| {

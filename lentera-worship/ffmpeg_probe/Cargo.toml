@@ -1,0 +1,10 @@
+[package]
+name = "ffmpeg_probe"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+ffmpeg-the-third = "6"
+
+[profile.release]
+opt-level = 3

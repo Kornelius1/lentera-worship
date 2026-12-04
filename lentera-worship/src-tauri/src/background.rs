@@ -2,9 +2,15 @@ use serde::{Deserialize, Serialize};
 
 const KINDS: [&str; 4] = ["video", "image", "color", "input"];
 
-fn yes() -> bool { true }
-fn fill() -> String { "fill".into() }
-fn one() -> f64 { 1.0 }
+fn yes() -> bool {
+    true
+}
+fn fill() -> String {
+    "fill".into()
+}
+fn one() -> f64 {
+    1.0
+}
 
 #[derive(Serialize, Deserialize, Clone)]
 pub struct Background {
@@ -42,19 +48,27 @@ impl Background {
             }
         }
 
-
         if self.kind == "input" {
-            let ok = self.input.as_ref()
+            let ok = self
+                .input
+                .as_ref()
                 .and_then(|i| i.get("media"))
-                .and_then(|m| m.as_str()) == Some("video");
-            if !ok { return None; }
+                .and_then(|m| m.as_str())
+                == Some("video");
+            if !ok {
+                return None;
+            }
         } else {
             self.input = None;
         }
         if self.scale != "fit" && self.scale != "fill" {
             self.scale = "fill".into();
         }
-        self.opacity = if self.opacity.is_finite() { self.opacity.clamp(0.0, 1.0) } else { 1.0 };
+        self.opacity = if self.opacity.is_finite() {
+            self.opacity.clamp(0.0, 1.0)
+        } else {
+            1.0
+        };
         Some(self)
     }
 }

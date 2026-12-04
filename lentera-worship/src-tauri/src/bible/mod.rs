@@ -52,7 +52,6 @@ pub struct BibleState {
     pub cache: Mutex<HashMap<String, Arc<Translation>>>,
 }
 
-
 impl BibleState {
     /// Memuat seluruh terjemahan dari alkitab.sqlite ke dalam cache memori
     pub fn load_sqlite(&self, db_path: &Path) -> Result<(), String> {
@@ -65,17 +64,16 @@ impl BibleState {
     }
 }
 
-
 // ---------------------------------------------------------------- modules
 
 mod books;
-mod usfm;
-mod store;
-mod reference;
-mod query;
-mod download;
-mod sqlite_loader;
 pub mod commands;
+mod download;
+mod query;
+mod reference;
+mod sqlite_loader;
+mod store;
+mod usfm;
 
 #[allow(unused_imports)]
 use {books::*, query::*, reference::*, store::*, usfm::*};

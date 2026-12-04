@@ -1,5 +1,5 @@
 use super::{Book, Meta, Translation};
-use rusqlite::{config::DbConfig, params, Connection, OpenFlags};
+use rusqlite::{Connection, OpenFlags, config::DbConfig, params};
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::Arc;
@@ -41,7 +41,11 @@ pub fn load_translations_from_sqlite(db_path: &Path) -> Result<Vec<Arc<Translati
                 id: row.get(0)?,
                 name: row.get(1)?,
                 lang: row.get(2)?,
-                license: if copy.is_empty() { "Unknown".into() } else { copy.clone() },
+                license: if copy.is_empty() {
+                    "Unknown".into()
+                } else {
+                    copy.clone()
+                },
                 attribution: copy,
             })
         })
@@ -92,8 +96,12 @@ pub fn load_translations_from_sqlite(db_path: &Path) -> Result<Vec<Arc<Translati
                 row.map_err(|e| format!("Baris ayat korup pada versi {}: {}", meta.id, e))?;
 
             // Validasi angka positif sebelum konversi ke usize
-            let Ok(chap) = usize::try_from(chap_raw) else { continue };
-            let Ok(verse) = usize::try_from(verse_raw) else { continue };
+            let Ok(chap) = usize::try_from(chap_raw) else {
+                continue;
+            };
+            let Ok(verse) = usize::try_from(verse_raw) else {
+                continue;
+            };
             if chap == 0 || verse == 0 {
                 continue;
             }

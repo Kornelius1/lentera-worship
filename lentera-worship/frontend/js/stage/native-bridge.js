@@ -1,0 +1,200 @@
+import {
+  loadBackground,
+  onBackgroundChange,
+  onBackgroundVisible,
+  isBackgroundVisible,
+} from "../../shared/background-state.js";
+import { loadTransition, onTransition } from "../../shared/transition-state.js";
+import { loadOutput } from "../../shared/output-state.js";
+
+const tauri = () => window.__TAURI__;
+const SCREEN_KEY = "lw-audience-screen";
+
+function loadScreen() {
+  try {
+    const s = JSON.parse(localStorage.getItem(SCREEN_KEY));
+    if (s && ["auto", "monitor", "window"].includes(s.mode)) {
+      return { mode: s.mode, index: Number(s.index) || 0 };
+    }
+  } catch {}
+  return { mode: "auto", index: 0 };
+}
+
+let monitors = [];
+const waiters = [];
+
+const state = {
+  shown: false,
+  transition: null,
+  background: undefined,
+  bgVisible: true,
+  message: null,
+  slide: null,
+  preview: null,
+  screen: loadScreen(),
+};
+
+let chain = Promise.resolve();
+
+const out = (o) => JSON.stringify(o);
+
+function snapshot() {
+  const lines = [
+    out({ cmd: "screen", ...state.screen }),
+    out({ cmd: "show", on: state.shown }),
+  ];
+  if (state.preview) lines.push(out({ cmd: "preview", ...state.preview }));
+  if (state.output) lines.push(out({ cmd: "set_output", ...state.output }));
+  if (state.transition)
+    lines.push(out({ cmd: "set_transition", ...state.transition }));
+  if (state.background !== undefined)
+    lines.push(out({ cmd: "set_background", background: state.background }));
+  lines.push(out({ cmd: "background_visible", visible: state.bgVisible }));
+  if (state.message)
+    lines.push(out({ cmd: "set_message", message: state.message }));
+  if (state.slide) lines.push(out({ cmd: "set_slide", ...state.slide }));
+  return lines;
+}
+
+async function run(lines) {
+  const invoke = tauri().core.invoke;
+  let fresh = false;
+  for (const line of lines) {
+    const started = await invoke("native_send", { line });
+    fresh = fresh || started === true;
+  }
+  if (fresh) {
+    for (const line of snapshot()) await invoke("native_send", { line });
+  }
+}
+
+function enqueue(lines) {
+  chain = chain
+    .then(() => run(lines))
+    .catch((err) => console.error("native:", err));
+  return chain;
+}
+
+export function nativeShow(on) {
+  state.shown = !!on;
+  return enqueue([out({ cmd: "show", on: state.shown })]);
+}
+
+export const getNativeScreen = () => ({ ...state.screen });
+
+export function nativeScreen(mode, index = 0) {
+  state.screen = { mode, index: Number(index) || 0 };
+  try {
+    localStorage.setItem(SCREEN_KEY, JSON.stringify(state.screen));
+  } catch {}
+  return enqueue([out({ cmd: "screen", ...state.screen })]);
+}
+
+export function nativeMonitors() {
+  return new Promise((resolve) => {
+    waiters.push(resolve);
+    enqueue([out({ cmd: "list_monitors" })]);
+    setTimeout(() => {
+      const i = waiters.indexOf(resolve);
+      if (i >= 0) {
+        waiters.splice(i, 1);
+        resolve(monitors);
+      }
+    }, 3000);
+  });
+}
+
+export function nativeSetSlide(payload) {
+  state.slide = {
+    width: payload.width,
+    height: payload.height,
+    layers: payload.layers || [],
+  };
+  return enqueue([out({ cmd: "set_slide", ...state.slide })]);
+}
+
+export async function initNativeBridge() {
+  const { event } = tauri();
+  state.output = loadOutput();
+  state.transition = loadTransition();
+  state.background = await loadBackground();
+  state.bgVisible = isBackgroundVisible();
+
+  await onBackgroundChange((bg) => {
+    state.background = bg;
+    enqueue([out({ cmd: "set_background", background: bg })]);
+  });
+  await onBackgroundVisible((v) => {
+    state.bgVisible = v;
+    enqueue([out({ cmd: "background_visible", visible: v })]);
+  });
+  await onTransition((t) => {
+    state.transition = t;
+    enqueue([out({ cmd: "set_transition", ...t })]);
+  });
+  await event.listen("output-changed", (e) => {
+    state.output = e.payload;
+    enqueue([out({ cmd: "set_output", ...e.payload })]);
+  });
+  await event.listen("message-event", (e) => {
+    state.message = e.payload || null;
+    enqueue([out({ cmd: "set_message", message: state.message })]);
+  });
+  await event.listen("player-status", (e) => {
+    const line = String(e.payload === undefined ? "" : e.payload);
+    if (line.startsWith("monitors: ")) {
+      try {
+        monitors = JSON.parse(line.slice(10));
+      } catch {
+        monitors = [];
+      }
+      waiters.splice(0).forEach((r) => r(monitors));
+      return;
+    }
+    if (line.startsWith("error:") || line.startsWith("info:")) {
+      console.log("player:", line);
+    }
+  });
+}
+
+export async function nativePreview(on, width = 480, fps = 25) {
+  const t = tauri();
+  const dir = await t.path.tempDir();
+  const path = await t.path.join(dir, "lentera-preview.jpg");
+  const o = state.output || { w: 1920, h: 1080 };
+  const h = Math.max(2, Math.round((width * o.h) / o.w / 2) * 2);
+  state.preview = { on, w: width, h, path, fps };
+  await enqueue([out({ cmd: "preview", ...state.preview })]);
+  return state.preview;
+}
+
+export function nativeTestClip(path, mode) {
+  const slide = out({
+    cmd: "set_slide",
+    width: 1920,
+    height: 1080,
+    layers: [
+      {
+        kind: "video",
+        path,
+        status: "OK",
+        alpha_mode: mode === 0 || mode === 1 ? mode : null,
+        scale: "SCALE_BEHAVIOR_FILL",
+        rect: { x: 0, y: 0, w: 100, h: 100 },
+        z: 0,
+      },
+    ],
+  });
+  return enqueue([out({ cmd: "show", on: true }), slide]);
+}
+
+export function nativeRestore() {
+  const slide = state.slide
+    ? out({ cmd: "set_slide", ...state.slide })
+    : out({ cmd: "blank" });
+  return enqueue([out({ cmd: "show", on: state.shown }), slide]);
+}
+
+export function nativeTransport(action, value = 0) {
+  return enqueue([out({ cmd: "transport", action, value })]);
+}

@@ -36,8 +36,18 @@ pub(super) const BOOKS: [BookDef; 75] = [
     b!("JOB", "Ayub", "Job", ["ayb"]),
     b!("PSA", "Mazmur", "Psalms", ["mzm", "ps", "psalm"]),
     b!("PRO", "Amsal", "Proverbs", ["ams", "prov", "pr"]),
-    b!("ECC", "Pengkhotbah", "Ecclesiastes", ["pkh", "eccl", "eccles"]),
-    b!("SNG", "Kidung Agung", "Song of Solomon", ["kid", "song", "sos", "songofsongs"]),
+    b!(
+        "ECC",
+        "Pengkhotbah",
+        "Ecclesiastes",
+        ["pkh", "eccl", "eccles"]
+    ),
+    b!(
+        "SNG",
+        "Kidung Agung",
+        "Song of Solomon",
+        ["kid", "song", "sos", "songofsongs"]
+    ),
     b!("ISA", "Yesaya", "Isaiah", ["yes"]),
     b!("JER", "Yeremia", "Jeremiah", ["yer"]),
     b!("LAM", "Ratapan", "Lamentations", ["rat"]),
@@ -86,13 +96,52 @@ pub(super) const BOOKS: [BookDef; 75] = [
     // Deuterocanonical (66..74)
     b!("TOB", "Tobit", "Tobit", ["tob", "tb"]),
     b!("JDT", "Yudit", "Judith", ["ydt", "yd", "jdt", "jth"]),
-    b!("ESG", "Tambahan Ester", "Additions to Esther", ["estyun", "tambest", "test", "addesth", "esthgr"]),
-    b!("WIS", "Kebijaksanaan Salomo", "Wisdom", ["keb", "kebsal", "kb", "wis", "wisdomofsolomon", "wisd"]),
-    b!("SIR", "Yesus bin Sirakh", "Sirach", ["sir", "si", "ecclus", "ecclesiasticus"]),
+    b!(
+        "ESG",
+        "Tambahan Ester",
+        "Additions to Esther",
+        ["estyun", "tambest", "test", "addesth", "esthgr"]
+    ),
+    b!(
+        "WIS",
+        "Kebijaksanaan Salomo",
+        "Wisdom",
+        ["keb", "kebsal", "kb", "wis", "wisdomofsolomon", "wisd"]
+    ),
+    b!(
+        "SIR",
+        "Yesus bin Sirakh",
+        "Sirach",
+        ["sir", "si", "ecclus", "ecclesiasticus"]
+    ),
     b!("BAR", "Barukh", "Baruch", ["bar", "br"]),
-    b!("S3Y", "Tambahan Daniel", "Additions to Daniel", ["danyun", "tambdan", "tdan", "doaazarya", "prazar", "songofthethree", "sus", "bel"]),
-    b!("1MA", "1 Makabe", "1 Maccabees", ["1mak", "1mk", "1macc", "1mac"]),
-    b!("2MA", "2 Makabe", "2 Maccabees", ["2mak", "2mk", "2macc", "2mac"]),
+    b!(
+        "S3Y",
+        "Tambahan Daniel",
+        "Additions to Daniel",
+        [
+            "danyun",
+            "tambdan",
+            "tdan",
+            "doaazarya",
+            "prazar",
+            "songofthethree",
+            "sus",
+            "bel"
+        ]
+    ),
+    b!(
+        "1MA",
+        "1 Makabe",
+        "1 Maccabees",
+        ["1mak", "1mk", "1macc", "1mac"]
+    ),
+    b!(
+        "2MA",
+        "2 Makabe",
+        "2 Maccabees",
+        ["2mak", "2mk", "2macc", "2mac"]
+    ),
 ];
 
 /// Lowercase, letters and digits only: "1 Kor." -> "1kor".
@@ -103,7 +152,7 @@ pub(super) fn norm(s: &str) -> String {
         .collect()
 }
 
-fn book_keys(b: &BookDef) -> Vec<String> {
+pub(super) fn book_keys(b: &BookDef) -> Vec<String> {
     [b.id, b.id_name, b.en_name]
         .into_iter()
         .chain(b.abbr.iter().copied())

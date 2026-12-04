@@ -1,8 +1,15 @@
 // Definisi field Properties + helper nilai layer. Tambah/ubah field di SINI saja.
 // Panel Properties kecil di samping layar nanti bisa memakai subset FIELDS yang sama.
-import { baseName } from "../utils.js";
+import { baseName } from "../core/utils.js";
 
 const SR = window.SlideRenderer;
+
+export const ALPHA_OPTS = [
+  ["", "Auto (.mov = Straight)"],
+  ["0", "Straight"],
+  ["1", "Premultiplied"],
+  ["2", "No alpha"],
+];
 
 export const FONTS = [
   ["Arial, sans-serif", "Arial"],
@@ -367,6 +374,15 @@ export const FIELDS = [
       ["SCALE_BEHAVIOR_FILL", "Fill"],
       ["SCALE_BEHAVIOR_FIT", "Fit"],
     ],
+  },
+  {
+    grp: "Media",
+    path: "alpha_mode",
+    label: "Alpha",
+    tip: "Transparency",
+    t: "alpha",
+    span: 2,
+    when: isVideo,
   },
   { grp: "Media", path: "looped", label: "Loop", t: "tog", when: isVideo },
   { grp: "Media", path: "muted", label: "Mute", t: "tog", when: isVideo },

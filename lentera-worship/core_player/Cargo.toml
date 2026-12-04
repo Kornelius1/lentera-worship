@@ -1,0 +1,23 @@
+[package]
+name = "core_player"
+version = "0.1.0"
+edition = "2021"
+
+[features]
+default = []
+ndi = ["dep:grafton-ndi"]
+
+[dependencies]
+video_core = { path = "../video_core" }
+winit = "0.30"
+wgpu = "25"
+pollster = "0.3"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+png = "0.17"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif", "bmp"] }
+cosmic-text = "0.19"
+grafton-ndi = { version = "0.11", optional = true }
+
+[profile.release]
+opt-level = 3
