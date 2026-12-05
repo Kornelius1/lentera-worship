@@ -137,7 +137,7 @@ export function createTree(cfg) {
           const it = await cfg.api.addBlank(c.gid, name);
           if (it) setSingleSelection(c.gid, it.id);
         }
-      } catch (err) {
+      } catch {
         setStatus("Gagal membuat item.");
       }
     }

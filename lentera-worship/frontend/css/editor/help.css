@@ -1,0 +1,72 @@
+.ed-help {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.55);
+}
+.ed-help-card {
+  width: min(520px, 92vw);
+  max-height: 86vh;
+  overflow: auto;
+  padding: 14px 18px 18px;
+  background: var(--bg1);
+  color: #ddd;
+  outline: 1px solid rgba(0, 0, 0, 0.4);
+  font-size: 12.5px;
+}
+.ed-help-card h3 {
+  margin: 0 0 4px;
+  color: #fff;
+  font-size: 14px;
+}
+.ed-help-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  margin-bottom: 16px;
+}
+.ed-help-table caption {
+  text-align: left;
+  font-weight: 600;
+  font-size: 14px;
+  padding: 0 0 6px;
+  color: #fff;
+}
+.ed-help-table th {
+  text-align: left;
+  font-weight: 600;
+  color: var(--dim);
+  padding: 6px 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.ed-help-table td {
+  padding: 6px 10px;
+  vertical-align: top;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+}
+.ed-help-table tbody tr:nth-child(even) {
+  background: rgba(0, 0, 0, 0.15);
+}
+.ed-help-table td:first-child {
+  width: 42%;
+}
+.ed-help-table .hk-key {
+  white-space: nowrap;
+}
+.ed-help-table .hk-act {
+  font-weight: 500;
+}
+.ed-help-table kbd {
+  display: inline-block;
+  padding: 1px 6px;
+  border-bottom: 2px solid #111;
+  border-radius: 2px;
+  background: var(--field);
+  color: #ddd;
+  font:
+    12px ui-monospace,
+    Consolas,
+    monospace;
+}

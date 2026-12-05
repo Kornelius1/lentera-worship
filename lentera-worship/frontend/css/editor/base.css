@@ -1,0 +1,123 @@
+.ed-root {
+  --bg0: #101010;
+  --bg1: #252526;
+  --bg2: #2d2d2e;
+  --bg3: #3a3a3a;
+  --field: #1b1b1b;
+  --field-hover: #202020;
+  --line: rgba(255, 255, 255, 0.06);
+  --txt: #cdcdcd;
+  --dim: #868686;
+  --hi: #f4f4f4;
+  --unit-w: 64px;
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg1);
+  color: var(--txt);
+  font:
+    12px/1.35 "Segoe UI",
+    system-ui,
+    sans-serif;
+  color-scheme: dark;
+  outline: none;
+}
+.ed-root * {
+  box-sizing: border-box;
+  scrollbar-width: thin;
+  scrollbar-color: #4a4a4a transparent;
+}
+.ed-root *::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+.ed-root *::-webkit-scrollbar-track {
+  background: transparent;
+}
+.ed-root *::-webkit-scrollbar-thumb {
+  background: #4a4a4a;
+  border-radius: 2px;
+}
+.ed-root *::-webkit-scrollbar-thumb:hover {
+  background: #8a8a8a;
+}
+.ed-root *::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+.ed-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--line);
+}
+.ed-title {
+  color: var(--hi);
+  font-weight: 600;
+  margin-right: 8px;
+}
+.ed-count {
+  color: var(--dim);
+}
+.ed-sp {
+  flex: 1;
+}
+.ed-vr {
+  width: 1px;
+  height: 16px;
+  margin: 0 4px;
+  background: var(--line);
+}
+
+.ed-btn {
+  height: 24px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--txt);
+  font: inherit;
+  cursor: pointer;
+}
+.ed-btn:hover:not(:disabled) {
+  background: var(--bg2);
+}
+.ed-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.ed-btn[aria-pressed="true"] {
+  background: var(--bg3);
+  color: var(--hi);
+}
+.ed-btn.primary {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+.ed-btn.primary:hover:not(:disabled) {
+  background: var(--accent-hi);
+}
+
+.ed-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 168px minmax(0, 1fr) 288px;
+}
+
+.ed-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  padding: 20px;
+  background: var(--bg0);
+  overflow: hidden;
+  position: relative;
+  z-index: 0;
+}

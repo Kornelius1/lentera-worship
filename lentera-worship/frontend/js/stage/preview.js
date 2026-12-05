@@ -17,7 +17,6 @@ const bgNow = () =>
 let stage = null;
 let stageW = 1366;
 let bgHolder = null;
-let buildSeq = 0;
 
 const readyMedia = (el) =>
   new Promise((res) => {
@@ -32,15 +31,6 @@ const readyMedia = (el) =>
       el.addEventListener("error", res, { once: true });
     }
   });
-
-const ICON = {
-  play: '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>',
-  pause:
-    '<svg viewBox="0 0 24 24"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>',
-  restart:
-    '<svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>',
-  loop: '<svg viewBox="0 0 24 24"><path d="M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z"/></svg>',
-};
 
 // ---------- renderer ----------
 const FIT = { SCALE_BEHAVIOR_FILL: "cover", SCALE_BEHAVIOR_STRETCH: "fill" }; // selain itu: contain
@@ -251,7 +241,6 @@ function buildStage(slide) {
   const fresh = [fitBox];
   applyScale();
 
-  const seq = ++buildSeq;
   const media = fresh.flatMap((e) => [...e.querySelectorAll("img, video")]);
   const dropOld = () =>
     old.forEach((c) => {
@@ -276,17 +265,6 @@ const pvMain = () =>
   pvVideos()
     .filter((v) => Number.isFinite(v.duration))
     .sort((a, b) => b.duration - a.duration)[0];
-const fmt = (s) =>
-  `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
-const CTRL = [
-  "pv-restart",
-  "pv-back",
-  "pv-toggle",
-  "pv-fwd",
-  "pv-loop",
-  "pv-speed",
-  "pv-seek",
-];
 
 function pvUi() {}
 

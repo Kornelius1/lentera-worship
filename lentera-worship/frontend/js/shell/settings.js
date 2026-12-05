@@ -51,17 +51,6 @@ const applyCustom = () => {
 ow.addEventListener("change", applyCustom);
 oh.addEventListener("change", applyCustom);
 
-function el(tag, attrs = {}, ...kids) {
-  const n = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs)) {
-    if (k === "class") n.className = v;
-    else if (k === "text") n.textContent = v;
-    else n.setAttribute(k, v);
-  }
-  n.append(...kids);
-  return n;
-}
-
 async function initNdi() {
   let status;
   try {

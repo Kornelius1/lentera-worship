@@ -41,7 +41,7 @@ import "./songs/songs.js";
 import "./songs/song-import.js";
 import { loadOutput, saveOutput } from "../shared/output-state.js";
 import { emitPayload, toPayload } from "./stage/audience.js";
-import { openLaunchFile, initSessionTracking } from "./core/file-session.js";
+import { openLaunchFile } from "./core/file-session.js";
 import { initNativeBridge } from "./stage/native-bridge.js";
 import { initScreens } from "./stage/screens-config.js";
 import { initStageBridge } from "./stage/stage-bridge.js";

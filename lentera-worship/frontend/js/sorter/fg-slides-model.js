@@ -1,9 +1,7 @@
 import { buildMediaLayer } from "./fg-slides-media-layer.js";
 import { itemName } from "../core/store.js";
-import { loadOutput } from "../../shared/output-state.js";
 
 export function createBlankSlide(slideNumber = 1) {
-  const out = loadOutput();
   return {
     slide_number: slideNumber,
     group_name: null,

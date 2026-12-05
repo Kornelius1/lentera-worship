@@ -1,7 +1,7 @@
 import { $ } from "../core/utils.js";
 import { initViewMenu } from "../ui/view-menu.js";
 
-export function initSorterNav(grid, showSlide) {
+export function initSorterNav(grid) {
   initViewMenu({
     btn: $("view-btn"),
     menu: $("view-menu"),

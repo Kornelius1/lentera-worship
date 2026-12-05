@@ -75,8 +75,6 @@ export function syncField(path, value) {
   if (t && document.activeElement !== t) t.value = value ?? "";
 }
 
-const STYLE_GROUPS = new Set(["Transform", "Media"]);
-
 function fieldRow(f, l) {
   if (f.t === "line") {
     const wrap = el("div", "ed-lines");

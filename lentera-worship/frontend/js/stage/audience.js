@@ -1,7 +1,7 @@
 // Mengirim payload slide ke jendela audience.
 import { $, setStatus } from "../core/utils.js";
 import { state } from "../core/state.js";
-import { convertFileSrc, emitEvent, invoke } from "../core/tauri.js";
+import { convertFileSrc } from "../core/tauri.js";
 import { loadOutput } from "../../shared/output-state.js";
 import { stageSend } from "./stage-bridge.js";
 import {

@@ -59,7 +59,7 @@ async function clearMsg(on) {
     return;
   }
   if (lastMsg && !lastMsg.visible) {
-    const { visible, ...cfg } = lastMsg;
+    const { ...cfg } = lastMsg;
     await Msg.showMessage(cfg, 0);
   }
 }

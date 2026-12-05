@@ -2,7 +2,6 @@ import { invoke } from "../core/tauri.js";
 import {
   nativeScreen,
   nativeScreenOf,
-  nativeShowOf,
   nativeMonitors,
   nativeIdentify,
 } from "./native-bridge.js";

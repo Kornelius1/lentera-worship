@@ -404,8 +404,6 @@ export const styleOf = (l) => ({
   ...(l.style || {}),
 });
 
-const round = (v, d) => +v.toFixed(d);
-
 export const readValue = (l, f) => {
   if (!f.path) return undefined; // field tanpa path: unit, act
   const v = f.path.startsWith("style.")

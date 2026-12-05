@@ -42,17 +42,6 @@ const ALPHA = [
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, Number(v) || 0));
 const r1 = (v) => Math.round(v * 10) / 10;
 
-function cleanRect(r) {
-  const x = clamp(r?.x, 0, 99);
-  const y = clamp(r?.y, 0, 99);
-  return {
-    x,
-    y,
-    w: clamp(r?.w, 1, 100 - x),
-    h: clamp(r?.h, 1, 100 - y),
-  };
-}
-
 function readRatio(it) {
   return new Promise((resolve) => {
     const done = (ar) => resolve(ar > 0 && isFinite(ar) ? ar : 1);

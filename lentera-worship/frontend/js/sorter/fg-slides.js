@@ -15,7 +15,6 @@ import { decorateCard, openTagMenu, initSorterTags } from "./fg-slides-tags.js";
 import { initSorterNav } from "./fg-slides-view.js";
 import { initGridNav } from "../ui/grid-nav.js";
 import { syncCamsSoon } from "../stage/cam-usage.js";
-import { openEditor } from "../editor/index.js";
 
 // Kompatibilitas: file lain yang masih mengimpor createBlankSlide dari sorter.js tetap jalan.
 // Setelah semua impor diubah ke slide-model.js, baris ini boleh dihapus.

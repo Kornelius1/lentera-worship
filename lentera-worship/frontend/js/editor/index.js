@@ -7,7 +7,7 @@ import { emit } from "../core/bus.js";
 import { askConfirm } from "../ui/confirm.js";
 import { el } from "./dom.js";
 import { isText } from "./fields.js";
-import { ed, L, q, snapshot, isDirty, onEd, fireEd } from "./session.js";
+import { ed, L, q, isDirty, onEd, fireEd } from "./session.js";
 import { resetHistory, go } from "./history.js";
 import { initCanvas, renderOverlay, renderPreview } from "./canvas.js";
 import { startEdit, endEdit, styleEditBox } from "./textedit.js";

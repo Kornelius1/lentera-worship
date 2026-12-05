@@ -18,7 +18,6 @@ import {
   refreshArea,
   syncEye,
   syncSettings,
-  syncPanel,
 } from "./bg-slides-tiles.js";
 import { initViewMenu } from "../ui/view-menu.js";
 

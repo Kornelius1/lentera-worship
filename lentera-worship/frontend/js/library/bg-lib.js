@@ -1,4 +1,3 @@
-import { state as S } from "../core/state.js";
 import { on } from "../core/bus.js";
 import { MEDIA_FILTER, kindOf } from "./media-kinds.js";
 import { itemName } from "../core/store.js";
