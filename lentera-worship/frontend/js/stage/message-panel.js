@@ -56,11 +56,20 @@ export function initMessagePanel() {
       <input id="mg-speed" data-for="ticker" type="range" min="40" max="400" step="10" value="${D.speed}" />
       <label>Color</label>
       <div class="mg-colors">
-        Text <input id="mg-color" type="color" value="${D.color}" />
-        Background <input id="mg-bg" type="color" value="${D.bg}" />
+        <label class="mg-chip">
+          <span>Text</span>
+          <input id="mg-color" type="color" value="${D.color}" />
+        </label>
+        <label class="mg-chip">
+          <span>Background</span>
+          <input id="mg-bg" type="color" value="${D.bg}" />
+        </label>
       </div>
-      <label for="mg-auto">Auto hide (s)</label>
-      <input id="mg-auto" type="number" min="0" max="3600" step="5" value="0" title="Seconds. 0 = stay until hidden manually" />
+      <label for="mg-auto">Auto hide</label>
+      <span class="mg-num">
+        <span class="mg-unit" aria-hidden="true">s</span>
+        <input id="mg-auto" type="number" min="0" max="3600" step="5" value="0" title="Seconds. 0 = stay until hidden manually" />
+      </span>
     </div>
     <div class="mg-actions">
       <button id="mg-show" class="primary">Show</button>
