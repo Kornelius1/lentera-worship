@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -10,9 +11,11 @@ use winit::monitor::MonitorHandle;
 use winit::window::{Fullscreen, Window, WindowId};
 
 use crate::assets::{self, Asset};
-use crate::protocol::{Background, Cmd};
-use crate::renderer::Gpu;
+use crate::protocol::{Background, Cmd, MonitorSel};
+use crate::renderer::{Gpu, Target};
 use crate::scene::Scene;
+
+const AUDIENCE: &str = "audience";
 
 pub enum Command {
     Proto(Cmd),
@@ -31,21 +34,29 @@ struct PreviewCfg {
     dirty: bool,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 enum Screen {
     Auto,
     Monitor(usize),
+    Named(MonitorSel),
     Window,
 }
 
-pub struct App {
-    window: Option<Arc<Window>>,
-    gpu: Option<Gpu>,
-    scene: Scene,
+struct ScreenWin {
+    window: Arc<Window>,
+    target: Target,
     screen: Screen,
     is_full: bool,
     sized: bool,
     shown: bool,
+    frames: u32,
+}
+
+pub struct App {
+    gpu: Option<Gpu>,
+    screens: HashMap<String, ScreenWin>,
+    ids: HashMap<WindowId, String>,
+    scene: Scene,
     preview: Option<PreviewCfg>,
     encoder: crate::preview::Encoder,
     pv_ms: f32,
@@ -60,18 +71,107 @@ pub struct App {
     bg_pending: Option<Background>,
     bg_loading: bool,
     bg_asked: Instant,
+    fps_at: Instant,
+    mon_sig: String,
+    mon_at: Instant,
+}
+
+fn sel_of(m: &MonitorHandle) -> MonitorSel {
+    let p = m.position();
+    let s = m.size();
+    MonitorSel {
+        name: m.name().unwrap_or_default(),
+        x: p.x,
+        y: p.y,
+        w: s.width,
+        h: s.height,
+    }
+}
+
+fn find_named(monitors: &[MonitorHandle], sel: &MonitorSel) -> Option<MonitorHandle> {
+    let exact = monitors.iter().find(|m| {
+        let c = sel_of(m);
+        c.name == sel.name && c.x == sel.x && c.y == sel.y && c.w == sel.w && c.h == sel.h
+    });
+    if let Some(m) = exact {
+        return Some(m.clone());
+    }
+    let same: Vec<&MonitorHandle> = monitors
+        .iter()
+        .filter(|m| {
+            let c = sel_of(m);
+            c.name == sel.name && c.w == sel.w && c.h == sel.h
+        })
+        .collect();
+    if same.len() == 1 {
+        Some(same[0].clone())
+    } else {
+        None
+    }
+}
+
+fn resolve(event_loop: &ActiveEventLoop, screen: &Screen) -> (bool, Option<MonitorHandle>) {
+    let monitors: Vec<MonitorHandle> = event_loop.available_monitors().collect();
+    match screen {
+        Screen::Window => (false, None),
+        Screen::Named(sel) => match find_named(&monitors, sel) {
+            Some(m) => (true, Some(m)),
+            None => (false, None),
+        },
+        Screen::Monitor(i) => match monitors.get(*i) {
+            Some(m) => (true, Some(m.clone())),
+            None => {
+                println!("info: layar {i} tidak ditemukan, memakai jendela");
+                (false, None)
+            }
+        },
+        Screen::Auto => {
+            if monitors.len() > 1 {
+                let primary = event_loop.primary_monitor();
+                match monitors
+                    .iter()
+                    .find(|m| Some(*m) != primary.as_ref())
+                    .cloned()
+                {
+                    Some(m) => (true, Some(m)),
+                    None => (false, None),
+                }
+            } else {
+                (false, None)
+            }
+        }
+    }
+}
+
+fn monitors_json(event_loop: &ActiveEventLoop) -> serde_json::Value {
+    let primary = event_loop.primary_monitor();
+    let list: Vec<serde_json::Value> = event_loop
+        .available_monitors()
+        .enumerate()
+        .map(|(i, m)| {
+            let size = m.size();
+            let pos = m.position();
+            serde_json::json!({
+                "index": i,
+                "name": m.name().unwrap_or_default(),
+                "w": size.width,
+                "h": size.height,
+                "x": pos.x,
+                "y": pos.y,
+                "primary": primary.as_ref() == Some(&m),
+            })
+        })
+        .collect();
+    serde_json::Value::Array(list)
 }
 
 impl App {
     pub fn new(proxy: EventLoopProxy<Command>) -> Self {
         Self {
-            window: None,
             gpu: None,
+            screens: HashMap::new(),
+            ids: HashMap::new(),
             scene: Scene::new(),
-            screen: Screen::Auto,
-            is_full: false,
-            sized: false,
-            shown: false,
             preview: None,
             encoder: crate::preview::Encoder::new(),
             pv_ms: 0.0,
@@ -86,43 +186,34 @@ impl App {
             bg_pending: None,
             bg_loading: false,
             bg_asked: Instant::now(),
+            fps_at: Instant::now(),
+            mon_sig: String::new(),
+            mon_at: Instant::now(),
         }
     }
 
-    fn resolve(&self, event_loop: &ActiveEventLoop) -> (bool, Option<MonitorHandle>) {
-        let monitors: Vec<MonitorHandle> = event_loop.available_monitors().collect();
-        match self.screen {
-            Screen::Window => (false, None),
-            Screen::Monitor(i) => match monitors.get(i) {
-                Some(m) => (true, Some(m.clone())),
-                None => {
-                    println!("info: layar {i} tidak ditemukan, memakai jendela");
-                    (false, None)
-                }
-            },
-            Screen::Auto => {
-                if monitors.len() > 1 {
-                    let primary = event_loop.primary_monitor();
-                    match monitors
-                        .iter()
-                        .find(|m| Some(*m) != primary.as_ref())
-                        .cloned()
-                    {
-                        Some(m) => (true, Some(m)),
-                        None => (false, None),
-                    }
-                } else {
-                    (false, None)
-                }
-            }
+    fn any_shown(&self) -> bool {
+        self.screens.values().any(|s| s.shown)
+    }
+
+    fn redraw_all(&self) {
+        for sw in self.screens.values() {
+            sw.window.request_redraw();
         }
     }
 
-    fn apply_screen(&mut self, event_loop: &ActiveEventLoop) {
-        let Some(w) = self.window.clone() else {
+    fn apply_screen(&mut self, event_loop: &ActiveEventLoop, id: &str) {
+        let Some(sw) = self.screens.get_mut(id) else {
             return;
         };
-        let (full, monitor) = self.resolve(event_loop);
+        let w = sw.window.clone();
+        let (full, monitor) = resolve(event_loop, &sw.screen);
+        if matches!(sw.screen, Screen::Named(_)) && monitor.is_none() {
+            w.set_visible(false);
+            sw.is_full = false;
+            println!("info: layar {id} tidak ditemukan, ditahan");
+            return;
+        }
         if full {
             w.set_decorations(false);
             if let Some(m) = &monitor {
@@ -130,39 +221,23 @@ impl App {
             }
             w.set_fullscreen(Some(Fullscreen::Borderless(monitor)));
             w.set_cursor_visible(false);
+            if sw.shown {
+                w.set_visible(true);
+            }
         } else {
             w.set_fullscreen(None);
             w.set_decorations(true);
             w.set_cursor_visible(true);
-            if self.is_full || !self.sized {
+            if sw.is_full || !sw.sized {
                 let _ = w.request_inner_size(LogicalSize::new(1280.0, 720.0));
-                self.sized = true;
+                sw.sized = true;
             }
         }
-        self.is_full = full;
-        println!("info: layar {}", if full { "penuh" } else { "jendela" });
-    }
-
-    fn print_monitors(&self, event_loop: &ActiveEventLoop) {
-        let primary = event_loop.primary_monitor();
-        let list: Vec<serde_json::Value> = event_loop
-            .available_monitors()
-            .enumerate()
-            .map(|(i, m)| {
-                let size = m.size();
-                let pos = m.position();
-                serde_json::json!({
-                    "index": i,
-                    "name": m.name().unwrap_or_default(),
-                    "w": size.width,
-                    "h": size.height,
-                    "x": pos.x,
-                    "y": pos.y,
-                    "primary": primary.as_ref() == Some(&m),
-                })
-            })
-            .collect();
-        println!("monitors: {}", serde_json::Value::Array(list));
+        sw.is_full = full;
+        println!(
+            "info: layar {id} {}",
+            if full { "penuh" } else { "jendela" }
+        );
     }
 
     fn handle(&mut self, event_loop: &ActiveEventLoop, cmd: Cmd) {
@@ -176,6 +251,12 @@ impl App {
             Cmd::SetBackground { background } => self.request_background(background),
             Cmd::BackgroundVisible { visible } => self.scene.set_background_visible(visible),
             Cmd::SetMessage { message } => self.scene.set_message(message),
+            Cmd::SetProp { id, slide } => {
+                if let Some(gpu) = &self.gpu {
+                    self.scene.set_prop(gpu, id, slide);
+                }
+            }
+            Cmd::ClearProps => self.scene.clear_props(),
             Cmd::SetTransition(t) => self.scene.set_transition(t),
             Cmd::SetOutput(o) => {
                 self.scene.set_output(o.w, o.h);
@@ -186,24 +267,40 @@ impl App {
                     crate::ndi::FPS.store(f, std::sync::atomic::Ordering::Relaxed);
                 }
             }
-            Cmd::Screen { mode, index } => {
-                self.screen = match mode.as_str() {
-                    "monitor" => Screen::Monitor(index),
-                    "window" => Screen::Window,
-                    _ => Screen::Auto,
-                };
-                if self.shown {
-                    self.apply_screen(event_loop);
+            Cmd::Screen {
+                screen,
+                mode,
+                index,
+                monitor,
+            } => {
+                if !self.ensure_screen(event_loop, &screen) {
+                    return;
+                }
+                let mut shown = false;
+                if let Some(sw) = self.screens.get_mut(&screen) {
+                    sw.screen = match (mode.as_str(), monitor) {
+                        ("monitor", Some(sel)) => Screen::Named(sel),
+                        ("monitor", None) => Screen::Monitor(index),
+                        ("window", _) => Screen::Window,
+                        _ => Screen::Auto,
+                    };
+                    shown = sw.shown;
+                }
+                if shown {
+                    self.apply_screen(event_loop, &screen);
                 }
             }
-            Cmd::ListMonitors => self.print_monitors(event_loop),
-            Cmd::Show { on } => {
-                self.shown = on;
-                if on {
-                    self.apply_screen(event_loop);
+            Cmd::ListMonitors => println!("monitors: {}", monitors_json(event_loop)),
+            Cmd::Show { screen, on } => {
+                if on && !self.ensure_screen(event_loop, &screen) {
+                    return;
                 }
-                if let Some(w) = &self.window {
-                    w.set_visible(on);
+                if let Some(sw) = self.screens.get_mut(&screen) {
+                    sw.shown = on;
+                    sw.window.set_visible(on);
+                }
+                if on {
+                    self.apply_screen(event_loop, &screen);
                 }
             }
             Cmd::Quit => event_loop.exit(),
@@ -233,12 +330,11 @@ impl App {
             p.next = Instant::now();
             p.dirty = true;
         }
-        if let Some(w) = &self.window {
-            w.request_redraw();
-        }
+        self.redraw_all();
     }
 
     fn pump_preview(&mut self, active: bool) {
+        let shown = self.any_shown();
         let (Some(gpu), Some(p)) = (self.gpu.as_ref(), self.preview.as_mut()) else {
             return;
         };
@@ -264,7 +360,7 @@ impl App {
             return;
         }
         let t0 = Instant::now();
-        if !self.shown {
+        if !shown {
             self.scene.tick(gpu);
         }
         let t1 = Instant::now();
@@ -357,11 +453,53 @@ impl App {
             let _ = proxy.send_event(Command::BgReady { seq, result });
         });
     }
+
+    fn ensure_screen(&mut self, event_loop: &ActiveEventLoop, id: &str) -> bool {
+        if self.screens.contains_key(id) {
+            return true;
+        }
+        let Some(gpu) = self.gpu.as_ref() else {
+            return false;
+        };
+        let attrs = Window::default_attributes()
+            .with_title(format!("lentera_player - {id}"))
+            .with_inner_size(LogicalSize::new(1280.0, 720.0))
+            .with_decorations(false)
+            .with_visible(false);
+        let window = match event_loop.create_window(attrs) {
+            Ok(w) => Arc::new(w),
+            Err(e) => {
+                println!("error: jendela {id} gagal dibuat: {e}");
+                return false;
+            }
+        };
+        let target = match gpu.create_target(window.clone()) {
+            Ok(t) => t,
+            Err(e) => {
+                println!("error: surface {id} gagal dibuat: {e}");
+                return false;
+            }
+        };
+        self.ids.insert(window.id(), id.to_string());
+        self.screens.insert(
+            id.to_string(),
+            ScreenWin {
+                window,
+                target,
+                screen: Screen::Auto,
+                is_full: false,
+                sized: false,
+                shown: false,
+                frames: 0,
+            },
+        );
+        true
+    }
 }
 
 impl ApplicationHandler<Command> for App {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
-        if self.window.is_some() {
+        if !self.screens.is_empty() {
             return;
         }
         let attrs = Window::default_attributes()
@@ -372,8 +510,21 @@ impl ApplicationHandler<Command> for App {
         match event_loop.create_window(attrs) {
             Ok(w) => {
                 let window = Arc::new(w);
-                self.gpu = Some(Gpu::new(window.clone()));
-                self.window = Some(window);
+                let (gpu, target) = Gpu::new(window.clone());
+                self.ids.insert(window.id(), AUDIENCE.to_string());
+                self.screens.insert(
+                    AUDIENCE.to_string(),
+                    ScreenWin {
+                        window,
+                        target,
+                        screen: Screen::Auto,
+                        is_full: false,
+                        sized: false,
+                        shown: false,
+                        frames: 0,
+                    },
+                );
+                self.gpu = Some(gpu);
             }
             Err(e) => {
                 println!("error: jendela gagal dibuat: {e}");
@@ -408,51 +559,51 @@ impl ApplicationHandler<Command> for App {
                     p.next = Instant::now();
                     p.dirty = true;
                 }
-                if let Some(w) = &self.window {
-                    w.request_redraw();
-                }
+                self.redraw_all();
             }
         }
     }
 
-    fn window_event(&mut self, event_loop: &ActiveEventLoop, _id: WindowId, event: WindowEvent) {
+    fn window_event(&mut self, event_loop: &ActiveEventLoop, id: WindowId, event: WindowEvent) {
+        let Some(sid) = self.ids.get(&id).cloned() else {
+            return;
+        };
         match event {
             WindowEvent::CloseRequested => {
-                self.shown = false;
-                if let Some(w) = &self.window {
-                    w.set_visible(false);
+                if let Some(sw) = self.screens.get_mut(&sid) {
+                    sw.shown = false;
+                    sw.window.set_visible(false);
                 }
             }
             WindowEvent::Resized(size) => {
-                if let Some(gpu) = self.gpu.as_mut() {
-                    gpu.resize(size.width, size.height);
-                }
-                if let Some(w) = &self.window {
-                    w.request_redraw();
+                if let (Some(gpu), Some(sw)) = (self.gpu.as_ref(), self.screens.get_mut(&sid)) {
+                    gpu.resize(&mut sw.target, size.width, size.height);
+                    sw.window.request_redraw();
                 }
             }
             WindowEvent::RedrawRequested => {
-                if !self.shown {
-                    return;
-                }
-                let (Some(gpu), Some(window)) = (self.gpu.as_mut(), self.window.as_ref()) else {
+                let (Some(gpu), Some(sw)) = (self.gpu.as_ref(), self.screens.get_mut(&sid)) else {
                     return;
                 };
-                let size = window.inner_size();
+                if !sw.shown {
+                    return;
+                }
+                let size = sw.window.inner_size();
                 let (w, h) = (size.width.max(1), size.height.max(1));
-                self.scene.tick(gpu);
                 self.scene.prepare(gpu, w, h);
                 let (items, scissor) = self.scene.build_items(w, h);
-                match gpu.render(scissor, &items) {
-                    Ok(()) => self.win_n += 1,
+                match gpu.render(&sw.target, scissor, &items) {
+                    Ok(()) => {
+                        self.win_n += 1;
+                        sw.frames += 1;
+                    }
                     Err(wgpu::SurfaceError::Lost) | Err(wgpu::SurfaceError::Outdated) => {
-                        gpu.resize(w, h);
+                        gpu.resize(&mut sw.target, w, h);
                     }
                     Err(wgpu::SurfaceError::OutOfMemory) => event_loop.exit(),
                     Err(_) => {}
                 }
             }
-
             WindowEvent::KeyboardInput {
                 event:
                     KeyEvent {
@@ -463,20 +614,30 @@ impl ApplicationHandler<Command> for App {
                 ..
             } => match logical_key {
                 Key::Named(NamedKey::F11) => {
-                    if self.is_full {
-                        self.screen = Screen::Window;
+                    let Some(sw) = self.screens.get(&sid) else {
+                        return;
+                    };
+                    let next = if sw.is_full {
+                        Screen::Window
                     } else {
-                        let current = self.window.as_ref().and_then(|w| w.current_monitor());
-                        let idx = current
-                            .and_then(|c| event_loop.available_monitors().position(|m| m == c))
-                            .unwrap_or(0);
-                        self.screen = Screen::Monitor(idx);
+                        match sw.window.current_monitor() {
+                            Some(m) => Screen::Named(sel_of(&m)),
+                            None => Screen::Window,
+                        }
+                    };
+                    if let Some(sw) = self.screens.get_mut(&sid) {
+                        sw.screen = next;
                     }
-                    self.apply_screen(event_loop);
+                    self.apply_screen(event_loop, &sid);
                 }
-                Key::Named(NamedKey::Escape) if self.is_full => {
-                    self.screen = Screen::Window;
-                    self.apply_screen(event_loop);
+                Key::Named(NamedKey::Escape) => {
+                    let full = self.screens.get(&sid).map_or(false, |s| s.is_full);
+                    if full {
+                        if let Some(sw) = self.screens.get_mut(&sid) {
+                            sw.screen = Screen::Window;
+                        }
+                        self.apply_screen(event_loop, &sid);
+                    }
                 }
                 _ => {}
             },
@@ -485,14 +646,49 @@ impl ApplicationHandler<Command> for App {
     }
 
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
+        if self.mon_at.elapsed() >= Duration::from_secs(2) {
+            self.mon_at = Instant::now();
+            let sig = monitors_json(event_loop).to_string();
+            if sig != self.mon_sig {
+                let first = self.mon_sig.is_empty();
+                self.mon_sig = sig.clone();
+                if !first {
+                    println!("monitors_changed: {sig}");
+                    let ids: Vec<String> = self
+                        .screens
+                        .iter()
+                        .filter(|(_, s)| s.shown)
+                        .map(|(k, _)| k.clone())
+                        .collect();
+                    for id in ids {
+                        self.apply_screen(event_loop, &id);
+                    }
+                }
+            }
+        }
+        if self.fps_at.elapsed() >= Duration::from_secs(2) {
+            let secs = self.fps_at.elapsed().as_secs_f32();
+            for (id, sw) in self.screens.iter_mut() {
+                if sw.shown {
+                    println!("info: fps {id} {:.1}", sw.frames as f32 / secs);
+                }
+                sw.frames = 0;
+            }
+            self.fps_at = Instant::now();
+        }
+        let shown = self.any_shown();
+        if shown {
+            if let Some(gpu) = self.gpu.as_ref() {
+                self.scene.tick(gpu);
+            }
+        }
         let active = self.scene.has_video() || self.scene.animating();
         self.pump_preview(active);
+        let idle = ControlFlow::WaitUntil(self.mon_at + Duration::from_secs(2));
         let busy = self.offscreen.as_ref().map_or(false, |o| o.in_flight);
-        if self.shown && active {
+        if shown && active {
             event_loop.set_control_flow(ControlFlow::Poll);
-            if let Some(w) = &self.window {
-                w.request_redraw();
-            }
+            self.redraw_all();
         } else if busy {
             event_loop.set_control_flow(ControlFlow::WaitUntil(
                 Instant::now() + Duration::from_millis(5),
@@ -501,10 +697,10 @@ impl ApplicationHandler<Command> for App {
             if active || p.dirty {
                 event_loop.set_control_flow(ControlFlow::WaitUntil(p.next));
             } else {
-                event_loop.set_control_flow(ControlFlow::Wait);
+                event_loop.set_control_flow(idle);
             }
         } else {
-            event_loop.set_control_flow(ControlFlow::Wait);
+            event_loop.set_control_flow(idle);
         }
     }
 }

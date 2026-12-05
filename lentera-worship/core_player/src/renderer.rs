@@ -7,6 +7,11 @@ const STRIDE: u64 = 256;
 const MAX_DRAWS: u64 = 256;
 const DRAW_SIZE: u64 = 64;
 
+pub struct Target {
+    surface: wgpu::Surface<'static>,
+    config: wgpu::SurfaceConfiguration,
+}
+
 pub struct VideoTex {
     planes: [wgpu::Texture; 4],
     bind_group: wgpu::BindGroup,
@@ -63,10 +68,12 @@ pub struct Readback {
     pub rgba: Vec<u8>,
 }
 pub struct Gpu {
-    surface: wgpu::Surface<'static>,
+    instance: wgpu::Instance,
+    adapter: wgpu::Adapter,
+    format: wgpu::TextureFormat,
+    alpha_mode: wgpu::CompositeAlphaMode,
     device: wgpu::Device,
     queue: wgpu::Queue,
-    config: wgpu::SurfaceConfiguration,
     solid: wgpu::RenderPipeline,
     video: wgpu::RenderPipeline,
     draw_buf: wgpu::Buffer,
@@ -143,7 +150,7 @@ fn make_pipeline(
 }
 
 impl Gpu {
-    pub fn new(window: Arc<Window>) -> Self {
+    pub fn new(window: Arc<Window>) -> (Self, Target) {
         let size = window.inner_size();
         let backends = match std::env::var("LENTERA_BACKEND").ok().as_deref() {
             Some("dx12") => wgpu::Backends::DX12,
@@ -199,6 +206,8 @@ impl Gpu {
             view_formats: vec![],
         };
         surface.configure(&device, &config);
+
+        let target = Target { surface, config };
 
         let draw_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: None,
@@ -292,30 +301,64 @@ impl Gpu {
         let image = make_pipeline(&device, &image_pl, &shader, "fs_image", format);
         let live = make_pipeline(&device, &image_pl, &shader, "fs_live", format);
 
-        Self {
-            surface,
-            device,
-            queue,
-            config,
-            solid,
-            video,
-            draw_buf,
-            draw_group,
-            tex_layout,
-            sampler,
-            image,
-            img_layout,
-            live,
-        }
+        (
+            Self {
+                instance,
+                adapter,
+                format,
+                alpha_mode,
+                device,
+                queue,
+                solid,
+                video,
+                draw_buf,
+                draw_group,
+                tex_layout,
+                sampler,
+                image,
+                img_layout,
+                live,
+            },
+            target,
+        )
     }
 
-    pub fn resize(&mut self, w: u32, h: u32) {
+    pub fn create_target(&self, window: Arc<Window>) -> Result<Target, String> {
+        let size = window.inner_size();
+        let surface = self
+            .instance
+            .create_surface(window)
+            .map_err(|e| e.to_string())?;
+        let caps = surface.get_capabilities(&self.adapter);
+        if !caps.formats.contains(&self.format) {
+            return Err("format surface tidak cocok dengan pipeline".into());
+        }
+        let alpha_mode = if caps.alpha_modes.contains(&self.alpha_mode) {
+            self.alpha_mode
+        } else {
+            caps.alpha_modes[0]
+        };
+        let config = wgpu::SurfaceConfiguration {
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+            format: self.format,
+            width: size.width.max(1),
+            height: size.height.max(1),
+            present_mode: wgpu::PresentMode::Fifo,
+            desired_maximum_frame_latency: 2,
+            alpha_mode,
+            view_formats: vec![],
+        };
+        surface.configure(&self.device, &config);
+        Ok(Target { surface, config })
+    }
+
+    pub fn resize(&self, target: &mut Target, w: u32, h: u32) {
         if w == 0 || h == 0 {
             return;
         }
-        self.config.width = w;
-        self.config.height = h;
-        self.surface.configure(&self.device, &self.config);
+        target.config.width = w;
+        target.config.height = h;
+        target.surface.configure(&self.device, &target.config);
     }
 
     pub fn new_video_tex(&self, w: u32, h: u32) -> VideoTex {
@@ -533,12 +576,13 @@ impl Gpu {
     }
 
     pub fn render(
-        &mut self,
+        &self,
+        target: &Target,
         scissor: (u32, u32, u32, u32),
         items: &[DrawItem],
     ) -> Result<(), wgpu::SurfaceError> {
         let count = self.write_draws(items);
-        let frame = self.surface.get_current_texture()?;
+        let frame = target.surface.get_current_texture()?;
         let view = frame
             .texture
             .create_view(&wgpu::TextureViewDescriptor::default());
@@ -589,7 +633,7 @@ impl Gpu {
             mip_level_count: 1,
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
-            format: self.config.format,
+            format: self.format,
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
             view_formats: &[],
         });
@@ -602,7 +646,7 @@ impl Gpu {
             mapped_at_creation: false,
         });
         let bgr = matches!(
-            self.config.format,
+            self.format,
             wgpu::TextureFormat::Bgra8Unorm | wgpu::TextureFormat::Bgra8UnormSrgb
         );
         Offscreen {

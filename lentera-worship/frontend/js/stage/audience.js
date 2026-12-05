@@ -3,6 +3,7 @@ import { $, setStatus } from "../core/utils.js";
 import { state } from "../core/state.js";
 import { convertFileSrc, emitEvent, invoke } from "../core/tauri.js";
 import { loadOutput } from "../../shared/output-state.js";
+import { stageSend } from "./stage-bridge.js";
 import {
   nativeSetSlide,
   nativeShow,
@@ -12,6 +13,8 @@ import {
 
 export function emitPayload(payload) {
   nativeSetSlide(payload);
+  const n = state.slides[state.liveIndex + 1];
+  stageSend(payload, n ? toPayload(n) : null);
 }
 
 const isUrl = (v) =>
@@ -84,10 +87,17 @@ document.addEventListener("click", async (e) => {
     emitPayload(toPayload(state.slides[i]));
   const mons = await nativeMonitors();
   const sc = getNativeScreen();
+  const has = (s) =>
+    s.monitor
+      ? mons.some(
+          (m) =>
+            m.name === s.monitor.name &&
+            m.w === s.monitor.w &&
+            m.h === s.monitor.h,
+        )
+      : !!mons[s.index];
   const full =
-    sc.mode === "monitor"
-      ? !!mons[sc.index]
-      : sc.mode === "auto" && mons.length > 1;
+    sc.mode === "monitor" ? has(sc) : sc.mode === "auto" && mons.length > 1;
   setStatus(
     full ? "Audience: second screen (fullscreen)." : "Audience: test window.",
   );

@@ -17,6 +17,77 @@ mod pro_parser;
 mod session_pack;
 mod store_ops;
 mod video_player;
+
+#[tauri::command]
+fn props_load(app: tauri::AppHandle) -> Result<String, String> {
+    let path = data_dir::data_dir(&app)?.join("props.json");
+    Ok(fs::read_to_string(path).unwrap_or_default())
+}
+
+#[tauri::command]
+fn props_save(app: tauri::AppHandle, json: String) -> Result<(), String> {
+    serde_json::from_str::<serde_json::Value>(&json).map_err(|e| e.to_string())?;
+    let dir = data_dir::data_dir(&app)?;
+    let tmp = dir.join("props.json.tmp");
+    fs::write(&tmp, json.as_bytes()).map_err(|e| e.to_string())?;
+    fs::rename(&tmp, dir.join("props.json")).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn screens_load(app: tauri::AppHandle) -> Result<String, String> {
+    let path = data_dir::data_dir(&app)?.join("screens.json");
+    Ok(fs::read_to_string(path).unwrap_or_default())
+}
+
+#[tauri::command]
+fn screens_save(app: tauri::AppHandle, json: String) -> Result<(), String> {
+    serde_json::from_str::<serde_json::Value>(&json).map_err(|e| e.to_string())?;
+    let dir = data_dir::data_dir(&app)?;
+    let tmp = dir.join("screens.json.tmp");
+    fs::write(&tmp, json.as_bytes()).map_err(|e| e.to_string())?;
+    fs::rename(&tmp, dir.join("screens.json")).map_err(|e| e.to_string())
+}
+
+#[derive(serde::Deserialize)]
+struct IdentItem {
+    index: usize,
+    x: i32,
+    y: i32,
+}
+
+#[tauri::command]
+async fn screens_identify(app: tauri::AppHandle, items: Vec<IdentItem>) -> Result<(), String> {
+    use tauri::{Manager, PhysicalPosition, PhysicalSize};
+    let mut opened = Vec::new();
+    for it in items {
+        let label = format!("identify-{}", it.index);
+        if let Some(old) = app.get_webview_window(&label) {
+            let _ = old.close();
+        }
+        let url = tauri::WebviewUrl::App(format!("identify.html?n={}", it.index + 1).into());
+        let win = tauri::WebviewWindowBuilder::new(&app, &label, url)
+            .decorations(false)
+            .always_on_top(true)
+            .focused(false)
+            .skip_taskbar(true)
+            .resizable(false)
+            .visible(false)
+            .build()
+            .map_err(|e| e.to_string())?;
+        let _ = win.set_size(PhysicalSize::new(360u32, 360u32));
+        let _ = win.set_position(PhysicalPosition::new(it.x + 40, it.y + 40));
+        let _ = win.show();
+        opened.push(win);
+    }
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_secs(3));
+        for w in opened {
+            let _ = w.close();
+        }
+    });
+    Ok(())
+}
+
 #[derive(serde::Serialize)]
 struct LoadResult {
     slides: Vec<Slide>,
@@ -178,6 +249,66 @@ fn toggle_audience(app: tauri::AppHandle) -> Result<bool, String> {
     Ok(external.is_some())
 }
 
+#[derive(serde::Deserialize)]
+struct StageRect {
+    x: i32,
+    y: i32,
+    w: u32,
+    h: u32,
+}
+
+#[tauri::command]
+async fn stage_show(
+    app: tauri::AppHandle,
+    id: String,
+    rect: Option<StageRect>,
+) -> Result<(), String> {
+    use tauri::{LogicalSize, Manager, PhysicalPosition, PhysicalSize};
+    let e = |x: tauri::Error| x.to_string();
+    let label = format!("stage-{id}");
+    let win = match app.get_webview_window(&label) {
+        Some(w) => w,
+        None => tauri::WebviewWindowBuilder::new(
+            &app,
+            &label,
+            tauri::WebviewUrl::App(format!("stage.html?id={id}").into()),
+        )
+        .title("Lentera Worship - Stage Display")
+        .inner_size(960.0, 540.0)
+        .decorations(false)
+        .focused(false)
+        .visible(false)
+        .build()
+        .map_err(e)?,
+    };
+    match rect {
+        Some(r) => {
+            win.set_fullscreen(false).map_err(e)?;
+            win.set_position(PhysicalPosition::new(r.x, r.y))
+                .map_err(e)?;
+            win.set_size(PhysicalSize::new(r.w, r.h)).map_err(e)?;
+            win.set_fullscreen(true).map_err(e)?;
+            let _ = win.set_cursor_visible(false);
+        }
+        None => {
+            win.set_fullscreen(false).map_err(e)?;
+            let _ = win.set_decorations(true);
+            let _ = win.set_cursor_visible(true);
+            win.set_size(LogicalSize::new(960.0, 540.0)).map_err(e)?;
+            win.center().map_err(e)?;
+        }
+    }
+    win.show().map_err(e)
+}
+
+#[tauri::command]
+fn stage_hide(app: tauri::AppHandle, id: String) {
+    use tauri::Manager;
+    if let Some(w) = app.get_webview_window(&format!("stage-{id}")) {
+        let _ = w.close();
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -280,6 +411,13 @@ pub fn run() {
             bible::commands::bible_download_usfm,
             bible::commands::bible_remove,
             ipc_bench::ipc_bench,
+            screens_identify,
+            screens_load,
+            screens_save,
+            stage_show,
+            stage_hide,
+            props_load,
+            props_save,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

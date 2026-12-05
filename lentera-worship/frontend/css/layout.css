@@ -289,3 +289,9 @@ select,
 #inputs-dlg :is(input[type="text"], input[type="number"], input:not([type])) {
   border-radius: 2px;
 }
+
+.clear-btn[aria-pressed="true"],
+#tb-clear-all[aria-pressed="true"] {
+  background: #c62828;
+  color: #fff;
+}

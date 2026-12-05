@@ -4,7 +4,9 @@
   "description": "enables the default permissions",
   "windows": [
     "main",
-    "audience"
+    "audience",
+    "stage-*"
+
   ],
   "permissions": [
     "core:default",

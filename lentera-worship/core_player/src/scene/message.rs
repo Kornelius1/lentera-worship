@@ -94,7 +94,7 @@ impl MessageState {
         let Some(m) = self.cfg.clone() else {
             return;
         };
-        if self.cache.len() >= 3 {
+        if self.cache.len() >= 6 {
             self.cache.clear();
         }
         let eng = engine.get_or_insert_with(TextEngine::new);

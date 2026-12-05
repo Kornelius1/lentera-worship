@@ -16,7 +16,7 @@ use crate::protocol::{Background, Message, Slide, Transition};
 use crate::renderer::{DrawItem, Gpu, ImageTex};
 use crate::text::TextEngine;
 
-use layout::{fx_kind, upload_bg_asset, BgMedia, FxKind};
+use layout::{ease, fx_kind, upload_bg_asset, BgMedia, FxKind, EASE_STD};
 use media::{ndi_name, LiveTex, RgbaLayer, VideoLayer};
 use message::MessageState;
 use render::{build_items, RenderCtx};
@@ -33,6 +33,28 @@ const FG_READY_TIMEOUT_MS: u64 = 1500;
 const BG_READY_TIMEOUT_MS: u64 = 150;
 const BG_LIVE_READY_TIMEOUT_MS: u64 = 5000;
 
+const PROP_FADE_S: f32 = 0.25;
+
+pub(crate) struct PropEntry {
+    pub(crate) id: String,
+    pub(crate) st: SlideState,
+    on: bool,
+    a0: f32,
+    t0: Instant,
+}
+
+impl PropEntry {
+    pub(crate) fn alpha(&self, now: Instant) -> f32 {
+        let t = (now.duration_since(self.t0).as_secs_f32() / PROP_FADE_S).clamp(0.0, 1.0);
+        let target = if self.on { 1.0 } else { 0.0 };
+        self.a0 + (target - self.a0) * ease(EASE_STD, t)
+    }
+
+    fn animating(&self) -> bool {
+        Instant::now().duration_since(self.t0).as_secs_f32() < PROP_FADE_S + 0.05
+    }
+}
+
 pub struct Scene {
     out: (u32, u32),
     cur: SlideState,
@@ -47,6 +69,8 @@ pub struct Scene {
     msg: MessageState,
     live: HashMap<String, LiveTex>,
     perf: Perf,
+    props: Vec<PropEntry>,
+    prop_images: HashMap<String, ImageTex>,
 }
 
 impl Scene {
@@ -71,6 +95,8 @@ impl Scene {
             msg: MessageState::new(now),
             live: HashMap::new(),
             perf: Perf::new(),
+            props: Vec::new(),
+            prop_images: HashMap::new(),
         }
     }
 
@@ -111,14 +137,107 @@ impl Scene {
             || self.bg_media.is_some()
             || self.bg_old.as_ref().map_or(false, |o| o.media.is_some())
             || !self.live.is_empty()
+            || self
+                .props
+                .iter()
+                .any(|p| !p.st.pool.is_empty() || !p.st.plain.is_empty())
     }
 
     pub fn animating(&self) -> bool {
-        self.old.is_some() || self.bg_old.is_some() || self.msg.animating()
+        self.old.is_some()
+            || self.bg_old.is_some()
+            || self.msg.animating()
+            || self.props.iter().any(|p| p.animating())
     }
 
     pub fn set_message(&mut self, m: Option<Message>) {
         self.msg.set(m);
+    }
+
+    pub fn set_prop(&mut self, gpu: &Gpu, id: String, slide: Option<Slide>) {
+        let now = Instant::now();
+        let Some(mut slide) = slide else {
+            if let Some(p) = self.props.iter_mut().find(|p| p.id == id) {
+                p.a0 = p.alpha(now);
+                p.t0 = now;
+                p.on = false;
+            }
+            return;
+        };
+        if !(slide.width > 0.0 && slide.height > 0.0) {
+            println!("error: ukuran prop tidak valid");
+            return;
+        }
+        slide.layers.sort_by_key(|l| l.z);
+        let mut pool: HashMap<String, VideoLayer> = HashMap::new();
+        let mut plain: HashMap<String, RgbaLayer> = HashMap::new();
+        let mut reuse: HashMap<String, VideoLayer> = HashMap::new();
+        let mut reuse_plain: HashMap<String, RgbaLayer> = HashMap::new();
+        let mut keys = Vec::with_capacity(slide.layers.len());
+        for layer in &slide.layers {
+            keys.push(prepare_layer(
+                gpu,
+                &mut self.prop_images,
+                layer,
+                &mut pool,
+                &mut plain,
+                &mut reuse,
+                &mut reuse_plain,
+            ));
+        }
+        let texts = build_slide_texts(gpu, &mut self.engine, &slide, self.out);
+        let st = SlideState {
+            slide: Some(slide),
+            keys,
+            pool,
+            plain,
+            texts,
+        };
+        match self.props.iter().position(|p| p.id == id) {
+            Some(i) => {
+                let p = &mut self.props[i];
+                let a = p.alpha(now);
+                p.st = st;
+                p.a0 = a;
+                p.t0 = now;
+                p.on = true;
+            }
+            None => self.props.push(PropEntry {
+                id,
+                st,
+                on: true,
+                a0: 0.0,
+                t0: now,
+            }),
+        }
+        self.prune_prop_images();
+    }
+
+    pub fn clear_props(&mut self) {
+        let now = Instant::now();
+        for p in self.props.iter_mut() {
+            if p.on {
+                p.a0 = p.alpha(now);
+                p.t0 = now;
+                p.on = false;
+            }
+        }
+    }
+
+    fn prune_prop_images(&mut self) {
+        let mut used: HashSet<String> = HashSet::new();
+        for p in &self.props {
+            if let Some(s) = &p.st.slide {
+                for l in &s.layers {
+                    if l.kind == "image" {
+                        if let Some(path) = &l.path {
+                            used.insert(path.clone());
+                        }
+                    }
+                }
+            }
+        }
+        self.prop_images.retain(|k, _| used.contains(k));
     }
 
     pub fn same_background(&self, b: &Background) -> bool {
@@ -296,7 +415,7 @@ impl Scene {
         }
 
         let fg_ready = self.cur.ready();
-        
+
         if let Some(o) = self.old.as_mut() {
             if o.start.is_none() {
                 if fg_ready {
@@ -361,6 +480,15 @@ impl Scene {
 
         self.msg.tick_cleanup(now);
 
+        for p in self.props.iter_mut() {
+            p.st.advance(gpu, now);
+        }
+        let before = self.props.len();
+        self.props.retain(|p| p.on || p.alpha(now) > 0.001);
+        if self.props.len() != before {
+            self.prune_prop_images();
+        }
+
         let name = if transitioning {
             "tick_transition"
         } else {
@@ -386,6 +514,8 @@ impl Scene {
             bg_visible: self.bg_visible,
             live: &self.live,
             msg: &self.msg,
+            props: &self.props,
+            prop_images: &self.prop_images,
         };
         build_items(&ctx, win_w, win_h)
     }

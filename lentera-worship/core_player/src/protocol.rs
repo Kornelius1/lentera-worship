@@ -1,6 +1,15 @@
 use serde::Deserialize;
 
 #[derive(Debug, Clone, Deserialize)]
+pub struct MonitorSel {
+    pub name: String,
+    pub x: i32,
+    pub y: i32,
+    pub w: u32,
+    pub h: u32,
+}
+
+#[derive(Debug, Clone, Deserialize)]
 pub struct Rect {
     pub x: f32,
     pub y: f32,
@@ -120,14 +129,20 @@ pub enum Cmd {
     SetTransition(Transition),
     SetOutput(Output),
     Screen {
+        #[serde(default = "audience")]
+        screen: String,
         #[serde(default)]
         mode: String,
         #[serde(default)]
         index: usize,
+        #[serde(default)]
+        monitor: Option<MonitorSel>,
     },
     ListMonitors,
     Quit,
     Show {
+        #[serde(default = "audience")]
+        screen: String,
         on: bool,
     },
     Preview {
@@ -137,6 +152,11 @@ pub enum Cmd {
         path: String,
         fps: u32,
     },
+    SetProp {
+        id: String,
+        slide: Option<Slide>,
+    },
+    ClearProps,
 }
 
 fn yes() -> bool {
@@ -145,4 +165,8 @@ fn yes() -> bool {
 
 fn full() -> f32 {
     1.0
+}
+
+fn audience() -> String {
+    "audience".to_string()
 }
