@@ -328,7 +328,14 @@ function fieldRow(f, l) {
       });
     }
   }
-  row.appendChild(inp);
+  if (f.t === "num") {
+    const spin = el("div", "ed-spin");
+    spin.appendChild(inp);
+    row.appendChild(spin);
+  } else {
+    row.appendChild(inp);
+  }
+  return row;
   return row;
 }
 

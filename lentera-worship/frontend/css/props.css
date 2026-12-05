@@ -64,7 +64,7 @@
   row-gap: 4px;
   min-height: 0;
   padding: 6px 30px 6px 6px;
-  border-radius: 2px;
+  border-radius: 4px;
   background: var(--pr-card);
   outline: 2px solid rgba(255, 255, 255, 0.1);
   overflow: visible;
@@ -155,12 +155,12 @@
   height: 24px;
   gap: 1px;
   min-width: 0;
-  border-radius: 2px;
+  border-radius: 4px;
   font-size: 10px;
   color: #999;
 }
 #props-dlg .pr-f:focus-within {
-  box-shadow: 0 0 0 1px #e5a64b;
+  box-shadow: 0 0 0 1px var(--accent);
 }
 #props-dlg .pr-f span {
   flex: none;
@@ -170,7 +170,7 @@
   width: 18px;
   height: 100%;
   background: var(--pr-ctl);
-  border-radius: 2px 0 0 2px;
+  border-radius: 4px 0 0 2px;
 }
 #props-dlg .pr-f input {
   flex: 1;
@@ -213,7 +213,7 @@
   width: 20px;
   height: 20px;
   border: 0;
-  border-radius: 2px;
+  border-radius: 4px;
   background: transparent;
   color: #999;
   font-size: 11px;
@@ -231,7 +231,7 @@
   background: #3a3a3c;
   color: #ddd;
   border: 0;
-  border-radius: 2px;
+  border-radius: 4px;
   font-size: 12px;
 }
 #props-dlg .pr-head .cf-btn:not(.primary):hover {
@@ -269,7 +269,7 @@
   gap: 1px;
 }
 #props-dlg .pr-head .pr-auto .cf-btn:not(.primary) {
-  border-radius: 2px 0 0 2px;
+  border-radius: 4px 0 0 2px;
 }
 #props-dlg .pr-ah {
   display: flex;
@@ -303,7 +303,7 @@
   background: var(--pr-ctl);
 }
 #props-dlg .pr-ah:focus-within {
-  box-shadow: 0 0 0 1px #e5a64b;
+  box-shadow: 0 0 0 1px var(--accent);
 }
 #props-dlg .pr-ah input {
   width: 32px;
