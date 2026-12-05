@@ -26,10 +26,7 @@ import {
   lib,
   refreshGrid,
 } from "./library/fg-lib.js";
-import {
-  initBackgroundPanel,
-  syncPanel,
-} from "./background/bg-slides.js";
+import { initBackgroundPanel, syncPanel } from "./background/bg-slides.js";
 import { loadGroups } from "./library/bg-lib-store.js";
 import { initExplorer } from "./library/bg-lib.js";
 import { syncCamsSoon } from "./stage/cam-usage.js";
@@ -42,11 +39,15 @@ import { initTransitionUi } from "./stage/transition-ui.js";
 import { setTransition } from "../shared/transition-state.js";
 import "./songs/songs.js";
 import "./songs/song-import.js";
-import "./shell/settings.js";
 import { loadOutput, saveOutput } from "../shared/output-state.js";
 import { emitPayload, toPayload } from "./stage/audience.js";
 import { openLaunchFile, initSessionTracking } from "./core/file-session.js";
 import { initNativeBridge } from "./stage/native-bridge.js";
+import { initScreens } from "./stage/screens-config.js";
+import { initStageBridge } from "./stage/stage-bridge.js";
+import { initClearGroup } from "./sorter/clear-group.js";
+import { initSettingsTabs } from "./shell/settings.js";
+import { initProps } from "./stage/props.js";
 
 const applyOutputRatio = () => {
   const o = loadOutput();
@@ -65,8 +66,10 @@ initProperties();
 await lib.load();
 initLibrary();
 initMessagePanel();
+initClearGroup();
 initResizer();
 initTransitionUi();
+initSettingsTabs();
 applyOutputRatio();
 
 await onBackgroundChange((bg) => {
@@ -111,5 +114,7 @@ on("groups-changed", syncCamsSoon);
 on("lib-changed", syncCamsSoon);
 
 await initNativeBridge();
-await initSessionTracking();
+await initScreens();
+await initStageBridge();
 await openLaunchFile();
+await initProps();

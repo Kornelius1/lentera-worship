@@ -12,6 +12,7 @@ use super::layout::{
 use super::media::{is_gif, ndi_name, LiveTex};
 use super::slide::{BgOut, Outgoing, SlideState};
 use super::MessageState;
+use super::PropEntry;
 
 pub(crate) struct RenderCtx<'a> {
     pub(crate) out: (u32, u32),
@@ -24,6 +25,8 @@ pub(crate) struct RenderCtx<'a> {
     pub(crate) bg_visible: bool,
     pub(crate) live: &'a HashMap<String, LiveTex>,
     pub(crate) msg: &'a MessageState,
+    pub(crate) props: &'a [PropEntry],
+    pub(crate) prop_images: &'a HashMap<String, ImageTex>,
 }
 
 fn push_background<'a>(ctx: &RenderCtx<'a>, items: &mut Vec<DrawItem<'a>>, g: &Geo, now: Instant) {
@@ -198,6 +201,15 @@ pub(crate) fn build_items<'a>(
     let mut items: Vec<DrawItem<'a>> = Vec::new();
     push_background(ctx, &mut items, &g, now);
     push_foreground(ctx, &mut items, &g, now);
+    for p in ctx.props {
+        let a = p.alpha(now);
+        if a <= 0.001 {
+            continue;
+        }
+        let mut look = FULL;
+        look.op = a;
+        push_slide(ctx, &mut items, &g, &p.st, ctx.prop_images, look);
+    }
     ctx.msg.push_items(&mut items, win_w, win_h, now);
     (items, scissor)
 }
@@ -210,16 +222,16 @@ fn push_foreground<'a>(ctx: &RenderCtx<'a>, items: &mut Vec<DrawItem<'a>>, g: &G
             let p = anim_p(o.start, o.ms, now);
             let (lo, ln, veil) = fx_looks(o.kind, p, g.ow, o.text_only);
             if let Some(l) = lo {
-                push_slide(ctx, items, g, &o.st, l);
+                push_slide(ctx, items, g, &o.st, ctx.images, l);
             }
             if let Some(l) = ln {
-                push_slide(ctx, items, g, cur, l);
+                push_slide(ctx, items, g, cur, ctx.images, l);
             }
             if veil > 0.0 {
                 push_veil(items, g, veil);
             }
         }
-        None => push_slide(ctx, items, g, cur, FULL),
+        None => push_slide(ctx, items, g, cur, ctx.images, FULL),
     }
 }
 
@@ -228,9 +240,9 @@ fn push_slide<'a>(
     items: &mut Vec<DrawItem<'a>>,
     g: &Geo,
     st: &'a SlideState,
+    images: &'a HashMap<String, ImageTex>,
     look: Look,
 ) {
-    let images: &'a HashMap<String, ImageTex> = ctx.images;
     let live: &'a HashMap<String, LiveTex> = ctx.live;
     let Some(slide) = &st.slide else {
         return;
@@ -386,4 +398,3 @@ fn push_slide<'a>(
     }
     apply_blur(&mut items[first..], g, look.blur);
 }
-

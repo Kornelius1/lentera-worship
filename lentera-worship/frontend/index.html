@@ -12,6 +12,7 @@
     <link rel="stylesheet" href="css/bible.css" />
     <link rel="stylesheet" href="css/song.css" />
     <link rel="stylesheet" href="css/settings.css" />
+    <link rel="stylesheet" href="css/props.css" />
     <link rel="stylesheet" href="css/formatting.css" />
     <link rel="stylesheet" href="css/layout.css" />
   </head>
@@ -189,8 +190,8 @@
             <button
               class="clear-btn"
               id="tb-blank"
-              aria-pressed="false"
-              title="Show / hide audience screen"
+              title="Clear Slide (F2)"
+              aria-label="Clear slide"
               aria-label="Show or hide audience screen"
             >
               <svg
@@ -517,6 +518,26 @@
             <i class="fa-solid fa-book-bible"></i>
           </button>
         </div>
+        <div class="tb-group" id="tb-grp-clear">
+          <button
+            class="tb"
+            id="tb-clear-all"
+            aria-pressed="false"
+            title="Clear All (F1)"
+            aria-label="Clear all"
+          >
+            <i class="fa-solid fa-eraser"></i>
+          </button>
+          <button
+            class="tb"
+            id="tb-props"
+            aria-pressed="false"
+            title="Props (Clear Props: F5)"
+            aria-label="Props"
+          >
+            <i class="fa-solid fa-layer-group"></i>
+          </button>
+        </div>
         <span class="sp"></span>
         <div class="tb-group" id="tb-grp-trans">
           <label class="tr-f"
@@ -617,8 +638,8 @@
               class="clear-btn"
               id="bg-toggle"
               aria-pressed="false"
-              title="Click: show / hide background. Right-click: remove background"
-              aria-label="Show or hide background"
+              title="Clear Background (F3). Right-click: remove background"
+              aria-label="Clear background"
             >
               <svg
                 class="eye-open"
@@ -734,6 +755,76 @@
       tabindex="-1"
       aria-hidden="true"
     />
+
+    <dialog id="props-dlg">
+      <header class="pr-head">
+        <b>Props</b>
+        <span class="sp"></span>
+        <button id="pr-add" type="button" class="cf-btn primary">Add…</button>
+        <div class="pr-auto">
+          <button
+            id="pr-auto"
+            type="button"
+            class="cf-btn"
+            title="Arrange active props automatically"
+          >
+            Auto-Layout
+          </button>
+          <label
+            class="pr-ah"
+            title="Tinggi prop saat Auto-Layout (% tinggi layar)"
+          >
+            <svg width="10" height="12" viewBox="0 0 10 12" aria-hidden="true">
+              <path d="M5 0 9 4H6v4h3l-4 4-4-4h3V4H1z" fill="currentColor" />
+            </svg>
+            <input
+              id="pr-auto-h"
+              type="number"
+              min="3"
+              max="100"
+              step="1"
+              value="14"
+            />
+            <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
+              <circle
+                cx="2.2"
+                cy="2.2"
+                r="1.6"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.1"
+              />
+              <circle
+                cx="7.8"
+                cy="7.8"
+                r="1.6"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.1"
+              />
+              <path
+                d="M8 1 2 9"
+                stroke="currentColor"
+                stroke-width="1.1"
+                stroke-linecap="round"
+              />
+            </svg>
+          </label>
+        </div>
+        <button
+          id="pr-clear"
+          type="button"
+          class="cf-btn"
+          title="Clear Props (F5)"
+        >
+          Clear
+        </button>
+        <button id="pr-close" type="button" class="cf-btn" aria-label="Close">
+          ✕
+        </button>
+      </header>
+      <div id="pr-list"></div>
+    </dialog>
 
     <dialog id="inputs-dlg">
       <header class="in-head">
@@ -889,28 +980,6 @@
         <button id="in-cancel" type="button">Cancel</button>
         <button id="in-close" type="button" class="primary">Done</button>
       </footer>
-    </dialog>
-
-    <dialog id="settings-dlg">
-      <h2>Settings</h2>
-      <h3>Audience output</h3>
-      <label class="row"
-        ><span>Resolution</span>
-        <select id="out-preset">
-          <option value="1920x1080">16:9 Full HD</option>
-          <option value="3840x2160">16:9 4K</option>
-          <option value="1920x1200">16:10</option>
-          <option value="1024x768">4:3</option>
-          <option value="custom">Custom…</option>
-        </select>
-      </label>
-      <div class="row" id="out-custom" hidden>
-        <input id="out-w" type="number" min="320" max="16384" step="1" /> ×
-        <input id="out-h" type="number" min="240" max="16384" step="1" />
-      </div>
-      <div class="cf-btns">
-        <button id="out-save" type="button" class="cf-btn primary">Save</button>
-      </div>
     </dialog>
 
     <dialog id="about-dlg">

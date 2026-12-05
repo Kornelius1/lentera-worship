@@ -14,10 +14,14 @@ function loadScreen() {
   try {
     const s = JSON.parse(localStorage.getItem(SCREEN_KEY));
     if (s && ["auto", "monitor", "window"].includes(s.mode)) {
-      return { mode: s.mode, index: Number(s.index) || 0 };
+      return {
+        mode: s.mode,
+        index: Number(s.index) || 0,
+        monitor: s.monitor || null,
+      };
     }
   } catch {}
-  return { mode: "auto", index: 0 };
+  return { mode: "auto", index: 0, monitor: null };
 }
 
 let monitors = [];
@@ -32,6 +36,8 @@ const state = {
   slide: null,
   preview: null,
   screen: loadScreen(),
+  extra: {},
+  props: {},
 };
 
 let chain = Promise.resolve();
@@ -43,6 +49,18 @@ function snapshot() {
     out({ cmd: "screen", ...state.screen }),
     out({ cmd: "show", on: state.shown }),
   ];
+  for (const [id, s] of Object.entries(state.extra)) {
+    lines.push(
+      out({
+        cmd: "screen",
+        screen: id,
+        mode: s.mode,
+        index: s.index,
+        monitor: s.monitor || null,
+      }),
+    );
+    lines.push(out({ cmd: "show", screen: id, on: !!s.shown }));
+  }
   if (state.preview) lines.push(out({ cmd: "preview", ...state.preview }));
   if (state.output) lines.push(out({ cmd: "set_output", ...state.output }));
   if (state.transition)
@@ -50,6 +68,9 @@ function snapshot() {
   if (state.background !== undefined)
     lines.push(out({ cmd: "set_background", background: state.background }));
   lines.push(out({ cmd: "background_visible", visible: state.bgVisible }));
+  for (const [id, p] of Object.entries(state.props)) {
+    lines.push(out({ cmd: "set_prop", id, slide: p }));
+  }
   if (state.message)
     lines.push(out({ cmd: "set_message", message: state.message }));
   if (state.slide) lines.push(out({ cmd: "set_slide", ...state.slide }));
@@ -82,8 +103,8 @@ export function nativeShow(on) {
 
 export const getNativeScreen = () => ({ ...state.screen });
 
-export function nativeScreen(mode, index = 0) {
-  state.screen = { mode, index: Number(index) || 0 };
+export function nativeScreen(mode, index = 0, monitor = null) {
+  state.screen = { mode, index: Number(index) || 0, monitor };
   try {
     localStorage.setItem(SCREEN_KEY, JSON.stringify(state.screen));
   } catch {}
@@ -142,6 +163,17 @@ export async function initNativeBridge() {
   });
   await event.listen("player-status", (e) => {
     const line = String(e.payload === undefined ? "" : e.payload);
+    if (line.startsWith("monitors_changed: ")) {
+      try {
+        monitors = JSON.parse(line.slice(18));
+      } catch {
+        monitors = [];
+      }
+      window.dispatchEvent(
+        new CustomEvent("lw-monitors-changed", { detail: monitors }),
+      );
+      return;
+    }
     if (line.startsWith("monitors: ")) {
       try {
         monitors = JSON.parse(line.slice(10));
@@ -155,6 +187,33 @@ export async function initNativeBridge() {
       console.log("player:", line);
     }
   });
+  window.__lw = { nativeScreenOf, nativeShowOf, nativeIdentify };
+}
+
+export async function nativeIdentify() {
+  const list = await nativeMonitors();
+  const items = list.map((m) => ({ index: m.index, x: m.x, y: m.y }));
+  return tauri().core.invoke("screens_identify", { items });
+}
+
+export function nativeScreenOf(id, mode, index = 0, monitor = null) {
+  const prev = state.extra[id] || { shown: false };
+  state.extra[id] = { ...prev, mode, index: Number(index) || 0, monitor };
+  return enqueue([
+    out({
+      cmd: "screen",
+      screen: id,
+      mode,
+      index: state.extra[id].index,
+      monitor,
+    }),
+  ]);
+}
+
+export function nativeShowOf(id, on) {
+  const prev = state.extra[id] || { mode: "window", index: 0 };
+  state.extra[id] = { ...prev, shown: !!on };
+  return enqueue([out({ cmd: "show", screen: id, on: !!on })]);
 }
 
 export async function nativePreview(on, width = 480, fps = 25) {
@@ -197,4 +256,24 @@ export function nativeRestore() {
 
 export function nativeTransport(action, value = 0) {
   return enqueue([out({ cmd: "transport", action, value })]);
+}
+
+export function nativeSetProp(id, slide) {
+  if (slide) {
+    state.props[id] = {
+      width: slide.width,
+      height: slide.height,
+      layers: slide.layers,
+    };
+  } else {
+    delete state.props[id];
+  }
+  return enqueue([
+    out({ cmd: "set_prop", id, slide: slide ? state.props[id] : null }),
+  ]);
+}
+
+export function nativeClearProps() {
+  state.props = {};
+  return enqueue([out({ cmd: "clear_props" })]);
 }

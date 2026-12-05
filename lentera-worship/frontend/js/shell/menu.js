@@ -198,14 +198,45 @@ const MENUS = [
         run: press("tb-audience"),
       },
       {
-        label: "Blank audience screen",
-        key: "B",
+        label: "Clear all",
+        key: "F1",
+        checked: pressed("tb-clear-all"),
+        run: press("tb-clear-all"),
+      },
+      {
+        label: "Clear slide",
+        key: "F2",
         checked: pressed("tb-blank"),
         run: press("tb-blank"),
+      },
+      {
+        label: "Clear background",
+        key: "F3",
+        checked: pressed("bg-toggle"),
+        run: press("bg-toggle"),
+      },
+      {
+        label: "Clear props",
+        key: "F5",
+        run: () =>
+          window.dispatchEvent(new KeyboardEvent("keydown", { key: "F5" })),
+      },
+      {
+        label: "Props…",
+        run: () => window.dispatchEvent(new CustomEvent("lw-open-props")),
       },
       { sep: true },
       { label: "Bible…", run: press("tb-bible") },
       { sep: true },
+      {
+        label: "Screens…",
+        run: () => {
+          openSettings();
+          window.dispatchEvent(
+            new CustomEvent("lw-settings-tab", { detail: "screens" }),
+          );
+        },
+      },
       { label: "Settings…", run: () => openSettings() },
     ],
   },
