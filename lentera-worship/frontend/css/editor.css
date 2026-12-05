@@ -129,6 +129,10 @@
   text-align: left;
   cursor: pointer;
 }
+.ed-fs-i.multi {
+  background: var(--accent-tint);
+  border-color: var(--accent);
+}
 .ed-fs-i:hover {
   background: var(--bg2);
 }
@@ -196,9 +200,39 @@
   pointer-events: auto;
   cursor: move;
 }
+.ed-hit.multi {
+  outline: 1px dashed var(--accent);
+}
 .ed-hit.txt {
+  cursor: move;
+}
+.ed-hit.txt.sel {
   cursor: text;
 }
+
+.ed-ov.dragging[data-drag="move"] {
+  cursor: move;
+}
+.ed-ov.dragging[data-drag="nw"],
+.ed-ov.dragging[data-drag="se"] {
+  cursor: nwse-resize;
+}
+.ed-ov.dragging[data-drag="ne"],
+.ed-ov.dragging[data-drag="sw"] {
+  cursor: nesw-resize;
+}
+.ed-ov.dragging[data-drag="n"],
+.ed-ov.dragging[data-drag="s"] {
+  cursor: ns-resize;
+}
+.ed-ov.dragging[data-drag="e"],
+.ed-ov.dragging[data-drag="w"] {
+  cursor: ew-resize;
+}
+.ed-ov.dragging[data-drag="rot"] {
+  cursor: grabbing;
+}
+
 .ed-hit:hover {
   outline: 1px solid rgba(255, 255, 255, 0.35);
 }
@@ -539,6 +573,16 @@
   gap: 6px 8px;
   padding: 2px 10px 10px;
 }
+.ed-laybar {
+  display: flex;
+  gap: 4px;
+  padding: 4px 6px;
+}
+.ed-layer.multi {
+  background: var(--accent-tint);
+  color: var(--hi);
+}
+
 .ed-stylebar .ed-btn {
   height: 28px;
   padding: 0 10px;
@@ -754,4 +798,74 @@
     12px ui-monospace,
     Consolas,
     monospace;
+}
+
+.ed-fs {
+  padding: 0;
+  background: #111;
+}
+.ed-fs-i {
+  position: relative;
+  margin: 0;
+  padding: 10px 22px 6px;
+  background:
+    radial-gradient(circle at 50% 50%, #3a3a3c 0 3px, transparent 3.5px) 0 0 /
+      14px 16px repeat-y,
+    radial-gradient(circle at 50% 50%, #3a3a3c 0 3px, transparent 3.5px) 100%
+      0 / 14px 16px repeat-y;
+  background-color: #111;
+  background-repeat: repeat-y, repeat-y;
+  border: 0;
+  border-radius: 0;
+}
+.ed-fs-i::before {
+  content: "";
+  position: absolute;
+  inset: 0 22px;
+  background: transparent;
+  outline: 2px solid #000;
+  pointer-events: none;
+}
+.ed-fs-i:hover {
+  background-color: #1a1a1c;
+}
+.ed-fs-i.sel {
+  background-color: #1a1a1c;
+}
+
+.ed-fs-i.multi::before {
+  outline: 2px dashed var(--accent);
+}
+.ed-fs-th {
+  box-shadow: none;
+}
+.ed-fs-cap {
+  justify-content: center;
+  margin-top: 6px;
+  color: var(--dim);
+}
+.ed-fs-i.sel .ed-fs-cap {
+  color: var(--hi);
+}
+.ed-fs-n {
+  min-width: 14px;
+  font-weight: 600;
+}
+
+.ed-root .ed-fs {
+  scrollbar-width: auto;
+  scrollbar-color: auto;
+}
+.ed-root .ed-fs::-webkit-scrollbar {
+  width: 2px;
+}
+.ed-root .ed-fs::-webkit-scrollbar-track {
+  background: transparent;
+}
+.ed-root .ed-fs::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 0;
+}
+.ed-root .ed-fs:hover::-webkit-scrollbar-thumb {
+  background: #666;
 }

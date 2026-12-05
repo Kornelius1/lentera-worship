@@ -7,7 +7,7 @@ import { emit } from "../core/bus.js";
 import { askConfirm } from "../ui/confirm.js";
 import { el } from "./dom.js";
 import { isText } from "./fields.js";
-import { ed, L, q, snapshot, isDirty, onEd } from "./session.js";
+import { ed, L, q, snapshot, isDirty, onEd, fireEd } from "./session.js";
 import { resetHistory, go } from "./history.js";
 import { initCanvas, renderOverlay, renderPreview } from "./canvas.js";
 import { startEdit, endEdit, styleEditBox } from "./textedit.js";
@@ -55,6 +55,7 @@ const initialSel = () => {
 
 function selectLayer(i) {
   endEdit();
+  ed.multi.clear();
   ed.sel = i;
   renderLayers();
   renderFields();
@@ -64,6 +65,8 @@ function selectLayer(i) {
 function selectSlide(k) {
   if (k < 0 || k >= ed.items.length || k === ed.cur) return;
   endEdit();
+  ed.multi.clear();
+  ed.slides.clear();
   ed.cur = k;
   ed.sel = initialSel();
   renderAll();
@@ -107,6 +110,8 @@ function close() {
   ed.root.remove();
   ed.root = null;
   ed.items = [];
+  ed.multi.clear();
+  ed.slides.clear();
 }
 
 function save() {
@@ -146,6 +151,20 @@ async function cancel() {
   if (ok) close();
 }
 
+let zone = "layers";
+
+function selectAll() {
+  if (zone === "slides") {
+    ed.multi.clear();
+    ed.items.forEach((_, k) => ed.slides.add(k));
+  } else {
+    ed.slides.clear();
+    ed.items.forEach((it) => it.layers.forEach((l) => ed.multi.add(l)));
+  }
+  markCurrent();
+  fireEd("multi");
+}
+
 function onKey(e) {
   e.stopPropagation(); // jangan bocor ke pintasan global (B, panah, dst.)
   const typing =
@@ -154,12 +173,25 @@ function onKey(e) {
   const k = e.key.toLowerCase();
   // webview memuat ulang halaman pada Ctrl+R: cegah di semua kondisi
   if (mod && (k === "r" || k === "d")) e.preventDefault();
-  if (e.key === "Escape") return helpOpen() ? closeHelp() : cancel();
+  if (e.key === "Escape") {
+    if (ed.slides.size || ed.multi.size) {
+      ed.slides.clear();
+      ed.multi.clear();
+      markCurrent();
+      fireEd("multi");
+      return;
+    }
+    return helpOpen() ? closeHelp() : cancel();
+  }
   if (mod && k === "s") {
     e.preventDefault();
     return save();
   }
   if (typing) return;
+  if (mod && k === "a") {
+    e.preventDefault();
+    return selectAll();
+  }
   if (mod && k === "z") {
     e.preventDefault();
     e.shiftKey ? redo() : undo();
@@ -278,6 +310,15 @@ export function openEditor(i) {
   root.innerHTML = SKELETON;
   ed.root = root;
 
+  zone = "layers";
+  root.addEventListener(
+    "pointerdown",
+    (e) => {
+      if (e.target.closest(".ed-fs")) zone = "slides";
+      else if (e.target.closest(".ed-stage, .ed-lay")) zone = "layers";
+    },
+    true,
+  );
   root.addEventListener("keydown", onKey);
   window.addEventListener("keydown", onKeyCapture, true);
   root.addEventListener("click", (e) => {
