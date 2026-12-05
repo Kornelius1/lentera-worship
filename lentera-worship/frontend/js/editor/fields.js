@@ -5,7 +5,7 @@ import { baseName } from "../core/utils.js";
 const SR = window.SlideRenderer;
 
 export const ALPHA_OPTS = [
-  ["", "Auto (.mov = Straight)"],
+  ["", "Auto"],
   ["0", "Straight"],
   ["1", "Premultiplied"],
   ["2", "No alpha"],

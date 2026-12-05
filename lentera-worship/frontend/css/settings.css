@@ -4,7 +4,6 @@
   --bg-hover: #3a3a3a;
   --fg: #ddd;
   --fg-dim: #999;
-  --accent: #e5a64b;
   width: min(860px, 94vw);
   height: min(640px, 88vh);
   max-height: 88vh;
@@ -98,7 +97,7 @@
   background: var(--bg-inset);
   color: var(--fg);
   border: 0;
-  border-radius: 2px;
+  border-radius: 4px;
   font-size: 13px;
   text-align: center;
   color-scheme: dark;
@@ -118,7 +117,7 @@
 
 .scr-card {
   border: 1px solid rgba(128, 128, 128, 0.3);
-  border-radius: 2px;
+  border-radius: 4px;
   padding: 10px 12px;
   margin-bottom: 10px;
 }
@@ -139,14 +138,14 @@
   background: var(--bg-inset);
   color: var(--fg);
   border: 0;
-  border-radius: 2px;
+  border-radius: 4px;
   font-size: 13px;
   color-scheme: dark;
 }
 .scr-badge {
   font-size: 11px;
   padding: 2px 8px;
-  border-radius: 2px;
+  border-radius: 4px;
   background: rgba(128, 128, 128, 0.25);
 }
 .scr-stage {
@@ -184,7 +183,7 @@
   height: 30px;
   padding: 0 12px;
   border: 0;
-  border-radius: 2px;
+  border-radius: 4px;
   background: var(--bg-hover);
   color: var(--fg);
   font-size: 13px;

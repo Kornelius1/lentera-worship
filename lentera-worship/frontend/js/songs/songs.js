@@ -153,16 +153,14 @@ function askSong() {
     const body = mk("textarea", "song-body");
     body.placeholder =
       "Paste lyrics here.\nSeparate verses with a blank line.\nA [Chorus] or [Verse 1] line becomes the slide name.";
+    const field = mk("div", "song-f");
     const per = mk("input", "song-per");
     per.type = "number";
     per.min = "0";
-    per.value = "0";
-    const perRow = mk(
-      "label",
-      "cf-msg song-opts",
-      "Max lines per slide (0 = follow blank lines): ",
-    );
-    perRow.appendChild(per);
+    per.placeholder = "Default";
+    field.appendChild(per);
+    const perRow = mk("label", "cf-msg song-opts", "Max lines per slide: ");
+    perRow.appendChild(field);
     const cancel = mk("button", "cf-btn", "Cancel");
     const ok = mk("button", "cf-btn", "Add");
     const btns = mk("div", "cf-btns");

@@ -56,20 +56,34 @@ const press = (id) => () => $(id).click(); // reuse the existing button, so logi
 function resetLayout() {
   $("toolbar").hidden = false;
   resetSizes();
-
-  for (const [id, val] of [
-    ["zoom", 200],
-    ["bg-zoom", 160],
-  ]) {
-    const el = document.getElementById(id);
-    if (!el) continue;
-    el.value = val;
-    el.dispatchEvent(new Event("input", { bubbles: true }));
-    el.dispatchEvent(new Event("change", { bubbles: true }));
-  }
-
+  viewBtn("view-menu", "small")?.click();
+  viewBtn("bg-view-menu", "small")?.click();
   setStatus("Layout reset.");
 }
+
+const VIEWS = [
+  { id: "xl", label: "Extra large icons" },
+  { id: "large", label: "Large icons" },
+  { id: "medium", label: "Medium icons" },
+  { id: "small", label: "Small icons" },
+  { sep: true },
+  { id: "list", label: "List" },
+  { id: "tiles", label: "Tiles" },
+];
+
+const viewBtn = (menuId, id) => $(menuId)?.querySelector(`[data-view="${id}"]`);
+
+const viewSubmenu = (menuId) =>
+  VIEWS.map((v) =>
+    v.sep
+      ? v
+      : {
+          label: v.label,
+          checked: () =>
+            viewBtn(menuId, v.id)?.getAttribute("aria-checked") === "true",
+          run: () => viewBtn(menuId, v.id)?.click(),
+        },
+  );
 
 const MENUS = [
   {
@@ -183,8 +197,8 @@ const MENUS = [
           window.dispatchEvent(new KeyboardEvent("keydown", { key: "F11" })),
       },
       { sep: true },
-      { label: "Zoom in slides", run: press("zoom-in") },
-      { label: "Zoom out slides", run: press("zoom-out") },
+      { label: "Foreground view", submenu: viewSubmenu("view-menu") },
+      { label: "Background view", submenu: viewSubmenu("bg-view-menu") },
       { sep: true },
       { label: "Reset layout", run: resetLayout },
     ],

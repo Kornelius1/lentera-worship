@@ -1,11 +1,10 @@
-/* Add-song dialog. Tema flat, selaras dengan bible.css. Muat setelah file yang mendefinisikan cf-*. */
 .cf-box.song-box {
   --sb-bg: #252526;
   --sb-field: #1b1b1b;
   --sb-text: #ddd;
   --sb-dim: #999;
   --sb-hover: #3a3a3a;
-  --sb-accent: #e5a64b;
+  --sb-accent: var(--accent);
 
   display: flex;
   flex-direction: column;
@@ -29,7 +28,6 @@
   scrollbar-color: #55565b transparent;
 }
 
-/* semua kontrol satu gaya */
 .song-box input,
 .song-box textarea,
 .song-box .cf-btn {
@@ -38,7 +36,7 @@
   background: var(--sb-field);
   color: var(--sb-text);
   border: 0;
-  border-radius: 6px;
+  border-radius: 4px;
   font: inherit;
 }
 .song-box input,
@@ -47,9 +45,11 @@
   padding: 0 10px;
   line-height: normal;
 }
-.song-box ::placeholder { color: var(--sb-dim); opacity: 1; }
+.song-box ::placeholder {
+  color: var(--sb-dim);
+  opacity: 1;
+}
 
-/* tombol: default flat, tombol terakhir = ungu */
 .song-box .cf-btn {
   padding: 0 16px;
   background: transparent;
@@ -63,17 +63,22 @@
 .song-box .cf-btn.primary,
 .song-box .cf-btns .cf-btn:last-child {
   background: var(--sb-accent);
-  color: #121212;
+  color: var(--on-accent);
   font-weight: 600;
 }
 .song-box .cf-btn.primary:hover:not(:disabled),
 .song-box .cf-btns .cf-btn:last-child:hover:not(:disabled) {
-  background: #f0b866;
-  color: #121212;
+  background: var(--accent-hi);
+  color: var(--on-accent);
 }
-.song-box .cf-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.song-box .cf-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
 
-.song-title { width: 100%; }
+.song-title {
+  width: 100%;
+}
 .song-body {
   width: 100%;
   height: clamp(200px, 40vh, 320px);
@@ -82,16 +87,57 @@
   resize: vertical;
 }
 
-/* baris "Max lines per slide" */
 .song-opts {
   display: flex;
   align-items: center;
   gap: 8px;
   color: var(--sb-dim);
+  font-size: 12px;
 }
-.song-per { width: 64px; }
 
-.song-box :is(input, textarea, .cf-btn):focus-visible {
-  outline: none;
+.song-opts label {
+  color: var(--sb-dim);
+}
+
+.song-box .song-f {
+  display: flex;
+  align-items: center;
+  width: 72px;
+  height: 24px;
+  background: var(--sb-field);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.song-box .song-per {
+  flex: 1;
+  width: 0;
+  min-width: 0;
+  height: 100%;
+  padding: 0 0 0 8px;
+  background: #111112;
+  color: var(--sb-text);
+  border: 0;
+  border-radius: 0 2px 2px 0;
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  color-scheme: dark;
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+.song-box .song-per::-webkit-inner-spin-button,
+.song-box .song-per::-webkit-outer-spin-button {
+  -webkit-appearance: inner-spin-button;
+  appearance: auto;
+  display: block;
+  height: 24px;
+  margin: 0;
+  opacity: 0.6;
+}
+.song-box .song-per:hover::-webkit-inner-spin-button,
+.song-box .song-per:focus::-webkit-inner-spin-button {
+  opacity: 1;
+}
+.song-box .song-f:focus-within {
   box-shadow: 0 0 0 1px var(--sb-accent);
 }
