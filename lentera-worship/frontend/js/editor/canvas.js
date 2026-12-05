@@ -3,17 +3,21 @@ import { state } from "../core/state.js";
 import { toPayload } from "../stage/audience.js";
 import { el } from "./dom.js";
 import { isText } from "./fields.js";
-import { ed, L, q, fireEd } from "./session.js";
+import { ed, L, q, fireEd, onEd } from "./session.js";
 import { push } from "./history.js";
 
 const SR = window.SlideRenderer;
-const SGN = () => (SR.ROTATION_SIGN ?? -1);
+const SGN = () => SR.ROTATION_SIGN ?? -1;
 
 // hideIdx >= 0: teks layer itu dikosongkan (saat diedit di tempat)
 // _i = indeks layer asli, dipakai jalur cepat untuk menemukan elemennya
 export function payloadFor(k, hideIdx = -1) {
   const it = ed.items[k];
-  const layers = it.layers.map((l, i) => ({ ...l, _i: i, ...(i === hideIdx ? { text: "" } : null) }));
+  const layers = it.layers.map((l, i) => ({
+    ...l,
+    _i: i,
+    ...(i === hideIdx ? { text: "" } : null),
+  }));
   return toPayload({ ...state.slides[it.index], layers });
 }
 
@@ -23,7 +27,10 @@ function renderPreviewNow() {
   const p = payloadFor(ed.cur, ed.editing ? ed.editing.i : -1);
   q(".ed-canvas").style.setProperty("--ar", p.width / p.height);
   SR.renderThumbnail(host, p);
-  if (host._bg) SR.renderBackground(host._bg, ed.showBg ? state.bg : null, { preview: true });
+  if (host._bg)
+    SR.renderBackground(host._bg, ed.showBg ? state.bg : null, {
+      preview: true,
+    });
 }
 
 // banyak perubahan beruntun dalam satu frame digabung jadi satu render
@@ -77,10 +84,19 @@ export function renderOverlay() {
   const ov = q(".ed-ov");
   ov.replaceChildren();
   const layers = L();
-  const order = layers.map((_, i) => i).sort((a, b) => (layers[a].z ?? 0) - (layers[b].z ?? 0) || a - b);
+  const order = layers
+    .map((_, i) => i)
+    .sort((a, b) => (layers[a].z ?? 0) - (layers[b].z ?? 0) || a - b);
   for (const i of order) {
     const l = layers[i];
-    const b = el("div", "ed-hit" + (i === ed.sel ? " sel" : "") + (isText(l) ? " txt" : ""));
+    const multi = ed.multi.size > 1 && ed.multi.has(l);
+    const b = el(
+      "div",
+      "ed-hit" +
+        (i === ed.sel ? " sel" : "") +
+        (multi ? " multi" : "") +
+        (isText(l) ? " txt" : ""),
+    );
     b.dataset.i = i;
     Object.assign(b.style, boxStyle(l));
     if (i === ed.sel) {
@@ -98,22 +114,35 @@ export function renderOverlay() {
 }
 
 // ---------- drag: pindah / ubah ukuran / putar ----------
-const HDIR = { nw: [-1, -1], n: [0, -1], ne: [1, -1], e: [1, 0], se: [1, 1], s: [0, 1], sw: [-1, 1], w: [-1, 0] };
+const HDIR = {
+  nw: [-1, -1],
+  n: [0, -1],
+  ne: [1, -1],
+  e: [1, 0],
+  se: [1, 1],
+  s: [0, 1],
+  sw: [-1, 1],
+  w: [-1, 0],
+};
 const MIN_PX = 12;
 const SNAP = 1; // persen
 const r2 = (v) => +v.toFixed(2);
 
-function snapAxis(v, size) {
+function snapAxis(v, size, ts) {
   let best = null;
   for (const off of [0, size / 2, size])
-    for (const t of [0, 50, 100]) {
-      const d = t - (v + off);
-      if (Math.abs(d) <= SNAP && (best === null || Math.abs(d) < Math.abs(best.d))) best = { d, t };
+    for (const t of ts) {
+      const d = t.v - (v + off);
+      if (
+        Math.abs(d) <= SNAP &&
+        (best === null || Math.abs(d) < Math.abs(best.d))
+      )
+        best = { d, t: t.v, lo: t.lo, hi: t.hi };
     }
   return best;
 }
 
-function guide(ov, axis, pos) {
+function guide(ov, axis, pos, lo = 0, hi = 100) {
   let g = ov.querySelector(`.ed-guide.${axis}`);
   if (pos == null) {
     if (g) g.remove();
@@ -123,7 +152,17 @@ function guide(ov, axis, pos) {
     g = el("div", "ed-guide " + axis);
     ov.appendChild(g);
   }
-  g.style[axis === "v" ? "left" : "top"] = pos + "%";
+  if (axis === "v") {
+    g.style.left = pos + "%";
+    g.style.top = lo + "%";
+    g.style.height = hi - lo + "%";
+    g.style.bottom = "auto";
+  } else {
+    g.style.top = pos + "%";
+    g.style.left = lo + "%";
+    g.style.width = hi - lo + "%";
+    g.style.right = "auto";
+  }
 }
 
 function startDrag(ov, e, i, mode) {
@@ -135,6 +174,24 @@ function startDrag(ov, e, i, mode) {
   const H = box.height;
   if (!W || !H) return;
   const s = { x: r.x, y: r.y, w: r.w, h: r.h, rot: Number(l.rotation) || 0 };
+  const others =
+    mode === "move" && ed.multi.size > 1 && ed.multi.has(l)
+      ? [...ed.multi]
+          .filter((o) => o !== l && o.rect)
+          .map((o) => ({ o, x: o.rect.x, y: o.rect.y }))
+      : [];
+  const skip = new Set([l, ...others.map((t) => t.o)]);
+  const tx = [0, 50, 100].map((v) => ({ v, lo: 0, hi: 100 }));
+  const ty = [0, 50, 100].map((v) => ({ v, lo: 0, hi: 100 }));
+  for (const o of L()) {
+    if (skip.has(o) || !o.rect) continue;
+    if (Math.abs((Number(o.rotation) || 0) % 180) > 0.01) continue;
+    const b = o.rect;
+    for (const v of [b.x, b.x + b.w / 2, b.x + b.w])
+      tx.push({ v, lo: b.y, hi: b.y + b.h });
+    for (const v of [b.y, b.y + b.h / 2, b.y + b.h])
+      ty.push({ v, lo: b.x, hi: b.x + b.w });
+  }
   const th = (SGN() * s.rot * Math.PI) / 180;
   const cos = Math.cos(th);
   const sin = Math.sin(th);
@@ -146,6 +203,7 @@ function startDrag(ov, e, i, mode) {
   let moved = false;
   ov.setPointerCapture(e.pointerId);
   ov.classList.add("dragging");
+  ov.dataset.drag = mode;
 
   const move = (ev) => {
     const dx = ev.clientX - px;
@@ -160,19 +218,39 @@ function startDrag(ov, e, i, mode) {
       const lockX = ev.shiftKey && !lockY;
       if (lockY) ny = s.y;
       if (lockX) nx = s.x;
-      const a = ev.altKey || lockX ? null : snapAxis(nx, s.w);
-      const b = ev.altKey || lockY ? null : snapAxis(ny, s.h);
+      const a = ev.altKey || lockX ? null : snapAxis(nx, s.w, tx);
+      const b = ev.altKey || lockY ? null : snapAxis(ny, s.h, ty);
       if (a) nx += a.d;
       if (b) ny += b.d;
-      guide(ov, "v", a ? a.t : null);
-      guide(ov, "h", b ? b.t : null);
+      guide(
+        ov,
+        "v",
+        a ? a.t : null,
+        a ? Math.min(a.lo, ny) : 0,
+        a ? Math.max(a.hi, ny + s.h) : 100,
+      );
+      guide(
+        ov,
+        "h",
+        b ? b.t : null,
+        b ? Math.min(b.lo, nx) : 0,
+        b ? Math.max(b.hi, nx + s.w) : 100,
+      );
       r.x = r2(nx);
       r.y = r2(ny);
+      const ddx = r.x - s.x;
+      const ddy = r.y - s.y;
+      for (const t of others) {
+        t.o.rect.x = r2(t.x + ddx);
+        t.o.rect.y = r2(t.y + ddy);
+        const k = L().indexOf(t.o);
+        if (k >= 0) updateGeometry(k);
+      }
     } else if (mode === "rot") {
       const a = Math.atan2(ev.clientY - cy0, ev.clientX - cx0);
       let deg = s.rot + SGN() * (((a - a0) * 180) / Math.PI);
       if (ev.shiftKey) deg = Math.round(deg / 15) * 15;
-      l.rotation = +((((deg % 360) + 360) % 360).toFixed(1));
+      l.rotation = +(((deg % 360) + 360) % 360).toFixed(1);
     } else {
       const [sx, sy] = HDIR[mode];
       // vektor geser dalam sumbu lokal layer (kebalikan rotasi)
@@ -204,6 +282,60 @@ function startDrag(ov, e, i, mode) {
       r.h = r2((nh / H) * 100);
       r.x = r2(((ncx - box.left - nw / 2) / W) * 100);
       r.y = r2(((ncy - box.top - nh / 2) / H) * 100);
+      const axisAligned =
+        Math.abs(s.rot - Math.round(s.rot / 180) * 180) < 0.01;
+      let gv = null;
+      let gh = null;
+      if (
+        axisAligned &&
+        !ev.shiftKey &&
+        !ev.altKey &&
+        !ev.ctrlKey &&
+        !ev.metaKey
+      ) {
+        const f = Math.round(s.rot / 180) % 2 ? -1 : 1;
+        const ex = sx * f;
+        const ey = sy * f;
+        const near = (v, ts) => {
+          let best = null;
+          for (const t of ts) {
+            if (
+              Math.abs(t.v - v) <= SNAP &&
+              (best === null || Math.abs(t.v - v) < Math.abs(best.v - v))
+            )
+              best = t;
+          }
+          return best;
+        };
+        if (ex) {
+          const t = near(ex > 0 ? r.x + r.w : r.x, tx);
+          if (t) {
+            if (ex > 0) r.w = r2(t.v - r.x);
+            else {
+              r.w = r2(r.w + r.x - t.v);
+              r.x = r2(t.v);
+            }
+            gv = t;
+          }
+        }
+        if (ey) {
+          const t = near(ey > 0 ? r.y + r.h : r.y, ty);
+          if (t) {
+            if (ey > 0) r.h = r2(t.v - r.y);
+            else {
+              r.h = r2(r.h + r.y - t.v);
+              r.y = r2(t.v);
+            }
+            gh = t;
+          }
+        }
+      }
+      if (gv)
+        guide(ov, "v", gv.v, Math.min(gv.lo, r.y), Math.max(gv.hi, r.y + r.h));
+      else guide(ov, "v", null);
+      if (gh)
+        guide(ov, "h", gh.v, Math.min(gh.lo, r.x), Math.max(gh.hi, r.x + r.w));
+      else guide(ov, "h", null);
     }
     updateGeometry(i);
     fireEd("geom");
@@ -211,6 +343,7 @@ function startDrag(ov, e, i, mode) {
 
   const up = () => {
     ov.classList.remove("dragging");
+    delete ov.dataset.drag;
     ov.removeEventListener("pointermove", move);
     ov.removeEventListener("pointerup", up);
     ov.removeEventListener("pointercancel", up);
@@ -218,6 +351,7 @@ function startDrag(ov, e, i, mode) {
     guide(ov, "h", null);
     if (moved) {
       fireEd("changed");
+      if (others.length) fireEd("thumbs:all");
       push();
     } else if (mode === "move" && isText(L()[i] || {})) {
       fireEd("hit", { i, x: px, y: py }); // klik tanpa geser pada teks: edit di tempat
@@ -238,7 +372,7 @@ export function initCanvas() {
     e.preventDefault();
     document.activeElement?.blur?.();
     ed.root.focus(); // supaya pintasan keyboard tetap jalan setelah klik
-    if (ed.editing) fireEd("edit:end"); 
+    if (ed.editing) fireEd("edit:end");
     const i = Number(hit.dataset.i);
     if (i !== ed.sel) fireEd("layer:request", i);
     const h = e.target.closest(".ed-h, .ed-rot");
@@ -248,3 +382,5 @@ export function initCanvas() {
     if (!e.target.closest(".ed-hit, .ed-editbox")) fireEd("stage:blank");
   });
 }
+
+onEd("multi", () => ed.root && renderOverlay());

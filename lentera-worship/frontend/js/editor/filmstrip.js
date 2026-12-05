@@ -14,7 +14,10 @@ export function renderFsThumb(k) {
   const th = thumbs[k];
   if (!ed.root || !th) return;
   SR.renderThumbnail(th, payloadFor(k));
-  if (th._bg) SR.renderBackground(th._bg, state.showBgInThumbs ? state.bg : null, { preview: true });
+  if (th._bg)
+    SR.renderBackground(th._bg, state.showBgInThumbs ? state.bg : null, {
+      preview: true,
+    });
 }
 export const renderAllThumbs = () => thumbs.forEach((_, k) => renderFsThumb(k));
 
@@ -39,7 +42,10 @@ export function buildFilmstrip() {
     b.dataset.k = k;
     const th = el("div", "thumb ed-fs-th");
     const cap = el("div", "ed-fs-cap");
-    cap.append(el("span", "ed-fs-n", String(it.index + 1)), el("span", "ed-fs-t", s.label || ""));
+    cap.append(
+      el("span", "ed-fs-n", String(it.index + 1)),
+      el("span", "ed-fs-t", s.label || ""),
+    );
     b.append(th, cap);
     fs.appendChild(b);
     thumbs[k] = th;
@@ -47,7 +53,32 @@ export function buildFilmstrip() {
   });
   fs.onclick = (e) => {
     const b = e.target.closest(".ed-fs-i");
-    if (b) fireEd("slide:request", Number(b.dataset.k));
+    if (!b) {
+      if (ed.slides.size) {
+        ed.slides.clear();
+        markCurrent();
+      }
+      return;
+    }
+    const k = Number(b.dataset.k);
+    if (e.ctrlKey || e.metaKey) {
+      if (!ed.slides.size) ed.slides.add(ed.cur);
+      if (ed.slides.has(k)) ed.slides.delete(k);
+      else ed.slides.add(k);
+      markCurrent();
+      return;
+    }
+    if (e.shiftKey) {
+      const a = Math.min(ed.cur, k);
+      const z = Math.max(ed.cur, k);
+      ed.slides.clear();
+      for (let i = a; i <= z; i++) ed.slides.add(i);
+      markCurrent();
+      return;
+    }
+    ed.slides.clear();
+    markCurrent();
+    fireEd("slide:request", k);
   };
 }
 
@@ -56,6 +87,7 @@ export function markCurrent() {
     .querySelectorAll(".ed-fs-i")
     .forEach((b, k) => {
       b.classList.toggle("sel", k === ed.cur);
+      b.classList.toggle("multi", ed.slides.size > 1 && ed.slides.has(k));
       if (k === ed.cur) b.scrollIntoView({ block: "nearest" });
     });
 }
@@ -69,3 +101,4 @@ export function disposeFilmstrip() {
 onEd("text:changed", () => ed.root && queueThumb(ed.cur));
 onEd("changed", () => ed.root && queueThumb(ed.cur));
 onEd("restored", () => ed.root && renderAllThumbs());
+onEd("thumbs:all", () => ed.root && renderAllThumbs());

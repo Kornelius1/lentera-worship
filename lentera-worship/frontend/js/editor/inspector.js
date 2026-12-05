@@ -24,9 +24,23 @@ const closedSecs = new Set(); // bagian yang sedang dilipat; diingat antar rende
 
 // Menulis nilai ke layer, lalu menyegarkan bagian lain yang bergantung padanya.
 let changedT;
+const NOT_MULTI = new Set(["text", "path"]);
+
+function peers(f, l) {
+  if (ed.multi.size < 2 || !ed.multi.has(l) || NOT_MULTI.has(f.path)) return [];
+  const live = new Set(ed.items.flatMap((it) => it.layers));
+  return [...ed.multi].filter(
+    (o) => o !== l && live.has(o) && (!f.when || f.when(o)),
+  );
+}
+
 const changedSoon = () => {
   clearTimeout(changedT);
-  changedT = setTimeout(() => ed.root && fireEd("changed"), 250);
+  changedT = setTimeout(() => {
+    if (!ed.root) return;
+    fireEd("changed");
+    if (ed.multi.size > 1) fireEd("thumbs:all");
+  }, 250);
 };
 
 function setVal(f, l, val) {
@@ -37,14 +51,20 @@ function setVal(f, l, val) {
     if (f.max != null) val = Math.min(f.max, val);
   }
   setPath(l, f.path, val);
+  const rest = peers(f, l);
+  for (const o of rest) setPath(o, f.path, val);
   if (f.path === "text") fireEd("text:changed", { i: ed.sel });
   if (
     f.path.startsWith("rect.") ||
     f.path === "rotation" ||
     f.path === "opacity"
-  )
+  ) {
     updateGeometry(ed.sel);
-  else renderPreview();
+    for (const o of rest) {
+      const k = L().indexOf(o);
+      if (k >= 0) updateGeometry(k);
+    }
+  } else renderPreview();
   changedSoon();
   return true;
 }
@@ -153,6 +173,8 @@ function fieldRow(f, l) {
       b.setAttribute("aria-label", tip);
       b.addEventListener("click", () => {
         f.run(l, key);
+        if (ed.multi.size > 1 && ed.multi.has(l))
+          for (const o of ed.multi) if (o !== l) f.run(o, key);
         renderOverlay();
         renderPreview();
         fireEd("changed");
