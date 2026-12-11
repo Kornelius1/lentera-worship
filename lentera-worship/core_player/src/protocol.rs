@@ -139,6 +139,11 @@ pub enum Cmd {
         monitor: Option<MonitorSel>,
     },
     ListMonitors,
+    Spout {
+        on: bool,
+        layers: Vec<String>,
+        fps: u32,
+    },
     Quit,
     Show {
         #[serde(default = "audience")]

@@ -37,6 +37,7 @@ pub(crate) const EASE_IO: Curve = (0.65, 0.0, 0.35, 1.0);
 pub(crate) const EASE_OUT: Curve = (0.22, 1.0, 0.36, 1.0);
 pub(crate) const EASE_IN: Curve = (0.64, 0.0, 0.78, 0.0);
 pub(crate) const EASE_STD: Curve = (0.25, 0.1, 0.25, 1.0);
+pub(crate) const EASE_FADE: Curve = (0.4, 0.0, 0.2, 1.0);
 
 pub(crate) fn ease(c: Curve, t: f32) -> f32 {
     let t = t.clamp(0.0, 1.0);
@@ -79,14 +80,14 @@ pub(crate) const FULL: Look = Look {
 fn look_in(kind: FxKind, p: f32, ow: f32) -> Look {
     match kind {
         FxKind::Fade => Look {
-            op: ease(EASE_IO, p),
+            op: ease(EASE_FADE, p),
             ..FULL
         },
         FxKind::Zoom => {
             let e = ease(EASE_OUT, p);
             Look {
                 op: e,
-                sc: 1.08 + (1.0 - 1.08) * e,
+                sc: 1.2 + (1.0 - 1.2) * e,
                 ..FULL
             }
         }
@@ -102,7 +103,7 @@ fn look_in(kind: FxKind, p: f32, ow: f32) -> Look {
             ..FULL
         },
         FxKind::Blur => {
-            let e = ease(EASE_OUT, p);
+            let e = ease(EASE_FADE, p);
             Look {
                 op: e,
                 blur: 14.0 * (1.0 - e),
@@ -116,19 +117,19 @@ fn look_in(kind: FxKind, p: f32, ow: f32) -> Look {
 fn look_out(kind: FxKind, p: f32, ow: f32) -> Look {
     match kind {
         FxKind::Fade => Look {
-            op: 1.0 - ease(EASE_IO, p),
+            op: 1.0 - ease(EASE_FADE, p),
             ..FULL
         },
         FxKind::Zoom => {
             let e = ease(EASE_IN, p);
             Look {
                 op: 1.0 - e,
-                sc: 1.0 + (0.96 - 1.0) * e,
+                sc: 1.0 + (0.88 - 1.0) * e,
                 ..FULL
             }
         }
         FxKind::Slide => {
-            let e = ease(EASE_OUT, p);
+            let e = ease(EASE_FADE, p);
             Look {
                 op: 1.0 - 0.6 * e,
                 tx: -0.3 * ow * e,
@@ -161,7 +162,7 @@ pub(crate) fn fx_looks(
         }
     } else {
         let (po, pn) = if text_only {
-            ((p * 2.0).min(1.0), ((p - 0.5) * 2.0).max(0.0))
+            ((p * 1.5).min(1.0), ((p - 0.33) * 1.5).max(0.0))
         } else {
             (p, p)
         };

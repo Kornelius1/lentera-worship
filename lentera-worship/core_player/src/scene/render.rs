@@ -13,7 +13,20 @@ use super::media::{is_gif, ndi_name, LiveTex};
 use super::slide::{BgOut, Outgoing, SlideState};
 use super::MessageState;
 use super::PropEntry;
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub struct LayerMask(u8);
 
+impl LayerMask {
+    pub const BACKGROUND: Self = Self(1);
+    pub const FOREGROUND: Self = Self(2);
+    pub const PROPS: Self = Self(4);
+    pub const MESSAGE: Self = Self(8);
+    pub const ALL: Self = Self(15);
+
+    pub fn has(self, other: Self) -> bool {
+        self.0 & other.0 != 0
+    }
+}
 pub(crate) struct RenderCtx<'a> {
     pub(crate) out: (u32, u32),
     pub(crate) cur: &'a SlideState,
@@ -49,8 +62,12 @@ fn push_background<'a>(ctx: &RenderCtx<'a>, items: &mut Vec<DrawItem<'a>>, g: &G
                 push_bg(ctx, items, g, &o.bg, o.media.as_ref(), l);
             }
 
+            let waiting = o.start.is_none();
+
             if let Some(l) = ln {
-                push_bg(ctx, items, g, ctx.bg, ctx.bg_media, l);
+                if !(waiting && o.kind == FxKind::Cut) {
+                    push_bg(ctx, items, g, ctx.bg, ctx.bg_media, l);
+                }
             }
 
             if veil > 0.0 {
@@ -169,6 +186,7 @@ pub(crate) fn build_items<'a>(
     ctx: &RenderCtx<'a>,
     win_w: u32,
     win_h: u32,
+    mask: LayerMask,
 ) -> (Vec<DrawItem<'a>>, Clip) {
     let now = Instant::now();
     let ow = ctx.out.0 as f32;
@@ -198,19 +216,27 @@ pub(crate) fn build_items<'a>(
         scissor,
     };
 
-    let mut items: Vec<DrawItem<'a>> = Vec::new();
-    push_background(ctx, &mut items, &g, now);
-    push_foreground(ctx, &mut items, &g, now);
-    for p in ctx.props {
-        let a = p.alpha(now);
-        if a <= 0.001 {
-            continue;
-        }
-        let mut look = FULL;
-        look.op = a;
-        push_slide(ctx, &mut items, &g, &p.st, ctx.prop_images, look);
+        let mut items: Vec<DrawItem<'a>> = Vec::new();
+    if mask.has(LayerMask::BACKGROUND) {
+        push_background(ctx, &mut items, &g, now);
     }
-    ctx.msg.push_items(&mut items, win_w, win_h, now);
+    if mask.has(LayerMask::FOREGROUND) {
+        push_foreground(ctx, &mut items, &g, now);
+    }
+    if mask.has(LayerMask::PROPS) {
+        for p in ctx.props {
+            let a = p.alpha(now);
+            if a <= 0.001 {
+                continue;
+            }
+            let mut look = FULL;
+            look.op = a;
+            push_slide(ctx, &mut items, &g, &p.st, ctx.prop_images, look);
+        }
+    }
+    if mask.has(LayerMask::MESSAGE) {
+        ctx.msg.push_items(&mut items, win_w, win_h, now);
+    }
     (items, scissor)
 }
 

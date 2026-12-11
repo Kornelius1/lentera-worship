@@ -3,9 +3,14 @@ name = "core_player"
 version = "0.1.0"
 edition = "2021"
 
+[lib]
+name = "core_player"
+path = "src/lib.rs"
+
 [features]
 default = []
 ndi = ["dep:grafton-ndi"]
+spout = []
 
 [dependencies]
 video_core = { path = "../video_core" }
@@ -19,5 +24,5 @@ image = { version = "0.25", default-features = false, features = ["png", "jpeg",
 cosmic-text = "0.19"
 grafton-ndi = { version = "0.11", optional = true }
 
-[profile.release]
-opt-level = 3
+[build-dependencies]
+cc = "1"

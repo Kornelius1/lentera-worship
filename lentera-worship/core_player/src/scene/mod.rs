@@ -23,6 +23,7 @@ use render::{build_items, RenderCtx};
 use slide::{build_slide_texts, prepare_layer, prune_images, BgOut, Outgoing, SlideState};
 
 pub use layout::parse_color;
+pub use render::LayerMask;
 
 use perf::Perf;
 
@@ -30,7 +31,7 @@ pub static PULLED: AtomicU32 = AtomicU32::new(0);
 pub static STARVED: AtomicU32 = AtomicU32::new(0);
 
 const FG_READY_TIMEOUT_MS: u64 = 1500;
-const BG_READY_TIMEOUT_MS: u64 = 150;
+const BG_READY_TIMEOUT_MS: u64 = 400;
 const BG_LIVE_READY_TIMEOUT_MS: u64 = 5000;
 
 const PROP_FADE_S: f32 = 0.25;
@@ -89,8 +90,8 @@ impl Scene {
             trans: Transition {
                 fg: "fade".to_string(),
                 bg: "fade".to_string(),
-                ms_fg: 300,
-                ms_bg: 300,
+                ms_fg: 500,
+                ms_bg: 500,
             },
             msg: MessageState::new(now),
             live: HashMap::new(),
@@ -277,7 +278,8 @@ impl Scene {
             kind = FxKind::Fade;
             ms = 150;
         }
-        let animate = self.bg.is_some() && bg.is_some() && kind != FxKind::Cut && ms > 0;
+        let hold = self.bg.is_some() && bg.is_some();
+        let animate = hold && kind != FxKind::Cut && ms > 0;
 
         let old_media = self.bg_media.take();
         let up = Instant::now();
@@ -502,7 +504,16 @@ impl Scene {
         self.msg.prepare(gpu, &mut self.engine, w, h);
     }
 
-    pub fn build_items(&self, win_w: u32, win_h: u32) -> (Vec<DrawItem<'_>>, Clip) {
+        pub fn build_items(&self, win_w: u32, win_h: u32) -> (Vec<DrawItem<'_>>, Clip) {
+        self.build_items_masked(win_w, win_h, LayerMask::ALL)
+    }
+
+    pub fn build_items_masked(
+        &self,
+        win_w: u32,
+        win_h: u32,
+        mask: LayerMask,
+    ) -> (Vec<DrawItem<'_>>, Clip) {
         let ctx = RenderCtx {
             out: self.out,
             cur: &self.cur,
@@ -517,7 +528,7 @@ impl Scene {
             props: &self.props,
             prop_images: &self.prop_images,
         };
-        build_items(&ctx, win_w, win_h)
+        build_items(&ctx, win_w, win_h, mask)
     }
 
     fn sync_live(&mut self) {
@@ -574,5 +585,9 @@ impl Scene {
             return self.live.get(&n).map_or(true, |l| l.tex.is_some());
         }
         self.bg_media.as_ref().map_or(true, |m| m.started())
+    }
+
+    pub fn output(&self) -> (u32, u32) {
+        self.out
     }
 }

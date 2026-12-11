@@ -59,6 +59,7 @@ pub struct Offscreen {
     bgr: bool,
     ready: Arc<AtomicBool>,
     pub in_flight: bool,
+    pub transparent: bool,
 }
 
 pub struct Readback {
@@ -531,6 +532,7 @@ impl Gpu {
         scissor: (u32, u32, u32, u32),
         items: &[DrawItem],
         count: usize,
+        clear: wgpu::Color,
     ) {
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: None,
@@ -538,7 +540,7 @@ impl Gpu {
                 view,
                 resolve_target: None,
                 ops: wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                    load: wgpu::LoadOp::Clear(clear),
                     store: wgpu::StoreOp::Store,
                 },
             })],
@@ -589,7 +591,7 @@ impl Gpu {
         let mut encoder = self
             .device
             .create_command_encoder(&wgpu::CommandEncoderDescriptor { label: None });
-        self.draw_pass(&mut encoder, &view, scissor, items, count);
+        self.draw_pass(&mut encoder, &view, scissor, items, count, wgpu::Color::BLACK);
         self.queue.submit(Some(encoder.finish()));
         frame.present();
         Ok(())
@@ -659,6 +661,7 @@ impl Gpu {
             bgr,
             ready: Arc::new(AtomicBool::new(false)),
             in_flight: false,
+            transparent: false,
         }
     }
 
@@ -672,7 +675,12 @@ impl Gpu {
         let mut encoder = self
             .device
             .create_command_encoder(&wgpu::CommandEncoderDescriptor { label: None });
-        self.draw_pass(&mut encoder, &off.view, scissor, items, count);
+        let clear = if off.transparent {
+            wgpu::Color::TRANSPARENT
+        } else {
+            wgpu::Color::BLACK
+        };
+        self.draw_pass(&mut encoder, &off.view, scissor, items, count, clear);
         encoder.copy_texture_to_buffer(
             wgpu::TexelCopyTextureInfo {
                 texture: &off.texture,

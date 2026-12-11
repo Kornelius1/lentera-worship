@@ -1,16 +1,4 @@
-mod app;
-mod assets;
-mod frame;
-mod host;
-mod message;
-mod preview;
-mod protocol;
-mod renderer;
-mod scene;
-mod text;
-mod ndi;
-
-use app::{App, Command};
+use core_player::{app::{App, Command}, frame, host};
 use winit::event_loop::{ControlFlow, EventLoop};
 
 fn main() {

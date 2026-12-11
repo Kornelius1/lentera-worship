@@ -614,3 +614,74 @@ select,
   background: #c62828;
   color: #fff;
 }
+
+#tb-screens {
+  width: auto;
+  padding: 0 10px;
+  font-size: 12px;
+  color: #ddd;
+}
+#tb-screens[aria-pressed="true"] {
+  background: #2e7d32;
+  color: #fff;
+}
+.qs-pop {
+  position: fixed;
+  z-index: 3000;
+  width: 340px;
+  padding: 6px;
+  background: #252526;
+  outline: 1px solid rgba(255, 255, 255, 0.15);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.7);
+}
+.qs-row {
+  display: grid;
+  grid-template-columns: 12px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+}
+.qs-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #555;
+}
+.qs-dot.on {
+  background: #43a047;
+}
+.qs-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.qs-name small {
+  color: #999;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.qs-btn {
+  height: 26px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 2px;
+  background: #3a3a3c;
+  color: #ddd;
+  font-size: 12px;
+  cursor: pointer;
+}
+.qs-btn:hover {
+  background: #48484b;
+}
+.qs-btn.on {
+  background: #c62828;
+  color: #fff;
+}
+.qs-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  padding: 8px 8px 2px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}

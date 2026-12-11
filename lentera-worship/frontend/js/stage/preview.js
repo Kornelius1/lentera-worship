@@ -313,20 +313,36 @@ function applyVideoPrefs() {
 
 let nativeImg = null;
 let nativeOn = false;
+const PV_KEY = "lw-preview-on";
+let pvEnabled = (() => {
+  try {
+    return localStorage.getItem(PV_KEY) !== "0";
+  } catch {
+    return true;
+  }
+})();
+let pvCfg = null;
+let frameListener = null;
 
 let frameShown = 0;
 let frameSession = Date.now();
 
+let frameBusy = false;
 function showFrame(path, n) {
-  if (!nativeImg || n <= frameShown) return;
+  if (!nativeImg || n <= frameShown || frameBusy) return;
+  frameBusy = true;
   const url = convertFileSrc(path) + "?v=" + frameSession + "-" + n;
   const next = new Image();
+  const done = () => {
+    frameBusy = false;
+  };
   next.onload = () => {
-    if (n <= frameShown) return;
     frameShown = n;
     nativeImg.src = url;
     nativeImg.style.visibility = "visible";
+    done();
   };
+  next.onerror = done;
   next.src = url;
 }
 
@@ -339,11 +355,32 @@ async function startNativePreview() {
   pvHost.replaceChildren(nativeImg);
   stage = null;
   nativeOn = true;
-  const cfg = await nativePreview(true);
-  await window.__TAURI__.event.listen("player-status", (e) => {
-    const line = String(e.payload ?? "");
-    if (line.startsWith("frame: ")) showFrame(cfg.path, Number(line.slice(7)));
-  });
+  pvCfg = await nativePreview(pvEnabled && !propsHidden());
+  if (!frameListener) {
+    frameListener = await window.__TAURI__.event.listen(
+      "player-status",
+      (e) => {
+        const line = String(e.payload ?? "");
+        if (line.startsWith("frame: ") && pvCfg)
+          showFrame(pvCfg.path, Number(line.slice(7)));
+      },
+    );
+  }
+}
+
+function propsHidden() {
+  const pane = document.getElementById("props");
+  return !!pane && (pane.classList.contains("lw-off") || pane.hidden);
+}
+
+export function setPreviewEnabled(on) {
+  pvEnabled = !!on;
+  try {
+    localStorage.setItem(PV_KEY, on ? "1" : "0");
+  } catch {}
+  if (nativeOn) nativePreview(pvEnabled && !propsHidden());
+  const b = document.getElementById("pv-onoff");
+  if (b) b.setAttribute("aria-pressed", String(pvEnabled));
 }
 
 export function renderPreview({ keep = false } = {}) {
@@ -451,7 +488,26 @@ export function initPreview() {
   pvUi();
   window.__TAURI__.event.listen("output-changed", () => {
     renderPreview({ keep: true });
-    if (nativeOn) nativePreview(true);
+    if (nativeOn) nativePreview(pvEnabled && !propsHidden());
   });
+
+  const pane = document.getElementById("props");
+  if (pane) {
+    let last = null;
+    new MutationObserver(() => {
+      const hidden = pane.classList.contains("lw-off") || pane.hidden;
+      if (hidden === last) return;
+      last = hidden;
+      if (nativeOn) nativePreview(pvEnabled && !hidden);
+    }).observe(pane, {
+      attributes: true,
+      attributeFilter: ["class", "hidden"],
+    });
+  }
+  const btn = document.getElementById("pv-onoff");
+  if (btn) {
+    btn.setAttribute("aria-pressed", String(pvEnabled));
+    btn.addEventListener("click", () => setPreviewEnabled(!pvEnabled));
+  }
   startNativePreview().catch((err) => console.error("preview native:", err));
 }

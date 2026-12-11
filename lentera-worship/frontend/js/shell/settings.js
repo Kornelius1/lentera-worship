@@ -92,6 +92,10 @@ export function initSettingsTabs() {
   });
 
   window.addEventListener("lw-settings-tab", (e) => select(e.detail));
+  window.addEventListener("lw-open-screens", () => {
+    openSettings();
+    select("screens");
+  });
 }
 
 let screensMounted = false;

@@ -104,7 +104,10 @@ impl Ff {
                 return Err("avcodec_alloc_context3 gagal".to_string());
             }
             ffi::avcodec_parameters_to_context(ff.dec, par);
-            (*ff.dec).thread_count = 0;
+            let cores = std::thread::available_parallelism()
+                .map(|n| n.get())
+                .unwrap_or(2);
+            (*ff.dec).thread_count = (cores / 2).max(1) as i32;
             let r = ffi::avcodec_open2(ff.dec, codec, std::ptr::null_mut());
             if r < 0 {
                 return Err(format!("avcodec_open2 gagal, kode {r}"));
@@ -381,7 +384,7 @@ unsafe fn deliver_rgba(
         info.width as i32,
         info.height as i32,
         ffi::AVPixelFormat::RGBA,
-        2,
+        1,
         std::ptr::null_mut(),
         std::ptr::null_mut(),
         std::ptr::null(),

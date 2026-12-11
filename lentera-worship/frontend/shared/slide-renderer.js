@@ -272,10 +272,73 @@
     return conv ? conv(path) : path;
   }
 
+  const frameCache = new Map();
+  const frameQueue = [];
+  let frameBusy = 0;
+  const FRAME_PARALLEL = 2;
+
+  function pumpFrames() {
+    while (frameBusy < FRAME_PARALLEL && frameQueue.length) {
+      const job = frameQueue.shift();
+      frameBusy++;
+      const inv = window.__TAURI__?.core?.invoke;
+      const p = inv
+        ? inv("video_frame_preview", { path: job.path })
+        : Promise.reject(new Error("no tauri"));
+      p.then((file) => job.res(toUrl(file)))
+        .catch(() => job.res(null))
+        .finally(() => {
+          frameBusy--;
+          pumpFrames();
+        });
+    }
+  }
+
+  function videoFrame(path) {
+    if (frameCache.has(path)) return frameCache.get(path);
+    const p = new Promise((res) => {
+      frameQueue.push({ path, res });
+      pumpFrames();
+    });
+    frameCache.set(path, p);
+    p.then((u) => {
+      if (!u) frameCache.delete(path);
+    });
+    return p;
+  }
+
+  function stillVideo(path, fallback) {
+    const img = document.createElement("img");
+    img.decoding = "async";
+    videoFrame(path).then((u) => {
+      if (u) {
+        img.src = u;
+      } else if (fallback) {
+        img.replaceWith(fallback());
+      }
+    });
+    return img;
+  }
   const REMOTE_SRC = /^(https?:|asset:|http:\/\/asset\.localhost|blob:|data:)/i;
 
   function mediaElement(layer, mode) {
     const isVideo = layer.kind === "video";
+    if (isVideo && mode === "preview") {
+      const raw = layer.path || layer.src || "";
+      const p = REMOTE_SRC.test(raw) ? null : raw;
+      if (p) {
+        const img = stillVideo(p, () => mediaElement(layer, "preview-video"));
+        img.style.position = "absolute";
+        if (layer.inner) {
+          positionBox(img, layer.inner);
+          img.style.objectFit = "fill";
+        } else {
+          positionBox(img, { x: 0, y: 0, w: 100, h: 100 });
+          img.style.objectFit = objectFitFor(layer.scale);
+        }
+        return img;
+      }
+    }
     const el = document.createElement(isVideo ? "video" : "img");
     const rawSrc = layer.src || layer.path || "";
     const resolvedSrc = REMOTE_SRC.test(rawSrc) ? rawSrc : toUrl(rawSrc);
@@ -632,7 +695,20 @@
       attachCam(el, inp.label, stale);
       return el;
     }
-
+    if (bg.kind === "video" && preview && !manual) {
+      const img = stillVideo(bg.src, () => {
+        const v = document.createElement("video");
+        v.playsInline = true;
+        v.muted = true;
+        v.preload = "metadata";
+        v.src = toUrl(bg.src) + "#t=0.1";
+        v.style.cssText =
+          "position:absolute;inset:0;width:100%;height:100%;object-fit:cover;";
+        return v;
+      });
+      img.style.objectFit = bg.scale === "fit" ? "contain" : "cover";
+      return img;
+    }
     const el = document.createElement(bg.kind === "video" ? "video" : "img");
     if (bg.kind === "video") {
       el.playsInline = true;

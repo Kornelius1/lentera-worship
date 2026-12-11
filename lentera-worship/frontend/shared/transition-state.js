@@ -3,7 +3,7 @@ const { emit, listen } = window.__TAURI__.event;
 
 export const TRANSITION_EVENT = "transition-event";
 const KEY = "pc-transition";
-const DEFAULT = { fg: "fade", bg: "fade", msFg: 300, msBg: 300 };
+const DEFAULT = { fg: "fade", bg: "fade", msFg: 500, msBg: 500 };
 
 // format lama { ms } dipecah jadi msFg dan msBg, lalu "ms" dibuang
 function normalize(o) {

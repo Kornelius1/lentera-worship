@@ -222,7 +222,7 @@
               class="clear-btn"
               id="tb-audience"
               aria-pressed="false"
-              title="Turn audience screen on / off"
+              title="Audience window on / off (use Screens menu to pick the display)"
               aria-label="Toggle audience window"
             >
               <i class="fa-solid fa-display"></i>
@@ -445,7 +445,18 @@
             </div>
 
             <div id="preview">
-              <div class="pv-title">Preview</div>
+              <div class="pv-title">
+                Preview
+                <button
+                  id="pv-onoff"
+                  class="cf-btn"
+                  type="button"
+                  aria-pressed="true"
+                  title="Turn preview on / off (saves CPU)"
+                >
+                  On
+                </button>
+              </div>
               <div id="pv-host" class="thumb"></div>
               <div class="pv-seekrow">
                 <input
@@ -529,6 +540,15 @@
           >
             <i class="fa-solid fa-layer-group"></i>
           </button>
+          <button
+            class="tb"
+            id="tb-screens"
+            aria-pressed="false"
+            title="Screens: show / hide audience and stage"
+            aria-label="Screens"
+          >
+            <i class="fa-solid fa-display"></i> Screens ▾
+          </button>
         </div>
         <span class="sp"></span>
         <div class="tb-group" id="tb-grp-trans">
@@ -546,7 +566,8 @@
             <select id="tr-ms-fg" title="Slide duration">
               <option value="150">150 ms</option>
               <option value="300">300 ms</option>
-              <option value="500">500 ms</option>
+              <option value="400">400 ms</option>
+              <option value="500" selected>500 ms</option>
               <option value="800">800 ms</option>
             </select>
           </label>
@@ -564,7 +585,8 @@
             <select id="tr-ms-bg" title="Background duration">
               <option value="150">150 ms</option>
               <option value="300">300 ms</option>
-              <option value="500">500 ms</option>
+              <option value="400">400 ms</option>
+              <option value="500" selected>500 ms</option>
               <option value="800">800 ms</option>
             </select>
           </label>

@@ -1,8 +1,19 @@
-/target/
-/target_temp/
-/node_modules/
-/extracted_cache/
-/temp/
-/manifests/
+# Rust build & lockfile (berlaku di root maupun sub-folder)
+**/target/
+**/target_temp/
+Cargo.lock
 
+# Node & cache
+**/node_modules/
+**/extracted_cache/
+**/temp/
+**/manifests/
+**/.vscode/
+
+# Media tes
 *.mov
+*.mp4
+
+# File uji coba lokal 
+uji/
+uji.ps1

@@ -19,10 +19,13 @@ protoc-bin-vendored = "3"
 
 [features]
 default = []
-ndi = ["dep:grafton-ndi", "dep:fast_image_resize"]
-ndi-stats = ["ndi"]
+ndi = ["dep:grafton-ndi", "dep:fast_image_resize", "dep:core_player"]
+spout = ["dep:core_player", "core_player?/spout"]
+ndi-stats = ["ndi"] 
+inspect = ["tauri/devtools"]
 
 [dependencies]
+core_player = { path = "../core_player", optional = true }
 serde_json = "1.0"
 serde = { version = "1.0", features = ["derive"] }
 log = "0.4"
@@ -53,14 +56,3 @@ httpmock = "0.7"
 [target.'cfg(windows)'.dependencies]
 winreg = "0.52"
 
-[profile.dev]
-opt-level = 2
-debug-assertions = true
-overflow-checks = false
-
-[profile.dev.package."*"]
-opt-level = 3
-
-[profile.release]
-lto = true
-codegen-units = 1

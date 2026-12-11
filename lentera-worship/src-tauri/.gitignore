@@ -6,3 +6,4 @@
 /libs/*.dll
 /player/*.dll
 /player/core_player.exe
+**/target/

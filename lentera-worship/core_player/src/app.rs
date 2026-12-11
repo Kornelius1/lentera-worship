@@ -14,6 +14,7 @@ use crate::assets::{self, Asset};
 use crate::protocol::{Background, Cmd, MonitorSel};
 use crate::renderer::{Gpu, Target};
 use crate::scene::Scene;
+use crate::spout::{LayerId, SpoutOutput};
 
 const AUDIENCE: &str = "audience";
 
@@ -23,6 +24,12 @@ pub enum Command {
         seq: u64,
         result: Result<Asset, String>,
     },
+}
+
+struct SpoutCfg {
+    layers: Vec<LayerId>,
+    interval: Duration,
+    next: Instant,
 }
 
 struct PreviewCfg {
@@ -74,6 +81,9 @@ pub struct App {
     fps_at: Instant,
     mon_sig: String,
     mon_at: Instant,
+    spout: Option<SpoutCfg>,
+    spout_out: SpoutOutput,
+    spout_offs: HashMap<LayerId, crate::renderer::Offscreen>,
 }
 
 fn sel_of(m: &MonitorHandle) -> MonitorSel {
@@ -189,6 +199,9 @@ impl App {
             fps_at: Instant::now(),
             mon_sig: String::new(),
             mon_at: Instant::now(),
+            spout: None,
+            spout_out: SpoutOutput::new(),
+            spout_offs: HashMap::new(),
         }
     }
 
@@ -302,6 +315,20 @@ impl App {
                 if on {
                     self.apply_screen(event_loop, &screen);
                 }
+            }
+            Cmd::Spout { on, layers, fps } => {
+                self.spout_offs.clear();
+                self.spout_out.close_all();
+                let ids: Vec<LayerId> = layers.iter().filter_map(|s| LayerId::parse(s)).collect();
+                self.spout = if on && !ids.is_empty() {
+                    Some(SpoutCfg {
+                        layers: ids,
+                        interval: Duration::from_millis(1000 / fps.clamp(1, 60) as u64),
+                        next: Instant::now(),
+                    })
+                } else {
+                    None
+                };
             }
             Cmd::Quit => event_loop.exit(),
             Cmd::Preview {
@@ -495,6 +522,47 @@ impl App {
         );
         true
     }
+
+        fn pump_spout(&mut self) {
+        let shown = self.any_shown();
+        let has_preview = self.preview.is_some();
+        let (Some(gpu), Some(cfg)) = (self.gpu.as_ref(), self.spout.as_mut()) else {
+            return;
+        };
+        gpu.offscreen_poll();
+        for (id, off) in self.spout_offs.iter_mut() {
+            if off.in_flight {
+                if let Some(rb) = gpu.offscreen_take(off) {
+                    self.spout_out.send(*id, &rb);
+                }
+            }
+        }
+        let busy = self.spout_offs.values().any(|o| o.in_flight);
+        if busy || Instant::now() < cfg.next {
+            return;
+        }
+        if !shown && !has_preview {
+            self.scene.tick(gpu);
+        }
+        let (w, h) = self.scene.output();
+        self.scene.prepare(gpu, w, h);
+        for id in cfg.layers.iter().copied() {
+            let stale = self
+                .spout_offs
+                .get(&id)
+                .map_or(true, |o| o.w != w || o.h != h);
+            if stale {
+                let mut off = gpu.new_offscreen(w, h);
+                off.transparent = !matches!(id, LayerId::Background | LayerId::Combined);
+                self.spout_offs.insert(id, off);
+            }
+            if let Some(off) = self.spout_offs.get_mut(&id) {
+                let (items, scissor) = self.scene.build_items_masked(w, h, id.mask());
+                gpu.offscreen_submit(off, scissor, &items);
+            }
+        }
+        cfg.next = Instant::now() + cfg.interval;
+    }
 }
 
 impl ApplicationHandler<Command> for App {
@@ -669,9 +737,9 @@ impl ApplicationHandler<Command> for App {
         if self.fps_at.elapsed() >= Duration::from_secs(2) {
             let secs = self.fps_at.elapsed().as_secs_f32();
             for (id, sw) in self.screens.iter_mut() {
-                if sw.shown {
-                    println!("info: fps {id} {:.1}", sw.frames as f32 / secs);
-                }
+                if sw.shown && sw.frames > 0 {
+                println!("info: fps {id} {:.1}", sw.frames as f32 / secs);
+            }
                 sw.frames = 0;
             }
             self.fps_at = Instant::now();
@@ -684,6 +752,7 @@ impl ApplicationHandler<Command> for App {
         }
         let active = self.scene.has_video() || self.scene.animating();
         self.pump_preview(active);
+        self.pump_spout();
         let idle = ControlFlow::WaitUntil(self.mon_at + Duration::from_secs(2));
         let busy = self.offscreen.as_ref().map_or(false, |o| o.in_flight);
         if shown && active {
@@ -701,6 +770,17 @@ impl ApplicationHandler<Command> for App {
             }
         } else {
             event_loop.set_control_flow(idle);
+        }
+        if let Some(c) = &self.spout {
+            if !(shown && active) {
+                let spout_busy = self.spout_offs.values().any(|o| o.in_flight);
+                let wake = if spout_busy || self.preview.is_some() {
+                    Instant::now() + Duration::from_millis(5)
+                } else {
+                    c.next
+                };
+                event_loop.set_control_flow(ControlFlow::WaitUntil(wake));
+            }
         }
     }
 }

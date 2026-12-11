@@ -2,7 +2,7 @@ import { $ } from "../core/utils.js";
 import { state } from "../core/state.js";
 import { showSlide, toggleBlank } from "../sorter/fg-slides.js";
 import { importFile } from "../sorter/fg-slides-import.js";
-import { closeMenus } from "./menu.js"; 
+import { closeMenus } from "./menu.js";
 import { openBible } from "../bible/bible.js";
 
 export function initToolbar() {
@@ -20,7 +20,7 @@ export function initShortcuts() {
       return;
     }
     if (e.defaultPrevented) return;
-    if (e.target.closest("input, select, button, textarea")) return;
+    if (e.target?.closest?.("input, select, button, textarea")) return;
     if (state.slides.length === 0) return;
 
     if (e.key === "ArrowDown" || e.key === "ArrowRight" || e.key === " ") {

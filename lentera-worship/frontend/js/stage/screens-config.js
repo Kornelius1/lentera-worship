@@ -10,6 +10,7 @@ import {
   stageApply,
   stageForget,
   findConnected,
+  stageSetLayout,
   stageTimerStart,
   stageTimerToggle,
   stageTimerClear,
@@ -146,6 +147,129 @@ function h(tag, attrs = {}, ...kids) {
   return el;
 }
 
+const shownMap = {};
+
+const isShownScreen = (s) =>
+  s.id === "audience"
+    ? document.getElementById("tb-audience")?.getAttribute("aria-pressed") ===
+      "true"
+    : !!shownMap[s.id];
+
+function toggleScreen(s) {
+  if (s.id === "audience") {
+    document.getElementById("tb-audience")?.click();
+  } else {
+    shownMap[s.id] = !shownMap[s.id];
+    s.__on = shownMap[s.id];
+    stageApply(s, shownMap[s.id]);
+  }
+  setTimeout(
+    () => window.dispatchEvent(new CustomEvent("lw-screens-changed")),
+    80,
+  );
+}
+
+export function mountScreensQuick(btn) {
+  const pop = h("div", { class: "qs-pop", hidden: true });
+  document.body.append(pop);
+  let list = [];
+
+  const place = (s) => {
+    if (s.mode === "window") return "Jendela uji";
+    if (s.mode === "auto") return "Otomatis";
+    const m = s.monitor ? findConnected(s.monitor, list) : null;
+    return m
+      ? `${m.index + 1}: ${m.name || "Monitor"} ${m.w}×${m.h}`
+      : "Tidak terhubung";
+  };
+
+  function draw() {
+    const rows = cfg.screens.map((s) => {
+      const on = isShownScreen(s);
+      return h(
+        "div",
+        { class: "qs-row" },
+        h("span", { class: "qs-dot" + (on ? " on" : "") }),
+        h(
+          "div",
+          { class: "qs-name" },
+          h("b", {}, s.name),
+          h("small", {}, place(s)),
+        ),
+        h(
+          "button",
+          {
+            type: "button",
+            class: "qs-btn" + (on ? " on" : ""),
+            onclick: () => toggleScreen(s),
+          },
+          on ? "Sembunyikan" : "Tampilkan",
+        ),
+      );
+    });
+    pop.replaceChildren(
+      ...rows,
+      h(
+        "div",
+        { class: "qs-foot" },
+        h(
+          "button",
+          { type: "button", class: "qs-btn", onclick: () => nativeIdentify() },
+          "Identify",
+        ),
+        h(
+          "button",
+          {
+            type: "button",
+            class: "qs-btn",
+            onclick: () => {
+              pop.hidden = true;
+              window.dispatchEvent(new CustomEvent("lw-open-screens"));
+            },
+          },
+          "Pengaturan…",
+        ),
+      ),
+    );
+    const on = cfg.screens.some(isShownScreen);
+    btn.setAttribute("aria-pressed", String(on));
+  }
+
+  async function open() {
+    if (!cfg) await loadScreensConfig();
+    pop.hidden = false;
+    const r = btn.getBoundingClientRect();
+    pop.style.left =
+      Math.max(8, Math.min(r.left, window.innerWidth - 360)) + "px";
+    pop.style.bottom = window.innerHeight - r.top + 6 + "px";
+    draw();
+    list = await nativeMonitors();
+    draw();
+  }
+
+  btn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (pop.hidden) open();
+    else pop.hidden = true;
+  });
+  document.addEventListener("mousedown", (e) => {
+    if (!pop.hidden && !pop.contains(e.target) && !btn.contains(e.target))
+      pop.hidden = true;
+  });
+  window.addEventListener("lw-screens-changed", () => {
+    if (cfg) draw();
+  });
+  window.addEventListener("lw-monitors-changed", (e) => {
+    list = e.detail || [];
+    if (!pop.hidden) draw();
+  });
+  document.getElementById("tb-audience")?.addEventListener("click", () => {
+    setTimeout(() => {
+      if (cfg) draw();
+    }, 80);
+  });
+}
+
 const CSS = `
 .scr-row button[aria-pressed="true"]{background:#c62828;color:#fff}
 `;
@@ -156,7 +280,6 @@ export async function mountScreensPanel(root) {
     document.head.append(h("style", { id: "scr-style" }, CSS));
   }
 
-  const shown = {};
   let list = [];
   let operator = null;
   let timerMin = 5;
@@ -167,12 +290,6 @@ export async function mountScreensPanel(root) {
     m.y === operator.y &&
     m.w === operator.w &&
     m.h === operator.h;
-
-  const isShown = (s) =>
-    s.id === "audience"
-      ? document.getElementById("tb-audience")?.getAttribute("aria-pressed") ===
-        "true"
-      : !!shown[s.id];
 
   async function change(s) {
     applyScreen(s);
@@ -253,16 +370,12 @@ export async function mountScreensPanel(root) {
     return opts;
   }
 
+  const shown = shownMap;
+  const isShown = isShownScreen;
+
   function toggle(s) {
-    if (s.id === "audience") {
-      document.getElementById("tb-audience")?.click();
-      setTimeout(render, 60);
-      return;
-    }
-    shown[s.id] = !shown[s.id];
-    s.__on = shown[s.id];
-    stageApply(s, shown[s.id]);
-    render();
+    toggleScreen(s);
+    setTimeout(render, 120);
   }
 
   function remove(s) {

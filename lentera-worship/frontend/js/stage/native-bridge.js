@@ -216,9 +216,9 @@ export function nativeShowOf(id, on) {
   return enqueue([out({ cmd: "show", screen: id, on: !!on })]);
 }
 
-export async function nativePreview(on, width = 480, fps = 25) {
+export async function nativePreview(on, width = 384, fps = 10) {
   const t = tauri();
-  const dir = await t.path.tempDir();
+  const dir = await t.path.appCacheDir();
   const path = await t.path.join(dir, "lentera-preview.jpg");
   const o = state.output || { w: 1920, h: 1080 };
   const h = Math.max(2, Math.round((width * o.h) / o.w / 2) * 2);

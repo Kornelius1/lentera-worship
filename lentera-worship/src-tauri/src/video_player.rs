@@ -105,6 +105,9 @@ where
     let app = app.clone();
     std::thread::spawn(move || {
         for line in BufReader::new(reader).lines().map_while(Result::ok) {
+            if line.starts_with("frame: ") {
+                continue;
+            }
             let _ = app.emit(EVENT_STATUS, format!("{prefix}{line}"));
         }
         if let Some(msg) = on_end {
