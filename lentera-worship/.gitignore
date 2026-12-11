@@ -3,3 +3,6 @@
 /node_modules/
 /extracted_cache/
 /temp/
+/manifests/
+
+*.mov

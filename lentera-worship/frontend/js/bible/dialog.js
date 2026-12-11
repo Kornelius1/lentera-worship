@@ -1,7 +1,7 @@
 // The Bible dialog: state, the type-a-reference-or-words box, search and wiring.
 // Translations are imported once from a USFM zip and then work fully offline (see bible.rs).
-import { invoke } from "../tauri.js";
-import { setStatus } from "../utils.js";
+import { invoke } from "../core/tauri.js";
+import { setStatus } from "../core/utils.js";
 import { getLang } from "./lang/index.js";
 import {
   BOOKS,

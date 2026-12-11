@@ -1,11 +1,12 @@
 //! Dari satu cue → daftar lapisan (video/gambar/warna/teks) dan satu Slide.
 //! Semua setelan dibaca per elemen dari data; tidak ada asumsi nomor slide.
 
-use super::media::{safe_relative, MediaResolver};
+use super::media::{MediaResolver, safe_relative};
 use super::model::{Layer, Rect, Slide};
-use super::rtf::rtf_to_text;
-use super::reflect::{css_color, enum_name, flag, list, msg, num, string};
 use super::reflect::rtf_bytes;
+use super::reflect::{css_color, enum_name, flag, list, msg, num, string};
+use super::rtf::rtf_to_text;
+use super::text_style::text_style;
 use prost_reflect::DynamicMessage;
 
 // ---------- geometri ----------
@@ -71,7 +72,10 @@ fn media_layer(
         return None;
     };
     if !safe_relative(&rel) {
-        warnings.push(format!("elemen z={}: path media tidak aman ditolak: {rel}", layer.z));
+        warnings.push(format!(
+            "elemen z={}: path media tidak aman ditolak: {rel}",
+            layer.z
+        ));
         return None;
     }
 
@@ -79,7 +83,14 @@ fn media_layer(
     layer.kind = if is_video { "video" } else { "image" }.into();
     layer.path = Some(full.to_string_lossy().replace('\\', "/"));
     layer.rel = Some(rel.clone());
-    layer.status = Some(if exists { "OK" } else { "File media tidak ditemukan" }.into());
+    layer.status = Some(
+        if exists {
+            "OK"
+        } else {
+            "File media tidak ditemukan"
+        }
+        .into(),
+    );
 
     // drawing: area gambar kustom & mode skala
     if let Some(drawing) = sub.as_ref().and_then(|s| msg(s, "drawing")) {
@@ -131,6 +142,7 @@ struct Acc {
     w: f32,
     h: f32,
     z: usize,
+    background: Option<[f32; 4]>,
 }
 
 fn collect_base_slide(
@@ -147,22 +159,37 @@ fn collect_base_slide(
         }
     }
 
+    if let Some(c) = msg(base, "background_color") {
+        acc.background = Some([
+            num(&c, "red"),
+            num(&c, "green"),
+            num(&c, "blue"),
+            num(&c, "alpha"),
+        ]);
+    }
+
     for el in list(base, "elements") {
         let z = acc.z;
         acc.z += 1;
-        let Some(e) = msg(&el, "element") else { continue };
+        let Some(e) = msg(&el, "element") else {
+            continue;
+        };
+        if flag(&e, "hidden") {
+            continue;
+        }
         let Some((rect, box_px)) = element_box(&e, acc.w, acc.h) else {
             warnings.push(format!("elemen z={z}: bounds tidak valid, dilewati"));
             continue;
         };
-        let rotation = num(&e, "rotation");
+        let rotation = num(&e, "rotation").rem_euclid(360.0);
         let opacity = num(&e, "opacity");
         let skeleton = |kind: &str| Layer::new(kind, z, rect.clone(), rotation, opacity);
 
         // Fill hanya dihitung bila enable: true
         if let Some(fill) = msg(&e, "fill").filter(|f| flag(f, "enable")) {
             if let Some(media) = msg(&fill, "media") {
-                if let Some(l) = media_layer(&media, skeleton("video"), box_px, resolver, warnings) {
+                if let Some(l) = media_layer(&media, skeleton("video"), box_px, resolver, warnings)
+                {
                     acc.layers.push(l);
                 }
             } else if let Some(c) = msg(&fill, "color") {
@@ -177,9 +204,11 @@ fn collect_base_slide(
         }
 
         if let Some(t) = msg(&e, "text") {
-            let txt = rtf_to_text(&rtf_bytes(&t, "rtf_data"));
+            let raw = rtf_bytes(&t, "rtf_data");
+            let txt = rtf_to_text(&raw);
             if !txt.is_empty() {
                 let mut l = skeleton("text");
+                l.style = Some(text_style(&t, &raw));
                 l.text = Some(txt.clone());
                 acc.layers.push(l);
                 acc.texts.push(txt);
@@ -189,7 +218,14 @@ fn collect_base_slide(
 }
 
 fn collect_cue(cue: &DynamicMessage, resolver: &MediaResolver, warnings: &mut Vec<String>) -> Acc {
-    let mut acc = Acc { layers: vec![], texts: vec![], w: 1366.0, h: 768.0, z: 0 };
+    let mut acc = Acc {
+        layers: vec![],
+        texts: vec![],
+        w: 1366.0,
+        h: 768.0,
+        z: 0,
+        background: None,
+    };
     for action in list(cue, "actions") {
         let ty = enum_name(&action, "type");
         match ty.as_str() {
@@ -198,7 +234,7 @@ fn collect_cue(cue: &DynamicMessage, resolver: &MediaResolver, warnings: &mut Ve
                     .and_then(|s| msg(&s, "presentation"))
                     .and_then(|p| msg(&p, "base_slide"));
                 match base {
-                    Some(b) => collect_base_slide(&b, resolver, warnings, &mut acc), 
+                    Some(b) => collect_base_slide(&b, resolver, warnings, &mut acc),
                     None => warnings.push("action slide tanpa base_slide".into()),
                 }
             }
@@ -208,10 +244,17 @@ fn collect_cue(cue: &DynamicMessage, resolver: &MediaResolver, warnings: &mut Ve
                     Some(m) => {
                         let z = acc.z;
                         acc.z += 1;
-                        let full = Rect { x: 0.0, y: 0.0, w: 100.0, h: 100.0 };
+                        let full = Rect {
+                            x: 0.0,
+                            y: 0.0,
+                            w: 100.0,
+                            h: 100.0,
+                        };
                         let mut skeleton = Layer::new("video", z, full, 0.0, 1.0);
                         skeleton.rel = None;
-                        if let Some(l) = media_layer(&m, skeleton, (acc.w, acc.h), resolver, warnings) {
+                        if let Some(l) =
+                            media_layer(&m, skeleton, (acc.w, acc.h), resolver, warnings)
+                        {
                             acc.layers.push(l);
                         }
                     }
@@ -257,6 +300,7 @@ pub(super) fn build_slide(
         ),
         slide_width: acc.w,
         slide_height: acc.h,
+        background_color: acc.background,
         layers: acc.layers,
     })
 }

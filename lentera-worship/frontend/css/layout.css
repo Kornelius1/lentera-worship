@@ -1,0 +1,291 @@
+#app {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+#titlebar,
+#toolbar {
+  flex: none;
+}
+
+#workspace,
+#media-panel {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  min-width: 0;
+}
+
+#workspace {
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+#media-panel {
+  flex: none;
+  min-height: 0;
+  overflow: hidden;
+}
+
+#library,
+#sorter,
+#props,
+#bg-explorer,
+#bg-detail,
+#msg-panel {
+  grid-row: 1;
+  width: auto;
+  max-width: none;
+  min-width: 0;
+  min-height: 0;
+  flex: none;
+}
+
+.lw-split {
+  position: relative;
+  z-index: 5;
+  background: rgba(255, 255, 255, 0.06);
+  touch-action: none;
+}
+
+.lw-split::after {
+  content: "";
+  position: absolute;
+}
+
+.lw-split.lw-col {
+  grid-row: 1;
+  cursor: col-resize;
+}
+
+.lw-split.lw-col::after {
+  top: 0;
+  bottom: 0;
+  left: -3px;
+  right: -3px;
+}
+
+.lw-split.lw-row {
+  flex: none;
+  height: 4px;
+  cursor: row-resize;
+}
+
+.lw-split.lw-row::after {
+  left: 0;
+  right: 0;
+  top: -3px;
+  bottom: -3px;
+}
+
+.lw-split:hover,
+.lw-split.drag {
+  background: var(--accent, #e5a64b);
+}
+
+.lw-off {
+  display: none !important;
+}
+
+body.lw-drag-h,
+body.lw-drag-h * {
+  cursor: col-resize !important;
+  user-select: none !important;
+}
+
+body.lw-drag-v,
+body.lw-drag-v * {
+  cursor: row-resize !important;
+  user-select: none !important;
+}
+
+#tb-grp-panels {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-right: 8px;
+}
+
+#tb-grp-panels .tb {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 22px;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 3px;
+  color: #999;
+  font-size: 12px;
+}
+
+#tb-grp-panels .tb:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+}
+
+#tb-grp-panels .tb[aria-pressed="false"] {
+  opacity: 0.4;
+}
+
+body.lw-drag-h iframe,
+body.lw-drag-h video,
+body.lw-drag-v iframe,
+body.lw-drag-v video {
+  pointer-events: none;
+}
+
+#props-scroll {
+  overflow-y: auto;
+}
+
+#preview {
+  max-width: 520px;
+  margin: 0 auto;
+}
+
+.lw-split,
+.lw-split:hover,
+.lw-split.drag {
+  background: transparent;
+}
+
+.lw-split::before {
+  content: "";
+  position: absolute;
+  background: rgba(255, 255, 255, 0.08);
+  transition: background 0.12s;
+}
+
+.lw-split.lw-col::before {
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 1px;
+  margin-left: -0.5px;
+}
+
+.lw-split.lw-row::before {
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+  margin-top: -0.5px;
+}
+
+.lw-split:hover::before,
+.lw-split.drag::before {
+  background: var(--accent, #e5a64b);
+}
+
+.lw-split.lw-col:hover::before,
+.lw-split.lw-col.drag::before {
+  width: 2px;
+  margin-left: -1px;
+}
+
+.lw-split.lw-row:hover::before,
+.lw-split.lw-row.drag::before {
+  height: -1px;
+  margin-top: -1px;
+}
+
+.ex-head {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.ex-head > span:first-child {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.ex-head > #lib-count,
+.ex-head > #ex-count {
+  flex: none;
+}
+
+.ex-head .sp {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.ex-head .ex-act {
+  flex: none;
+}
+
+.pane-title {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.pane-title > span:first-child {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.ex-head {
+  height: 26px;
+  gap: 0;
+  padding: 0 4px 0 10px;
+}
+
+.ex-head .ex-act {
+  width: 20px;
+  height: 20px;
+  border-radius: 3px;
+}
+
+.ex-head .ex-act svg {
+  width: 13px;
+  height: 13px;
+}
+
+.ex-head .ex-act i {
+  font-size: 11px;
+}
+
+.pane-title .view-ctl {
+  flex: none;
+}
+
+.pane-title .clear-btn,
+.pane-title .pane-sep {
+  flex: none;
+}
+
+.ex-menu {
+  border-radius: 2px;
+}
+
+.ex-menu-i {
+  border-radius: 2px;
+}
+
+select,
+#msg-body button,
+#msg-body textarea,
+#msg-body input[type="number"],
+.in-list-wrap,
+.grp,
+.in-tabs,
+.in-tabs button,
+.seg,
+.seg button,
+.cf-btn,
+.f input[type="number"],
+.tg,
+.pv-btn,
+.lib-btns button {
+  border-radius: 2px;
+}
+
+#inputs-dlg :is(input[type="text"], input[type="number"], input:not([type])) {
+  border-radius: 2px;
+}

@@ -1,5 +1,5 @@
 // Turning verses into slides: chunking, text layers and adding them to a group.
-import { lib } from "../library.js";
+import { lib } from "../library/fg-lib.js";
 
 const AUTO_CHARS = 200; // "Auto": start a new slide when a slide would pass about this many characters
 

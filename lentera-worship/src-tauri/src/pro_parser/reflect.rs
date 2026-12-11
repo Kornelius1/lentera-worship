@@ -27,7 +27,13 @@ pub(super) fn list(m: &DynamicMessage, name: &str) -> Vec<DynamicMessage> {
     match field(m, name) {
         Some(Value::List(v)) => v
             .into_iter()
-            .filter_map(|x| if let Value::Message(m) = x { Some(m) } else { None })
+            .filter_map(|x| {
+                if let Value::Message(m) = x {
+                    Some(m)
+                } else {
+                    None
+                }
+            })
             .collect(),
         _ => vec![],
     }
@@ -61,7 +67,9 @@ pub(super) fn rtf_bytes(m: &DynamicMessage, name: &str) -> Vec<u8> {
 }
 
 pub(super) fn uuid_of(m: &DynamicMessage) -> String {
-    msg(m, "uuid").map(|u| string(&u, "string")).unwrap_or_default()
+    msg(m, "uuid")
+        .map(|u| string(&u, "string"))
+        .unwrap_or_default()
 }
 
 /// Nama enum (mis. "PLAYBACK_BEHAVIOR_LOOP") dari field bertipe enum.
@@ -117,5 +125,44 @@ pub fn dump_fields(name: &str) {
             }
         }
         None => println!("{name}: tidak ada di skema"),
+    }
+}
+
+#[cfg(test)]
+mod schema_dump {
+    use super::pool;
+    use prost_reflect::Kind;
+
+    #[test]
+    fn dump_text_schema() {
+        let keys = [
+            "Text",
+            "Shadow",
+            "Font",
+            "Stroke",
+            "Paragraph",
+            "Fill",
+            "Transition",
+        ];
+        let mut names: Vec<String> = pool()
+            .all_messages()
+            .map(|m| m.full_name().to_string())
+            .filter(|n| n.starts_with("rv.data.") && keys.iter().any(|k| n.contains(k)))
+            .collect();
+        names.sort();
+        for n in names {
+            let Some(d) = pool().get_message_by_name(&n) else {
+                continue;
+            };
+            for f in d.fields() {
+                let kind = match f.kind() {
+                    Kind::Message(m) => m.full_name().to_string(),
+                    Kind::Enum(e) => e.full_name().to_string(),
+                    k => format!("{k:?}"),
+                };
+                let rep = if f.is_list() { "[]" } else { "" };
+                println!("{}.{}: {}{}", n, f.name(), kind, rep);
+            }
+        }
     }
 }

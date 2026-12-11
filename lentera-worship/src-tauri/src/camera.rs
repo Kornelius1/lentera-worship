@@ -1,25 +1,27 @@
 use axum::{
+    Router,
     body::Body,
     extract::{Path, State as AxState},
-    http::{header, StatusCode},
+    http::{StatusCode, header},
     response::Response,
     routing::get,
-    Router,
 };
 use bytes::Bytes;
 use futures_util::StreamExt;
 use nokhwa::{
-    pixel_format::RgbFormat,
-    utils::{ApiBackend, CameraIndex, FrameFormat, RequestedFormat,
-            RequestedFormatType},
     Buffer, Camera,
+    pixel_format::RgbFormat,
+    utils::{ApiBackend, CameraIndex, FrameFormat, RequestedFormat, RequestedFormatType},
 };
 use serde::Serialize;
 use std::{
     collections::HashMap,
-    sync::{atomic::{AtomicBool, AtomicU16, Ordering, AtomicU64}, Arc, Mutex},
-    time::Duration,
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, AtomicU16, AtomicU64, Ordering},
+    },
     thread::JoinHandle,
+    time::Duration,
 };
 use tauri::State;
 use tokio::sync::watch;
@@ -27,7 +29,7 @@ use tokio_stream::wrappers::WatchStream;
 
 struct Cam {
     id: String,
-    tx: watch::Sender<Bytes>, 
+    tx: watch::Sender<Bytes>,
     stop: Arc<AtomicBool>,
     handle: Option<JoinHandle<()>>,
     epoch: Arc<AtomicU64>,
@@ -43,7 +45,9 @@ pub struct Inner {
 pub struct CameraHub(Arc<Inner>);
 
 #[derive(Serialize)]
-pub struct CamInfo { name: String }
+pub struct CamInfo {
+    name: String,
+}
 
 // ---------- capture ----------
 fn find_index(name: &str) -> Option<u32> {
@@ -60,8 +64,12 @@ fn to_jpeg(f: &Buffer) -> Option<Vec<u8>> {
     let img = f.decode_image::<RgbFormat>().ok()?; // YUY2/NV12 dll
     let mut out = Vec::new();
     jpeg_encoder::Encoder::new(&mut out, 85)
-        .encode(img.as_raw(), img.width() as u16, img.height() as u16,
-                jpeg_encoder::ColorType::Rgb)
+        .encode(
+            img.as_raw(),
+            img.width() as u16,
+            img.height() as u16,
+            jpeg_encoder::ColorType::Rgb,
+        )
         .ok()?;
     Some(out)
 }
@@ -88,12 +96,14 @@ fn capture_loop(name: String, tx: watch::Sender<Bytes>, stop: Arc<AtomicBool>) {
             std::thread::sleep(Duration::from_secs(1));
             continue;
         };
-        let fmt = RequestedFormat::new::<RgbFormat>(
-            RequestedFormatType::AbsoluteHighestFrameRate,
-        );
+        let fmt = RequestedFormat::new::<RgbFormat>(RequestedFormatType::AbsoluteHighestFrameRate);
         let mut cam = match Camera::new(CameraIndex::Index(idx), fmt) {
             Ok(c) => c,
-            Err(e) => { eprintln!("cam {name}: {e}"); std::thread::sleep(Duration::from_secs(1)); continue; }
+            Err(e) => {
+                eprintln!("cam {name}: {e}");
+                std::thread::sleep(Duration::from_secs(1));
+                continue;
+            }
         };
         if let Err(e) = cam.open_stream() {
             eprintln!("cam {name}: {e}");
@@ -102,7 +112,11 @@ fn capture_loop(name: String, tx: watch::Sender<Bytes>, stop: Arc<AtomicBool>) {
         }
         while !stop.load(Ordering::Relaxed) {
             match cam.frame() {
-                Ok(f) => { if let Some(j) = to_jpeg(&f) { tx.send_replace(Bytes::from(j)); } }
+                Ok(f) => {
+                    if let Some(j) = to_jpeg(&f) {
+                        tx.send_replace(Bytes::from(j));
+                    }
+                }
                 Err(_) => break, // kabel tercabut / error: keluar, coba buka ulang
             }
         }
@@ -118,22 +132,31 @@ async fn serve_cam(AxState(hub): AxState<CameraHub>, Path(id): Path<String>) -> 
         cams.values().find(|c| c.id == id).map(|c| c.tx.subscribe())
     };
     let Some(rx) = rx else {
-        return Response::builder().status(StatusCode::NOT_FOUND).body(Body::empty()).unwrap();
+        return Response::builder()
+            .status(StatusCode::NOT_FOUND)
+            .body(Body::empty())
+            .unwrap();
     };
     let stream = WatchStream::new(rx)
         .filter(|b| futures_util::future::ready(!b.is_empty()))
         .map(|jpeg| {
             let mut v = Vec::with_capacity(jpeg.len() + 96);
             v.extend_from_slice(
-                format!("--frame\r\nContent-Type: image/jpeg\r\nContent-Length: {}\r\n\r\n", jpeg.len())
-                    .as_bytes(),
+                format!(
+                    "--frame\r\nContent-Type: image/jpeg\r\nContent-Length: {}\r\n\r\n",
+                    jpeg.len()
+                )
+                .as_bytes(),
             );
             v.extend_from_slice(&jpeg);
             v.extend_from_slice(b"\r\n");
             Ok::<_, std::convert::Infallible>(Bytes::from(v))
         });
     Response::builder()
-        .header(header::CONTENT_TYPE, "multipart/x-mixed-replace; boundary=frame")
+        .header(
+            header::CONTENT_TYPE,
+            "multipart/x-mixed-replace; boundary=frame",
+        )
         .header(header::CACHE_CONTROL, "no-store")
         .body(Body::from_stream(stream))
         .unwrap()
@@ -144,7 +167,9 @@ pub fn start_server(hub: CameraHub) -> std::io::Result<()> {
     let l = std::net::TcpListener::bind("127.0.0.1:0")?;
     l.set_nonblocking(true)?;
     hub.0.port.store(l.local_addr()?.port(), Ordering::Relaxed);
-    let app = Router::new().route("/cam/:id", get(serve_cam)).with_state(hub);
+    let app = Router::new()
+        .route("/cam/:id", get(serve_cam))
+        .with_state(hub);
     tauri::async_runtime::spawn(async move {
         let l = tokio::net::TcpListener::from_std(l).unwrap();
         let _ = axum::serve(l, app).await;
@@ -157,7 +182,13 @@ pub fn start_server(hub: CameraHub) -> std::io::Result<()> {
 pub async fn cam_list() -> Result<Vec<CamInfo>, String> {
     tauri::async_runtime::spawn_blocking(|| {
         nokhwa::query(ApiBackend::Auto)
-            .map(|l| l.into_iter().map(|c| CamInfo { name: c.human_name() }).collect())
+            .map(|l| {
+                l.into_iter()
+                    .map(|c| CamInfo {
+                        name: c.human_name(),
+                    })
+                    .collect()
+            })
             .map_err(|e| e.to_string())
     })
     .await
@@ -191,11 +222,16 @@ pub fn cam_start(hub: State<CameraHub>, name: String) -> Result<String, String> 
     let (tx, _rx) = watch::channel(Bytes::new());
     let stop = Arc::new(AtomicBool::new(false));
     let handle = spawn_capture(name.clone(), tx.clone(), stop.clone(), None);
-    cams.insert(name, Cam {
-        id: id.clone(), tx, stop,
-        handle: Some(handle),
-        epoch: Arc::new(AtomicU64::new(0)),
-    });
+    cams.insert(
+        name,
+        Cam {
+            id: id.clone(),
+            tx,
+            stop,
+            handle: Some(handle),
+            epoch: Arc::new(AtomicU64::new(0)),
+        },
+    );
     Ok(format!("http://127.0.0.1:{port}/cam/{id}"))
 }
 

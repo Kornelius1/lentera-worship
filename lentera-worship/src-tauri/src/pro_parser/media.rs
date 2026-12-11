@@ -29,7 +29,9 @@ fn build_index(root: &Path, max_depth: u32, out: &mut HashMap<String, PathBuf>) 
         if depth == 0 {
             continue;
         }
-        let Ok(rd) = std::fs::read_dir(&dir) else { continue };
+        let Ok(rd) = std::fs::read_dir(&dir) else {
+            continue;
+        };
         let mut entries: Vec<_> = rd.flatten().map(|e| e.path()).collect();
         entries.sort(); // deterministik antar-OS
         for p in entries {

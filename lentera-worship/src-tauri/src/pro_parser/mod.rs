@@ -2,7 +2,11 @@ mod layers;
 pub(crate) mod media;
 mod model;
 mod reflect;
+mod reflect_ext;
 mod rtf;
+#[cfg(test)]
+mod text_probe;
+mod text_style;
 
 pub use media::MediaResolver;
 pub use model::{ParsedPro, Slide};
@@ -62,8 +66,8 @@ pub fn parse_pro_file_with(path: &Path, resolver: &MediaResolver) -> Result<Pars
     let desc = pool()
         .get_message_by_name("rv.data.Presentation")
         .ok_or("rv.data.Presentation tidak ada di skema")?;
-    let pres = DynamicMessage::decode(desc, bytes.as_slice())
-        .map_err(|e| format!("decode gagal: {e}"))?;
+    let pres =
+        DynamicMessage::decode(desc, bytes.as_slice()).map_err(|e| format!("decode gagal: {e}"))?;
 
     let song = msg(&pres, "ccli")
         .map(|c| string(&c, "song_title"))
@@ -71,8 +75,7 @@ pub fn parse_pro_file_with(path: &Path, resolver: &MediaResolver) -> Result<Pars
         .unwrap_or_else(|| string(&pres, "name"));
 
     let all_cues = list(&pres, "cues");
-    let cues: HashMap<String, &DynamicMessage> =
-        all_cues.iter().map(|c| (uuid_of(c), c)).collect();
+    let cues: HashMap<String, &DynamicMessage> = all_cues.iter().map(|c| (uuid_of(c), c)).collect();
 
     let mut warnings: Vec<String> = Vec::new();
     let mut slides: Vec<Slide> = Vec::new();
@@ -81,7 +84,15 @@ pub fn parse_pro_file_with(path: &Path, resolver: &MediaResolver) -> Result<Pars
     if groups.is_empty() {
         // Tanpa grup: pakai urutan cue apa adanya
         for cue in &all_cues {
-            if let Some(s) = build_slide(slides.len() + 1, cue, "", "", &song, resolver, &mut warnings) {
+            if let Some(s) = build_slide(
+                slides.len() + 1,
+                cue,
+                "",
+                "",
+                &song,
+                resolver,
+                &mut warnings,
+            ) {
                 slides.push(s);
             }
         }
@@ -135,7 +146,9 @@ mod tests {
     #[test]
     fn fixtures_invariants() {
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
-        let Ok(rd) = std::fs::read_dir(&dir) else { return };
+        let Ok(rd) = std::fs::read_dir(&dir) else {
+            return;
+        };
         for e in rd.flatten() {
             let p = e.path();
             if p.extension().and_then(|x| x.to_str()) != Some("pro") {
@@ -150,8 +163,16 @@ mod tests {
                     match l.kind.as_str() {
                         "video" | "image" => assert!(l.path.is_some(), "{p:?}"),
                         "color" => assert!(l.color.is_some(), "{p:?}"),
-                        "text" => assert!(l.text.is_some(), "{p:?}"),
-                        k => panic!("{p:?}: kind tak dikenal {k}"),
+                        "text" => {
+                            assert!(l.text.is_some(), "{p:?}");
+                            let st = l.style.as_ref().expect("style teks kosong");
+                            assert!(st.font_name.is_some(), "{p:?}: font kosong");
+                            assert!(
+                                st.font_size_pt.map(|v| v > 0.0).unwrap_or(false),
+                                "{p:?}: ukuran font kosong"
+                            );
+                        }
+                        other => panic!("{p:?}: kind layer tidak dikenal: {other}"),
                     }
                     if l.kind != "video" {
                         assert!(l.muted.is_none() && l.looped.is_none());

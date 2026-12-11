@@ -1,29 +1,32 @@
+use pro_parser::{parse_pro_file, parse_pro_file_with, MediaResolver, Slide};
 use std::fs::{self, File};
 use std::io::{self, BufReader};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
-mod pro_parser;
-mod commands;
-mod groups;
-mod store_ops;
-mod session_pack;
-mod ndi;
-mod camera;
-mod jsonfile;
 mod background;
-mod lib_commands;
 mod bible;
+mod camera;
+mod commands;
 mod data_dir;
-// mod lyrics;
-use pro_parser::{parse_pro_file, parse_pro_file_with, MediaResolver, Slide};
-
+mod groups;
+mod ipc_bench;
+mod jsonfile;
+mod lib_commands;
+mod ndi;
+mod pro_parser;
+mod session_pack;
+mod store_ops;
+mod video_player;
 #[derive(serde::Serialize)]
 struct LoadResult {
     slides: Vec<Slide>,
     warnings: Vec<String>,
 }
 
-fn extract_probundle(bundle_path: &str, output_dir: &str) -> Result<(), Box<dyn std::error::Error>> {
+fn extract_probundle(
+    bundle_path: &str,
+    output_dir: &str,
+) -> Result<(), Box<dyn std::error::Error>> {
     let file = File::open(bundle_path)?;
     let reader = BufReader::new(file);
     let mut archive = zip::ZipArchive::new(reader)?;
@@ -38,7 +41,11 @@ fn extract_probundle(bundle_path: &str, output_dir: &str) -> Result<(), Box<dyn 
         if file_in_zip.name().ends_with('/') {
             fs::create_dir_all(&outpath)?;
         } else {
-            if let Some(p) = outpath.parent() { if !p.exists() { fs::create_dir_all(p)?; } }
+            if let Some(p) = outpath.parent() {
+                if !p.exists() {
+                    fs::create_dir_all(p)?;
+                }
+            }
             let mut outfile = File::create(&outpath)?;
             io::copy(&mut file_in_zip, &mut outfile)?;
         }
@@ -46,14 +53,17 @@ fn extract_probundle(bundle_path: &str, output_dir: &str) -> Result<(), Box<dyn 
     Ok(())
 }
 
-fn collect_pro_files(dir: &Path, out: &mut Vec<std::path::PathBuf>) {
+fn collect_pro_files(dir: &Path, out: &mut Vec<PathBuf>) {
     if let Ok(rd) = fs::read_dir(dir) {
         for e in rd.flatten() {
             let p = e.path();
             if p.is_dir() {
                 collect_pro_files(&p, out);
-            } else if p.extension().and_then(|s| s.to_str())
-                .map(|s| s.eq_ignore_ascii_case("pro")).unwrap_or(false)
+            } else if p
+                .extension()
+                .and_then(|s| s.to_str())
+                .map(|s| s.eq_ignore_ascii_case("pro"))
+                .unwrap_or(false)
             {
                 out.push(p);
             }
@@ -62,32 +72,42 @@ fn collect_pro_files(dir: &Path, out: &mut Vec<std::path::PathBuf>) {
 }
 
 #[tauri::command]
-fn load_presentation_bundle(app: tauri::AppHandle, file_path: String) -> Result<LoadResult, String> {
-    // File .pro tunggal: langsung diparse
+fn load_presentation_bundle(
+    app: tauri::AppHandle,
+    file_path: String,
+) -> Result<LoadResult, String> {
     if file_path.to_lowercase().ends_with(".pro") {
         let p = Path::new(&file_path);
-        return parse_pro_file(p, p.parent().unwrap_or(p))
-            .map(|r| LoadResult { slides: r.slides, warnings: r.warnings });
+        return parse_pro_file(p, p.parent().unwrap_or(p)).map(|r| LoadResult {
+            slides: r.slides,
+            warnings: r.warnings,
+        });
     }
 
-    //bundle
     let stem = Path::new(&file_path)
         .file_stem()
         .map(|s| s.to_string_lossy().to_string())
         .unwrap_or_else(|| "bundle".into());
     let safe: String = stem
         .chars()
-        .map(|c| if c.is_alphanumeric() || c == ' ' || c == '-' || c == '_' { c } else { '_' })
+        .map(|c| {
+            if c.is_alphanumeric() || c == ' ' || c == '-' || c == '_' {
+                c
+            } else {
+                '_'
+            }
+        })
         .collect();
 
-    let cache_dir = data_dir::data_dir(&app)?
-        .join("bundles")
-        .join(safe);
+    let cache_dir = data_dir::data_dir(&app)?.join("bundles").join(safe);
 
-    let _ = fs::remove_dir_all(&cache_dir); // hanya bundel yang sama
+    let _ = fs::remove_dir_all(&cache_dir);
 
-    extract_probundle(&file_path, cache_dir.to_str().ok_or("path cache tidak valid")?)
-        .map_err(|e| format!("Gagal mengekstrak bundel: {}", e))?;
+    extract_probundle(
+        &file_path,
+        cache_dir.to_str().ok_or("path cache tidak valid")?,
+    )
+    .map_err(|e| format!("Gagal mengekstrak bundel: {}", e))?;
 
     let mut files = Vec::new();
     collect_pro_files(&cache_dir, &mut files);
@@ -98,7 +118,10 @@ fn load_presentation_bundle(app: tauri::AppHandle, file_path: String) -> Result<
     let mut all = Vec::new();
     let mut warnings = Vec::new();
     for f in files {
-        let name = f.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+        let name = f
+            .file_name()
+            .map(|n| n.to_string_lossy().to_string())
+            .unwrap_or_default();
         match parse_pro_file_with(&f, &resolver) {
             Ok(mut r) => {
                 warnings.extend(r.warnings.into_iter().map(|w| format!("{name}: {w}")));
@@ -114,7 +137,10 @@ fn load_presentation_bundle(app: tauri::AppHandle, file_path: String) -> Result<
     if all.is_empty() {
         return Err("Tidak ada slide .pro valid yang ditemukan.".to_string());
     }
-    Ok(LoadResult { slides: all, warnings })
+    Ok(LoadResult {
+        slides: all,
+        warnings,
+    })
 }
 
 #[tauri::command]
@@ -125,14 +151,12 @@ fn toggle_audience(app: tauri::AppHandle) -> Result<bool, String> {
         .get_webview_window("audience")
         .ok_or("window audience tidak ditemukan")?;
 
-    // sedang tampil -> sembunyikan
     if win.is_visible().map_err(e)? {
         let _ = win.set_fullscreen(false);
         win.hide().map_err(e)?;
         return Ok(false);
     }
 
-    // cari monitor yang BUKAN tempat window utama berada
     let main_mon = app
         .get_webview_window("main")
         .and_then(|m| m.current_monitor().ok().flatten());
@@ -144,11 +168,9 @@ fn toggle_audience(app: tauri::AppHandle) -> Result<bool, String> {
 
     win.show().map_err(e)?;
     if let Some(m) = external {
-        // proyektor / layar kedua: pindah ke sana lalu fullscreen
         win.set_position(*m.position()).map_err(e)?;
         win.set_fullscreen(true).map_err(e)?;
     } else {
-        // satu monitor: window biasa agar bisa dites tanpa proyektor
         win.set_fullscreen(false).map_err(e)?;
         win.set_size(LogicalSize::new(960.0, 540.0)).map_err(e)?;
         win.center().map_err(e)?;
@@ -161,22 +183,22 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .manage(camera::CameraHub::default())
+        .manage(video_player::Player::new())
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             use tauri::Manager;
 
             let bible_state = bible::BibleState::default();
-            if let Ok(sqlite_path) = app
-                .path()
-                .resolve("resources/alkitab.sqlite", tauri::path::BaseDirectory::Resource)
-            {
+            if let Ok(sqlite_path) = app.path().resolve(
+                "resources/alkitab.sqlite",
+                tauri::path::BaseDirectory::Resource,
+            ) {
                 if let Err(e) = bible_state.load_sqlite(&sqlite_path) {
                     eprintln!("Peringatan load SQLite Alkitab: {}", e);
                 }
             }
             app.manage(bible_state);
 
-            // folder data: terisolasi (temp) untuk window baru, app_data_dir untuk window utama
             let dir = data_dir::data_dir(app.handle())?;
             app.manage(lib_commands::LibState::load(&dir));
 
@@ -192,7 +214,6 @@ pub fn run() {
             .visible(false)
             .build()?;
 
-            // klik X pada window audience hanya menyembunyikan, tidak menghancurkannya
             let a = audience.clone();
             audience.on_window_event(move |ev| {
                 if let tauri::WindowEvent::CloseRequested { api, .. } = ev {
@@ -202,8 +223,6 @@ pub fn run() {
                 }
             });
 
-            // keluar hanya setelah window utama benar-benar dihancurkan
-            // (JS menunda penutupan lewat onCloseRequested untuk dialog simpan)
             if let Some(main) = app.get_webview_window("main") {
                 let h = app.handle().clone();
                 main.on_window_event(move |ev| {
@@ -216,6 +235,9 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            video_player::native_send,
+            video_player::video_frame_preview,
+            video_player::native_quit,
             toggle_audience,
             load_presentation_bundle,
             commands::export_session,
@@ -227,11 +249,12 @@ pub fn run() {
             commands::new_window,
             commands::launch_file,
             commands::is_isolated,
-            ndi::ndi_discover,
-            ndi::ndi_status,
-            ndi::ndi_open_download,
-            ndi::ndi_preview_start,
-            ndi::ndi_preview_stop,
+            ndi::commands::ndi_status,
+            ndi::commands::ndi_set_config,
+            ndi::commands::ndi_open_download,
+            ndi::commands::ndi_discover,
+            ndi::commands::ndi_preview_start,
+            ndi::commands::ndi_preview_stop,
             camera::cam_list,
             camera::cam_start,
             camera::cam_stop,
@@ -256,11 +279,7 @@ pub fn run() {
             bible::commands::bible_import_usfm,
             bible::commands::bible_download_usfm,
             bible::commands::bible_remove,
-            // lyrics::lyrics_status,
-            // lyrics::lyrics_set_key,
-            // lyrics::lyrics_test,
-            // lyrics::lyrics_search,
-            // lyrics::lyrics_get,
+            ipc_bench::ipc_bench,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
