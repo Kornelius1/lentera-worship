@@ -65,6 +65,30 @@ jobs:
 
           "NDI_SDK_DIR=$sdk" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
 
+      - name: Fetch Spout SDK
+        shell: pwsh
+        run: |
+          $spoutUrl = "https://github.com"
+          $spoutZip = Join-Path $env:RUNNER_TEMP "spout-sdk.zip"
+          $spoutDir = Join-Path $env:RUNNER_TEMP "spout-sdk"
+          Invoke-WebRequest -Uri $spoutUrl -OutFile $spoutZip
+          Expand-Archive -Path $spoutZip -DestinationPath $spoutDir -Force
+
+          $dll = Get-ChildItem -Path (Join-Path $spoutDir "MT") -Recurse -Filter "SpoutLibrary.dll" |
+            Where-Object { $_.FullName -match 'x64|64' } |
+            Select-Object -First 1
+          if (-not $dll) { throw "SpoutLibrary.dll (x64 MT) not found in archive" }
+
+          New-Item -ItemType Directory -Force lentera-worship/src-tauri/player | Out-Null
+          Copy-Item $dll.FullName lentera-worship/src-tauri/player/SpoutLibrary.dll -Force
+
+      - name: Build core_player with NDI and Spout
+        shell: pwsh
+        working-directory: lentera-worship
+        run: |
+          cargo build --release -p core_player --features ndi,spout
+          Copy-Item ..\target\release\core_player.exe src-tauri\player\core_player.exe -Force
+          
       - id: tauri
         uses: tauri-apps/tauri-action@84b9d35b5fc46c1e45415bdb6144030364f7ebc5 # action-v0.6.2
         env:
