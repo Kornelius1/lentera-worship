@@ -1,0 +1,211 @@
+<aside id="props">
+  <div class="pane-title">Properties</div>
+  <div id="props-scroll">
+    <p class="muted" id="props-empty">Select a slide.</p>
+    <div class="body" id="props-body" hidden>
+      <div class="ed-grid">
+        <div class="ed-f s2">
+          <label class="ed-fl" for="p-rotation">Rotation</label>
+          <input type="number" id="p-rotation" step="0.1" />
+        </div>
+        <div class="ed-f s2">
+          <label class="ed-fl" for="p-opacity">Opacity</label>
+          <div class="p-opacity-row">
+            <input type="range" id="p-opacity" min="0" max="1" step="0.01" />
+            <span id="p-opacity-v" class="p-opacity-v"></span>
+          </div>
+        </div>
+        <div class="ed-f s2">
+          <span class="ed-fl">Align</span>
+          <div class="ed-seg">
+            <button
+              type="button"
+              data-ralign="left"
+              title="Left-aligned"
+              aria-label="Left-aligned"
+            >
+              <svg
+                viewBox="0 0 16 16"
+                width="14"
+                height="14"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M2 1.5V14.5" />
+                <rect x="4" y="4" width="9" height="3" />
+                <rect x="4" y="9" width="6" height="3" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              data-ralign="center"
+              title="Horizontal-center"
+              aria-label="Horizontal-center"
+            >
+              <svg
+                viewBox="0 0 16 16"
+                width="14"
+                height="14"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M8 1.5V14.5" />
+                <rect x="3" y="4" width="10" height="3" />
+                <rect x="5" y="9" width="6" height="3" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              data-ralign="right"
+              title="Right-aligned"
+              aria-label="Right-aligned"
+            >
+              <svg
+                viewBox="0 0 16 16"
+                width="14"
+                height="14"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M14 1.5V14.5" />
+                <rect x="3" y="4" width="9" height="3" />
+                <rect x="6" y="9" width="6" height="3" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              data-ralign="top"
+              title="Top-aligned"
+              aria-label="Top-aligned"
+            >
+              <svg
+                viewBox="0 0 16 16"
+                width="14"
+                height="14"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M1.5 2H14.5" />
+                <rect x="4" y="4" width="3" height="9" />
+                <rect x="9" y="4" width="3" height="6" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              data-ralign="middle"
+              title="Vertical-center"
+              aria-label="Vertical-center"
+            >
+              <svg
+                viewBox="0 0 16 16"
+                width="14"
+                height="14"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M1.5 8H14.5" />
+                <rect x="4" y="3" width="3" height="10" />
+                <rect x="9" y="5" width="3" height="6" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              data-ralign="bottom"
+              title="Bottom-aligned"
+              aria-label="Bottom-aligned"
+            >
+              <svg
+                viewBox="0 0 16 16"
+                width="14"
+                height="14"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M1.5 14H14.5" />
+                <rect x="4" y="3" width="3" height="9" />
+                <rect x="9" y="6" width="3" height="6" />
+              </svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="preview">
+      <div class="pv-title">
+        Preview
+        <select id="pv-mode" title="Preview mode">
+          <option value="auto">Auto</option>
+          <option value="native">Native (full motion)</option>
+          <option value="static">Static (light)</option>
+          <option value="proxy" disabled>Light proxy (soon)</option>
+        </select>
+      </div>
+      <div id="pv-host" class="thumb"></div>
+      <div class="pv-seekrow">
+        <input
+          type="range"
+          id="pv-seek"
+          min="0"
+          max="1000"
+          value="0"
+          aria-label="Video position"
+        />
+        <span id="pv-time">0:00 / 0:00</span>
+      </div>
+      <div class="pv-controls">
+        <button
+          class="pv-btn"
+          id="pv-restart"
+          title="Restart from beginning"
+          aria-label="Restart from beginning"
+        ></button>
+        <button class="pv-btn pill" id="pv-back" title="Rewind 5 seconds">
+          -5s
+        </button>
+        <button
+          class="pv-btn primary"
+          id="pv-toggle"
+          title="Play / Pause"
+          aria-label="Play / Pause"
+        ></button>
+        <button class="pv-btn pill" id="pv-fwd" title="Fast forward 5 seconds">
+          +5s
+        </button>
+        <button
+          class="pv-btn"
+          id="pv-loop"
+          title="Loop continuously"
+          aria-label="Loop"
+        ></button>
+        <button class="pv-btn pill" id="pv-speed" title="Playback speed">
+          1x
+        </button>
+      </div>
+    </div>
+  </div>
+</aside>

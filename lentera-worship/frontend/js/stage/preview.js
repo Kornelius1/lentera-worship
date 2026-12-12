@@ -1,6 +1,4 @@
-// Panel preview: renderer sendiri (video/gambar/teks/background) + kontrol transport.
-// Tidak memakai SR.renderThumbnail supaya video ikut diputar seperti di layar audience.
-import { $, clamp, debounce } from "../core/utils.js";
+import { $, clamp, debounce, setStatus } from "../core/utils.js";
 import { state } from "../core/state.js";
 import { on } from "../core/events.js";
 import { toPayload } from "./audience.js";
@@ -11,7 +9,7 @@ import { loadOutput } from "../../shared/output-state.js";
 
 const SR = window.SlideRenderer;
 const pvHost = $("pv-host");
-const pv = { dir: 0, raf: 0, loop: null, rate: 1 }; // dir: 1 putar, 0 jeda; loop null = ikut layer
+const pv = { dir: 0, raf: 0, loop: null, rate: 1 };
 const bgNow = () =>
   state.bgPreview || (isBackgroundVisible() ? state.bg : null);
 let stage = null;
@@ -32,13 +30,12 @@ const readyMedia = (el) =>
     }
   });
 
-// ---------- renderer ----------
-const FIT = { SCALE_BEHAVIOR_FILL: "cover", SCALE_BEHAVIOR_STRETCH: "fill" }; // selain itu: contain
+const FIT = { SCALE_BEHAVIOR_FILL: "cover", SCALE_BEHAVIOR_STRETCH: "fill" };
 
 function mediaEl(kind, src, { loop, fit }) {
   const m = document.createElement(kind === "video" ? "video" : "img");
   if (kind === "video") {
-    m.muted = true; // preview selalu bisu agar tidak dobel dengan audience
+    m.muted = true;
     m.loop = !!loop;
     m.playsInline = true;
     m.preload = "auto";
@@ -63,7 +60,7 @@ function inputBgEl(bg) {
   el.style.cssText = `position:absolute;inset:0;width:100%;height:100%;object-fit:${fit};display:block`;
   if (isNdi) {
     bgDispose = window.NdiSource.attach(el, bg.input.ndi, { width: 640 });
-  } else {
+  } else if (window.CamSource) {
     window.CamSource.url(bg.input.label)
       .then((u) => {
         el.src = u;
@@ -153,7 +150,7 @@ function layerEl(l) {
       img.style.cssText = `position:absolute;inset:0;width:100%;height:100%;object-fit:${FIT[l.scale] || "contain"};display:block`;
       window.CamSource.url(l.input.label)
         .then((u) => {
-          img.src = u;
+          if (!img.dataset.dead) img.src = u;
         })
         .catch(() => {});
       el.append(img);
@@ -179,7 +176,7 @@ function syncBackground(bg) {
         bg.scale,
       ].join("|")
     : null;
-  if (key === bgKey && bgHolder.firstElementChild) {
+  if (bg && key === bgKey && bgHolder.firstElementChild) {
     bgHolder.firstElementChild.style.opacity = bg.opacity ?? 1;
     return;
   }
@@ -225,7 +222,6 @@ function buildStage(slide) {
 
   syncBackground(bgNow());
 
-  // isi slide: ukuran asli slide, di-fit ke kanvas output
   const k = Math.min(out.w / p.width, out.h / p.height);
   const tx = (out.w - p.width * k) / 2;
   const ty = (out.h - p.height * k) / 2;
@@ -258,7 +254,6 @@ function buildStage(slide) {
     ]).then(dropOld);
 }
 
-// ---------- transport ----------
 const RATES = [0.5, 1, 1.5, 2];
 const pvVideos = () => [...pvHost.querySelectorAll("video:not([data-live])")];
 const pvMain = () =>
@@ -266,9 +261,37 @@ const pvMain = () =>
     .filter((v) => Number.isFinite(v.duration))
     .sort((a, b) => b.duration - a.duration)[0];
 
-function pvUi() {}
+function pvUi() {
+  const toggle = $("pv-toggle");
+  if (toggle) {
+    toggle.setAttribute("aria-pressed", String(pv.dir !== 0));
+    toggle.classList.toggle("playing", pv.dir !== 0);
+  }
+  const loop = $("pv-loop");
+  if (loop) {
+    const on = pv.loop !== null ? pv.loop : !!(pvMain() || pvVideos()[0])?.loop;
+    loop.setAttribute("aria-pressed", String(on));
+    loop.classList.toggle("active", on);
+  }
+  const speed = $("pv-speed");
+  if (speed) {
+    speed.textContent = `${pv.rate}×`;
+    speed.title = `Kecepatan ${pv.rate}×`;
+  }
+  pvScrubUi();
+}
 
-function pvScrubUi() {}
+function pvScrubUi() {
+  const seek = $("pv-seek");
+  const main = pvMain();
+  if (!seek) return;
+  seek.disabled = !main;
+  if (!main || !main.duration) {
+    seek.value = 0;
+    return;
+  }
+  seek.value = String(Math.round((main.currentTime / main.duration) * 1000));
+}
 
 function pvStop() {
   cancelAnimationFrame(pv.raf);
@@ -313,37 +336,66 @@ function applyVideoPrefs() {
 
 let nativeImg = null;
 let nativeOn = false;
-const PV_KEY = "lw-preview-on";
-let pvEnabled = (() => {
+
+const MODE_KEY = "lw-preview-mode";
+const MODES = ["auto", "native", "static", "proxy"];
+
+function suggestMode() {
+  const cores = navigator.hardwareConcurrency || 2;
+  const mem = navigator.deviceMemory || 4;
+  return cores >= 8 && mem >= 8 ? "native" : "static";
+}
+
+function savedMode() {
   try {
-    return localStorage.getItem(PV_KEY) !== "0";
+    const v = localStorage.getItem(MODE_KEY);
+    return MODES.includes(v) ? v : "auto";
   } catch {
-    return true;
+    return "auto";
   }
-})();
+}
+
+let pvChoice = savedMode();
+const effectiveMode = () => {
+  const m = pvChoice === "auto" ? suggestMode() : pvChoice;
+  return m === "proxy" ? "static" : m;
+};
+
 let pvCfg = null;
 let frameListener = null;
-
 let frameShown = 0;
-let frameSession = Date.now();
-
 let frameBusy = false;
-function showFrame(path, n) {
+let lastUrl = null;
+let lowFpsCount = 0;
+
+function propsHidden() {
+  const pane = document.getElementById("props");
+  return !!pane && (pane.classList.contains("lw-off") || pane.hidden);
+}
+
+async function showFrame(path, n) {
   if (!nativeImg || n <= frameShown || frameBusy) return;
   frameBusy = true;
-  const url = convertFileSrc(path) + "?v=" + frameSession + "-" + n;
-  const next = new Image();
-  const done = () => {
+  try {
+    const buf = await invoke("preview_frame", { path });
+    const url = URL.createObjectURL(new Blob([buf], { type: "image/jpeg" }));
+    const next = new Image();
+    next.onload = () => {
+      frameShown = n;
+      nativeImg.src = url;
+      nativeImg.style.visibility = "visible";
+      if (lastUrl) URL.revokeObjectURL(lastUrl);
+      lastUrl = url;
+      frameBusy = false;
+    };
+    next.onerror = () => {
+      URL.revokeObjectURL(url);
+      frameBusy = false;
+    };
+    next.src = url;
+  } catch {
     frameBusy = false;
-  };
-  next.onload = () => {
-    frameShown = n;
-    nativeImg.src = url;
-    nativeImg.style.visibility = "visible";
-    done();
-  };
-  next.onerror = done;
-  next.src = url;
+  }
 }
 
 async function startNativePreview() {
@@ -355,32 +407,68 @@ async function startNativePreview() {
   pvHost.replaceChildren(nativeImg);
   stage = null;
   nativeOn = true;
-  pvCfg = await nativePreview(pvEnabled && !propsHidden());
+  frameShown = 0;
+  pvCfg = await nativePreview(!propsHidden());
   if (!frameListener) {
     frameListener = await window.__TAURI__.event.listen(
       "player-status",
       (e) => {
         const line = String(e.payload ?? "");
-        if (line.startsWith("frame: ") && pvCfg)
+        if (line.startsWith("frame: ") && pvCfg && nativeOn)
           showFrame(pvCfg.path, Number(line.slice(7)));
+        const m = /^info: fps audience ([\d.]+)/.exec(line);
+        if (m && nativeOn && Number(m[1]) > 5) {
+          lowFpsCount = Number(m[1]) < 40 ? lowFpsCount + 1 : 0;
+          if (lowFpsCount === 3) {
+            setStatus(
+              "Preview native membebani mesin. Pilih mode Statis di panel Preview.",
+            );
+          }
+        }
       },
     );
   }
 }
 
-function propsHidden() {
-  const pane = document.getElementById("props");
-  return !!pane && (pane.classList.contains("lw-off") || pane.hidden);
+function stopNativePreview() {
+  nativeOn = false;
+  nativeImg = null;
+  lowFpsCount = 0;
+  nativePreview(false);
+  pvHost.replaceChildren();
+  stage = null;
+  renderPreview();
 }
 
-export function setPreviewEnabled(on) {
-  pvEnabled = !!on;
+function applyMode() {
+  const want = effectiveMode();
+  if (want === "native" && !nativeOn) {
+    startNativePreview().catch((err) => {
+      console.error("preview native:", err);
+      stopNativePreview();
+    });
+  } else if (want !== "native" && nativeOn) {
+    stopNativePreview();
+  } else if (want !== "native") {
+    nativePreview(false);
+    renderPreview();
+  }
+  const sel = document.getElementById("pv-mode");
+  if (sel) {
+    sel.value = pvChoice;
+    sel.title =
+      pvChoice === "auto"
+        ? `Otomatis: memakai ${want === "native" ? "Native" : "Statis"} untuk mesin ini`
+        : "";
+  }
+}
+
+export function setPreviewMode(m) {
+  pvChoice = MODES.includes(m) ? m : "auto";
   try {
-    localStorage.setItem(PV_KEY, on ? "1" : "0");
+    localStorage.setItem(MODE_KEY, pvChoice);
   } catch {}
-  if (nativeOn) nativePreview(pvEnabled && !propsHidden());
-  const b = document.getElementById("pv-onoff");
-  if (b) b.setAttribute("aria-pressed", String(pvEnabled));
+  applyMode();
 }
 
 export function renderPreview({ keep = false } = {}) {
@@ -398,10 +486,10 @@ export function renderPreview({ keep = false } = {}) {
   const slide = state.slides[state.activeIndex];
 
   const empty = !slide && !bgNow();
-  pvHost.hidden = false; // layar selalu ada
-  pvHost.classList.toggle("empty", empty); // untuk ikon samar (opsional)
+  pvHost.hidden = false;
+  pvHost.classList.toggle("empty", empty);
 
-  buildStage(slide); // slide boleh undefined
+  buildStage(slide);
   applyVideoPrefs();
 
   const vids = pvVideos();
@@ -464,7 +552,6 @@ export function initPreview() {
     pvUi();
   });
 
-  // Seek: jeda selagi digeser, lanjut putar bila tadinya sedang putar.
   const seek = $("pv-seek");
   let resume = false;
   seek.addEventListener("pointerdown", () => {
@@ -475,7 +562,6 @@ export function initPreview() {
     const f = Number(seek.value) / 1000;
     for (const v of pvVideos())
       if (Number.isFinite(v.duration)) v.currentTime = f * v.duration;
-    pvScrubUi();
   });
   seek.addEventListener("change", () => {
     if (resume) pvPlay();
@@ -485,29 +571,28 @@ export function initPreview() {
   on("slides:loaded", () => renderPreview());
   on("slide:shown", () => renderPreview());
   on("blank:changed", () => renderPreview({ keep: true }));
-  pvUi();
+
   window.__TAURI__.event.listen("output-changed", () => {
     renderPreview({ keep: true });
-    if (nativeOn) nativePreview(pvEnabled && !propsHidden());
+    if (nativeOn) nativePreview(!propsHidden());
   });
 
   const pane = document.getElementById("props");
   if (pane) {
     let last = null;
     new MutationObserver(() => {
-      const hidden = pane.classList.contains("lw-off") || pane.hidden;
+      const hidden = propsHidden();
       if (hidden === last) return;
       last = hidden;
-      if (nativeOn) nativePreview(pvEnabled && !hidden);
+      if (nativeOn) nativePreview(!hidden);
     }).observe(pane, {
       attributes: true,
       attributeFilter: ["class", "hidden"],
     });
   }
-  const btn = document.getElementById("pv-onoff");
-  if (btn) {
-    btn.setAttribute("aria-pressed", String(pvEnabled));
-    btn.addEventListener("click", () => setPreviewEnabled(!pvEnabled));
-  }
-  startNativePreview().catch((err) => console.error("preview native:", err));
+
+  const sel = document.getElementById("pv-mode");
+  if (sel) sel.addEventListener("change", () => setPreviewMode(sel.value));
+
+  applyMode();
 }

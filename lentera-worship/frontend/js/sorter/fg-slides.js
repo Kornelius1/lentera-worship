@@ -185,6 +185,7 @@ export function showSlide(i, live = true) {
     state.liveIndex = i;
     emitPayload(toPayload(state.slides[i]));
     syncLive();
+    emit("slide:live", i);
   }
 }
 

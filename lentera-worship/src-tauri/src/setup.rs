@@ -22,7 +22,7 @@ pub fn init(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let audience = tauri::WebviewWindowBuilder::new(
         app,
         "audience",
-        tauri::WebviewUrl::App("audience.html".into()),
+        tauri::WebviewUrl::App("windows/audience.html".into()),
     )
     .title("Lentera Worship - Audience Display")
     .inner_size(1280.0, 720.0)
@@ -46,7 +46,10 @@ pub fn init(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
             }
         });
     }
-
+    crate::remote::start(app.handle());
+    if let Err(e) = crate::remote_web::start(app.handle()) {
+        eprintln!("Remote web gagal start: {e}");
+    }
     Ok(())
 }
 

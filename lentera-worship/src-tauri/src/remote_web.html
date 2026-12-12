@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,user-scalable=no"
+    />
+    <title>Lentera Remote</title>
+    <style>
+      :root {
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+        -webkit-tap-highlight-color: transparent;
+      }
+      body {
+        margin: 0;
+        font:
+          16px system-ui,
+          sans-serif;
+        background: #111;
+        color: #eee;
+        display: flex;
+        flex-direction: column;
+        height: 100dvh;
+      }
+      header {
+        display: flex;
+        justify-content: space-between;
+        padding: 10px 12px;
+        font-size: 13px;
+        color: #999;
+      }
+      #list {
+        flex: 1;
+        overflow: auto;
+        padding: 0 8px;
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+        gap: 8px;
+        align-content: start;
+      }
+      .s {
+        padding: 12px 8px;
+        border-radius: 8px;
+        background: #222;
+        border: 2px solid transparent;
+        text-align: left;
+        color: inherit;
+        font: inherit;
+        min-height: 64px;
+      }
+      .s b {
+        display: block;
+        color: #888;
+        font-size: 12px;
+      }
+      .s.active {
+        border-color: #4a8cff;
+      }
+      .s.live {
+        background: #7a1f1f;
+      }
+      nav {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+        padding: 8px;
+      }
+      nav button {
+        padding: 22px 0;
+        font-size: 20px;
+        border: 0;
+        border-radius: 10px;
+        background: #2b2b2b;
+        color: #eee;
+      }
+      nav .next {
+        background: #2d5fd0;
+      }
+      nav button.on {
+        background: #a33;
+      }
+      nav button:last-child {
+        grid-column: 1/-1;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <span>Lentera Remote</span><span id="status">Menghubungkan...</span>
+    </header>
+    <div id="list"></div>
+    <nav>
+      <button id="prev">Prev</button>
+      <button id="next" class="next">Next</button>
+      <button id="blank">Blank</button>
+      <button id="clear">Clear</button>
+      <button id="clearall">Clear All</button>
+    </nav>
+    <script>
+      const pin =
+        new URLSearchParams(location.search).get("pin") || prompt("PIN");
+      const q = "?pin=" + encodeURIComponent(pin || "");
+      const list = document.getElementById("list");
+      const status = document.getElementById("status");
+      const blankBtn = document.getElementById("blank");
+      const clearBtn = document.getElementById("clear");
+      let lastActive = -2;
+
+      function send(action, value) {
+        fetch("/api/action" + q, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ action, value }),
+        }).then((r) => {
+          if (r.status === 401) status.textContent = "PIN salah";
+        });
+      }
+
+      function render(s) {
+        list.replaceChildren(
+          ...s.slides.map((x, i) => {
+            const b = document.createElement("button");
+            b.className =
+              "s" +
+              (i === s.active ? " active" : "") +
+              (i === s.live && !s.blanked ? " live" : "");
+            const n = document.createElement("b");
+            n.textContent = x.n;
+            b.append(n, x.label);
+            b.onclick = () => send("goto", i);
+            return b;
+          }),
+        );
+        blankBtn.classList.toggle("on", s.blanked);
+        clearBtn.classList.toggle("on", s.clear);
+        if (s.active !== lastActive) {
+          lastActive = s.active;
+          list.children[s.active]?.scrollIntoView({ block: "nearest" });
+        }
+      }
+
+      document.getElementById("prev").onclick = () => send("prev");
+      document.getElementById("next").onclick = () => send("next");
+      blankBtn.onclick = () => send("blank");
+      clearBtn.onclick = () => send("clear");
+
+      const es = new EventSource("/api/events" + q);
+      es.onmessage = (e) => {
+        status.textContent = "Terhubung";
+        render(JSON.parse(e.data));
+      };
+      es.onerror = () => {
+        status.textContent = "Terputus";
+      };
+      document.getElementById("clearall").onclick = () => send("clearall");
+    </script>
+  </body>
+</html>

@@ -1,0 +1,78 @@
+<div id="toolbar">
+  <div class="tb-group" id="tb-grp-bible">
+    <button class="tb" id="tb-bible" title="Bible" aria-label="Bible">
+      <i class="fa-solid fa-book-bible"></i>
+    </button>
+  </div>
+  <div class="tb-group" id="tb-grp-clear">
+    <button
+      class="tb"
+      id="tb-clear-all"
+      aria-pressed="false"
+      title="Clear All (F1)"
+      aria-label="Clear all"
+    >
+      <i class="fa-solid fa-eraser"></i>
+    </button>
+    <button
+      class="tb"
+      id="tb-props"
+      aria-pressed="false"
+      title="Props (Clear Props: F5)"
+      aria-label="Props"
+    >
+      <i class="fa-solid fa-layer-group"></i>
+    </button>
+    <button
+      class="tb"
+      id="tb-screens"
+      aria-pressed="false"
+      title="Screens: show / hide audience and stage"
+      aria-label="Screens"
+    >
+      <i class="fa-solid fa-display"></i> Screens ▾
+    </button>
+  </div>
+  <span class="sp"></span>
+  <div class="tb-group" id="tb-grp-trans">
+    <label class="tr-f"
+      >Foreground
+      <select id="tr-fg">
+        <option value="none">None</option>
+        <option value="fade">Fade</option>
+        <option value="zoom">Zoom</option>
+        <option value="slide">Slide</option>
+        <option value="blur">Blur</option>
+        <option value="wipe">Wipe</option>
+        <option value="dip">Black fade</option>
+      </select>
+      <select id="tr-ms-fg" title="Slide duration">
+        <option value="150">150 ms</option>
+        <option value="300">300 ms</option>
+        <option value="400">400 ms</option>
+        <option value="500" selected>500 ms</option>
+        <option value="800">800 ms</option>
+      </select>
+    </label>
+    <label class="tr-f"
+      >Background
+      <select id="tr-bg">
+        <option value="none">None</option>
+        <option value="fade">Fade</option>
+        <option value="zoom">Zoom</option>
+        <option value="slide">Slide</option>
+        <option value="blur">Blur</option>
+        <option value="wipe">Wipe</option>
+        <option value="dip">Black fade</option>
+      </select>
+      <select id="tr-ms-bg" title="Background duration">
+        <option value="150">150 ms</option>
+        <option value="300">300 ms</option>
+        <option value="400">400 ms</option>
+        <option value="500" selected>500 ms</option>
+        <option value="800">800 ms</option>
+      </select>
+    </label>
+  </div>
+  <span id="tb-status"></span>
+</div>

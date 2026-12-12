@@ -1,4 +1,4 @@
-import { invoke } from "../core/tauri.js";
+import { invoke, confirmDialog } from "../core/tauri.js";
 import {
   nativeScreen,
   nativeScreenOf,
@@ -378,8 +378,9 @@ export async function mountScreensPanel(root) {
     setTimeout(render, 120);
   }
 
-  function remove(s) {
-    if (!window.confirm(`Hapus screen "${s.name}"?`)) return;
+  async function remove(s) {
+    const ok = await confirmDialog(`Hapus screen "${s.name}"?`);
+    if (!ok) return;
     stageForget(s.id);
     delete shown[s.id];
     cfg.screens = cfg.screens.filter((x) => x.id !== s.id);

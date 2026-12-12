@@ -1,0 +1,132 @@
+<dialog id="settings-dlg">
+  <header class="st-head">
+    <h2>Settings</h2>
+    <div class="st-tabs" role="tablist">
+      <button type="button" class="on" role="tab" data-st-tab="output">
+        Output
+      </button>
+      <button type="button" role="tab" data-st-tab="screens">Screens</button>
+      <button type="button" role="tab" data-st-tab="remote">Remote</button>
+      <button type="button" role="tab" data-st-tab="ndi" id="st-tab-ndi" hidden>
+        NDI
+      </button>
+    </div>
+  </header>
+
+  <div class="st-body">
+    <section class="st-pane" data-st-pane="output">
+      <label class="row"
+        ><span>Resolution</span>
+        <select id="out-preset">
+          <option value="1920x1080">16:9 Full HD</option>
+          <option value="3840x2160">16:9 4K</option>
+          <option value="1920x1200">16:10</option>
+          <option value="1024x768">4:3</option>
+          <option value="custom">Custom…</option>
+        </select>
+      </label>
+      <div class="row" id="out-custom" hidden>
+        <input id="out-w" type="number" min="320" max="16384" step="1" /> ×
+        <input id="out-h" type="number" min="240" max="16384" step="1" />
+      </div>
+      <div class="cf-btns">
+        <button id="out-save" type="button" class="cf-btn primary">Save</button>
+      </div>
+    </section>
+
+    <section class="st-pane" data-st-pane="screens" hidden>
+      <div id="screens-panel"></div>
+    </section>
+
+    <section class="st-pane" data-st-pane="remote" hidden>
+      <div id="remote-panel">
+        <div id="remote-qr"></div>
+        <p>Alamat: <b id="remote-url"></b></p>
+        <p>PIN: <b id="remote-pin"></b></p>
+        <p>
+          HP dan komputer harus di Wi-Fi yang sama. Scan QR untuk langsung
+          masuk.
+        </p>
+        <div class="cf-btns">
+          <button id="remote-reset" type="button" class="cf-btn">
+            Reset PIN
+          </button>
+        </div>
+      </div>
+
+      <hr />
+      <h3>OSC</h3>
+      <label class="row"
+        ><span>Input aktif</span><input id="rc-oscin-on" type="checkbox"
+      /></label>
+      <label class="row"
+        ><span>Port input</span
+        ><input id="rc-oscin-port" type="number" min="1" max="65535"
+      /></label>
+      <label class="row"
+        ><span>Output aktif</span><input id="rc-oscout-on" type="checkbox"
+      /></label>
+      <label class="row"
+        ><span>IP tujuan</span><input id="rc-oscout-host" type="text"
+      /></label>
+      <label class="row"
+        ><span>Port tujuan</span
+        ><input id="rc-oscout-port" type="number" min="1" max="65535"
+      /></label>
+      <h3>MIDI</h3>
+      <label class="row"
+        ><span>Input</span
+        ><select id="rc-midi-in"></select
+      ></label>
+      <label class="row"
+        ><span>Output</span
+        ><select id="rc-midi-out"></select
+      ></label>
+      <label class="row"
+        ><span>Channel output (0-15)</span
+        ><input id="rc-midi-ch" type="number" min="0" max="15"
+      /></label>
+      <label class="row"
+        ><span>Note dasar output</span
+        ><input id="rc-midi-base" type="number" min="0" max="127"
+      /></label>
+      <label class="row"
+        ><span>Note Next</span
+        ><input id="rc-n-next" type="number" min="0" max="127"
+      /></label>
+      <label class="row"
+        ><span>Note Prev</span
+        ><input id="rc-n-prev" type="number" min="0" max="127"
+      /></label>
+      <label class="row"
+        ><span>Note Clear</span
+        ><input id="rc-n-clear" type="number" min="0" max="127"
+      /></label>
+      <label class="row"
+        ><span>Note Blank</span
+        ><input id="rc-n-blank" type="number" min="0" max="127"
+      /></label>
+      <label class="row"
+        ><span>Note Clear All</span
+        ><input id="rc-n-clearall" type="number" min="0" max="127"
+      /></label>
+      <div class="cf-btns">
+        <button id="rc-refresh" type="button" class="cf-btn">
+          Segarkan perangkat MIDI
+        </button>
+        <button id="rc-save" type="button" class="cf-btn primary">
+          Simpan
+        </button>
+      </div>
+      <p id="rc-status"></p>
+    </section>
+
+    <section class="st-pane" data-st-pane="ndi" hidden>
+      <div id="ndi-pane"></div>
+    </section>
+  </div>
+
+  <footer class="st-foot">
+    <button type="button" class="cf-btn" id="st-close">Close</button>
+  </footer>
+</dialog>

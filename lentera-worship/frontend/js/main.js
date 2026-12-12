@@ -48,6 +48,7 @@ import { initStageBridge } from "./stage/stage-bridge.js";
 import { initClearGroup } from "./sorter/clear-group.js";
 import { initSettingsTabs } from "./shell/settings.js";
 import { initProps } from "./stage/props.js";
+import { initRemote } from "./stage/remote.js";
 
 const applyOutputRatio = () => {
   const o = loadOutput();
@@ -120,3 +121,4 @@ await initStageBridge();
 await initSessionTracking();
 await openLaunchFile();
 await initProps();
+await initRemote();

@@ -1,0 +1,12 @@
+#bg-layer {
+  position: absolute;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  transform-origin: 0 0;
+}
+
+#stage {
+  position: absolute;
+  z-index: 1;
+}

@@ -36,7 +36,7 @@ pub async fn screens_identify(
         if let Some(old) = app.get_webview_window(&label) {
             let _ = old.close();
         }
-        let url = tauri::WebviewUrl::App(format!("identify.html?n={}", it.index + 1).into());
+        let url = tauri::WebviewUrl::App(format!("windows/identify.html?n={}", it.index + 1).into());
         let win = tauri::WebviewWindowBuilder::new(&app, &label, url)
             .decorations(false)
             .always_on_top(true)

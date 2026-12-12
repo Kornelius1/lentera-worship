@@ -18,6 +18,9 @@ mod setup;
 mod stage;
 mod store_ops;
 mod video_player;
+mod remote;
+mod remote_web;
+mod preview_cmd;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -80,6 +83,14 @@ pub fn run() {
             stage::stage_hide,
             props::props_load,
             props::props_save,
+            remote::remote_slide_changed,
+            remote_web::remote_web_state,
+            remote_web::remote_web_info,
+            remote_web::remote_web_reset,
+            remote::remote_config_get,
+            remote::remote_config_set,
+            remote::remote_midi_ports,
+            preview_cmd::preview_frame,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

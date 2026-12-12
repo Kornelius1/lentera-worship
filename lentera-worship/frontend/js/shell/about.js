@@ -20,7 +20,7 @@ invoke("ndi_status")
   .catch(console.error);
 
 export async function openAbout() {
-  const dlg = await loadDialog("about-dlg", "partials/about-dlg.html");
+  const dlg = await loadDialog("about-dlg", "partials/dialogs/about-dlg.html");
   dlg.querySelectorAll("[data-ndi-only]").forEach((el) => {
     el.hidden = !ndiEnabled;
   });

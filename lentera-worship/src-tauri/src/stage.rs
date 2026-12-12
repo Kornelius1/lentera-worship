@@ -20,7 +20,7 @@ pub async fn stage_show(
         None => tauri::WebviewWindowBuilder::new(
             &app,
             &label,
-            tauri::WebviewUrl::App(format!("stage.html?id={id}").into()),
+            tauri::WebviewUrl::App(format!("windows/stage.html?id={id}").into()),
         )
         .title("Lentera Worship - Stage Display")
         .inner_size(960.0, 540.0)

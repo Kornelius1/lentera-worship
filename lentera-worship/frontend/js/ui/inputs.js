@@ -9,7 +9,7 @@ const NDI_ERRORS = {
 };
 
 const $ = (id) => document.getElementById(id);
-const dlg = await loadDialog("inputs-dlg", "partials/inputs-dlg.html");
+const dlg = await loadDialog("inputs-dlg", "partials/dialogs/inputs-dlg.html");
 
 let drafts = [];
 const runtime = new Map();
