@@ -716,7 +716,7 @@ impl Gpu {
     }
 
     pub fn offscreen_poll(&self) {
-        let _ = self.device.poll(wgpu::PollType::Poll);
+        let _ = self.device.poll(wgpu::PollType::Wait);
     }
 
     pub fn offscreen_take(&self, off: &mut Offscreen) -> Option<Readback> {

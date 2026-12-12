@@ -590,4 +590,28 @@ impl Scene {
     pub fn output(&self) -> (u32, u32) {
         self.out
     }
+
+    pub fn layer_active(&self, m: LayerMask) -> bool {
+        let video = |s: &SlideState| !s.pool.is_empty() || !s.plain.is_empty();
+        if m.has(LayerMask::BACKGROUND)
+            && (self.bg_old.is_some() || self.bg_media.is_some() || self.bg_is_live())
+        {
+            return true;
+        }
+        if m.has(LayerMask::FOREGROUND)
+            && (self.old.is_some()
+                || video(&self.cur)
+                || self.old.as_ref().map_or(false, |o| video(&o.st))
+                || !self.live.is_empty())
+        {
+            return true;
+        }
+        if m.has(LayerMask::PROPS) && self.props.iter().any(|p| p.animating() || video(&p.st)) {
+            return true;
+        }
+        if m.has(LayerMask::MESSAGE) && self.msg.animating() {
+            return true;
+        }
+        false
+    }
 }

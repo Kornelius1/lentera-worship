@@ -27,6 +27,22 @@ function loadScreen() {
 let monitors = [];
 const waiters = [];
 
+const SPOUT_KEY = "lw-spout";
+
+function loadSpout() {
+  try {
+    const s = JSON.parse(localStorage.getItem(SPOUT_KEY));
+    if (s) {
+      return {
+        on: !!s.on,
+        layers: Array.isArray(s.layers) ? s.layers : [],
+        fps: Math.min(1000, Math.max(1, Number(s.fps) || 30)),
+      };
+    }
+  } catch {}
+  return { on: false, layers: ["combined"], fps: 30 };
+}
+
 const state = {
   shown: false,
   transition: null,
@@ -38,11 +54,20 @@ const state = {
   screen: loadScreen(),
   extra: {},
   props: {},
+  spout: loadSpout(),
 };
 
 let chain = Promise.resolve();
 
 const out = (o) => JSON.stringify(o);
+
+const spoutLine = () =>
+  out({
+    cmd: "spout",
+    on: state.spout.on && state.spout.layers.length > 0,
+    layers: state.spout.layers,
+    fps: state.spout.fps,
+  });
 
 function snapshot() {
   const lines = [
@@ -74,6 +99,7 @@ function snapshot() {
   if (state.message)
     lines.push(out({ cmd: "set_message", message: state.message }));
   if (state.slide) lines.push(out({ cmd: "set_slide", ...state.slide }));
+  if (state.spout.on) lines.push(spoutLine());
   return lines;
 }
 
@@ -134,6 +160,23 @@ export function nativeSetSlide(payload) {
   return enqueue([out({ cmd: "set_slide", ...state.slide })]);
 }
 
+export const getSpoutConfig = () => ({
+  ...state.spout,
+  layers: [...state.spout.layers],
+});
+
+export function nativeSpout(cfg) {
+  state.spout = {
+    on: !!cfg.on,
+    layers: [...cfg.layers],
+    fps: Number(cfg.fps) || 30,
+  };
+  try {
+    localStorage.setItem(SPOUT_KEY, JSON.stringify(state.spout));
+  } catch {}
+  return enqueue([spoutLine()]);
+}
+
 export async function initNativeBridge() {
   const { event } = tauri();
   state.output = loadOutput();
@@ -187,6 +230,7 @@ export async function initNativeBridge() {
       console.log("player:", line);
     }
   });
+  if (state.spout.on) enqueue([spoutLine()]);
   window.__lw = { nativeScreenOf, nativeShowOf, nativeIdentify };
 }
 

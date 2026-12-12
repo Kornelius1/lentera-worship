@@ -13,10 +13,12 @@ use winit::window::{Fullscreen, Window, WindowId};
 use crate::assets::{self, Asset};
 use crate::protocol::{Background, Cmd, MonitorSel};
 use crate::renderer::{Gpu, Target};
-use crate::scene::Scene;
-use crate::spout::{LayerId, SpoutOutput};
+use crate::scene::{LayerMask, Scene};
+use crate::spout::{scaled_size, LayerId, SpoutOutput};
 
 const AUDIENCE: &str = "audience";
+const SPOUT_HEARTBEAT: Duration = Duration::from_secs(1);
+const SPOUT_SETTLE: Duration = Duration::from_millis(500);
 
 pub enum Command {
     Proto(Cmd),
@@ -26,10 +28,19 @@ pub enum Command {
     },
 }
 
+#[derive(Default)]
+struct LayerStat {
+    hot_until: Option<Instant>,
+    last: Option<Instant>,
+    sent: u32,
+}
+
 struct SpoutCfg {
-    layers: Vec<LayerId>,
+    layers: Vec<(LayerId, Option<u32>)>,
     interval: Duration,
     next: Instant,
+    since: Instant,
+    state: HashMap<LayerId, LayerStat>,
 }
 
 struct PreviewCfg {
@@ -254,6 +265,15 @@ impl App {
     }
 
     fn handle(&mut self, event_loop: &ActiveEventLoop, cmd: Cmd) {
+        let touched = match &cmd {
+            Cmd::SetSlide(_) | Cmd::Blank => LayerMask::FOREGROUND,
+            Cmd::SetBackground { .. } | Cmd::BackgroundVisible { .. } => LayerMask::BACKGROUND,
+            Cmd::SetMessage { .. } => LayerMask::MESSAGE,
+            Cmd::SetProp { .. } | Cmd::ClearProps => LayerMask::PROPS,
+            Cmd::SetOutput(_) => LayerMask::ALL,
+            _ => LayerMask::NONE,
+        };
+        self.spout_touch(touched);
         match cmd {
             Cmd::SetSlide(slide) => {
                 if let Some(gpu) = &self.gpu {
@@ -319,12 +339,15 @@ impl App {
             Cmd::Spout { on, layers, fps } => {
                 self.spout_offs.clear();
                 self.spout_out.close_all();
-                let ids: Vec<LayerId> = layers.iter().filter_map(|s| LayerId::parse(s)).collect();
-                self.spout = if on && !ids.is_empty() {
+                let specs: Vec<(LayerId, Option<u32>)> =
+                    layers.iter().filter_map(|s| LayerId::parse_spec(s)).collect();
+                self.spout = if on && !specs.is_empty() {
                     Some(SpoutCfg {
-                        layers: ids,
-                        interval: Duration::from_millis(1000 / fps.clamp(1, 60) as u64),
+                        layers: specs,
+                        interval: Duration::from_micros(1_000_000 / fps.clamp(1, 1000) as u64),
                         next: Instant::now(),
+                        since: Instant::now(),
+                        state: HashMap::new(),
                     })
                 } else {
                     None
@@ -523,7 +546,7 @@ impl App {
         true
     }
 
-        fn pump_spout(&mut self) {
+    fn pump_spout(&mut self) {
         let shown = self.any_shown();
         let has_preview = self.preview.is_some();
         let (Some(gpu), Some(cfg)) = (self.gpu.as_ref(), self.spout.as_mut()) else {
@@ -534,34 +557,100 @@ impl App {
             if off.in_flight {
                 if let Some(rb) = gpu.offscreen_take(off) {
                     self.spout_out.send(*id, &rb);
+                    if let Some(st) = cfg.state.get_mut(id) {
+                        st.sent += 1;
+                    }
                 }
             }
         }
-        let busy = self.spout_offs.values().any(|o| o.in_flight);
-        if busy || Instant::now() < cfg.next {
+        if cfg.since.elapsed() >= Duration::from_secs(2) {
+            let secs = cfg.since.elapsed().as_secs_f32();
+            let top = cfg.state.values().map(|s| s.sent).max().unwrap_or(0);
+            if top > 0 {
+                println!("info: spout fps tertinggi {:.1}", top as f32 / secs);
+            }
+            for s in cfg.state.values_mut() {
+                s.sent = 0;
+            }
+            cfg.since = Instant::now();
+        }
+        let now = Instant::now();
+        if now < cfg.next {
             return;
         }
         if !shown && !has_preview {
             self.scene.tick(gpu);
         }
-        let (w, h) = self.scene.output();
-        self.scene.prepare(gpu, w, h);
-        for id in cfg.layers.iter().copied() {
+        let out = self.scene.output();
+        for i in 0..cfg.layers.len() {
+            let (id, height) = cfg.layers[i];
+            let (w, h) = scaled_size(out, height);
+            if self.spout_offs.get(&id).map_or(false, |o| o.in_flight) {
+                continue;
+            }
             let stale = self
                 .spout_offs
                 .get(&id)
                 .map_or(true, |o| o.w != w || o.h != h);
+            let mask = id.mask();
+            let st = cfg.state.entry(id).or_default();
+            let due = stale
+                || st.hot_until.map_or(false, |t| now < t)
+                || st.last.map_or(true, |t| now.duration_since(t) >= SPOUT_HEARTBEAT)
+                || self.scene.layer_active(mask);
+            if !due {
+                continue;
+            }
             if stale {
                 let mut off = gpu.new_offscreen(w, h);
                 off.transparent = !matches!(id, LayerId::Background | LayerId::Combined);
                 self.spout_offs.insert(id, off);
             }
+            if mask.has(LayerMask::MESSAGE) {
+                self.scene.prepare(gpu, w, h);
+            }
             if let Some(off) = self.spout_offs.get_mut(&id) {
-                let (items, scissor) = self.scene.build_items_masked(w, h, id.mask());
+                let (items, scissor) = self.scene.build_items_masked(w, h, mask);
                 gpu.offscreen_submit(off, scissor, &items);
+                st.last = Some(now);
             }
         }
-        cfg.next = Instant::now() + cfg.interval;
+        cfg.next = (cfg.next + cfg.interval).max(now);
+    }
+
+    fn spout_touch(&mut self, m: LayerMask) {
+        let Some(cfg) = self.spout.as_mut() else {
+            return;
+        };
+        let until = Instant::now() + SPOUT_SETTLE;
+        for (id, _) in &cfg.layers {
+            if id.mask().has(m) {
+                cfg.state.entry(*id).or_default().hot_until = Some(until);
+            }
+        }
+    }
+
+    fn spout_wake(&self) -> Option<Instant> {
+        let cfg = self.spout.as_ref()?;
+        let now = Instant::now();
+        if self.spout_offs.values().any(|o| o.in_flight) {
+            return Some(now + Duration::from_millis(5));
+        }
+        let mut earliest: Option<Instant> = None;
+        for (id, _) in &cfg.layers {
+            let st = cfg.state.get(id);
+            let hot = st
+                .and_then(|s| s.hot_until)
+                .map_or(false, |t| now < t);
+            let t = if hot || self.scene.layer_active(id.mask()) {
+                cfg.next
+            } else {
+                st.and_then(|s| s.last)
+                    .map_or(cfg.next, |l| l + SPOUT_HEARTBEAT)
+            };
+            earliest = Some(earliest.map_or(t, |e| e.min(t)));
+        }
+        earliest.map(|t| t.max(cfg.next))
     }
 }
 
@@ -606,6 +695,7 @@ impl ApplicationHandler<Command> for App {
             Command::Proto(c) => self.handle(event_loop, c),
             Command::BgReady { seq, result } => {
                 self.bg_loading = false;
+                self.spout_touch(LayerMask::BACKGROUND);
                 if seq != self.bg_seq {
                     self.start_bg_load();
                     return;
@@ -753,34 +843,23 @@ impl ApplicationHandler<Command> for App {
         let active = self.scene.has_video() || self.scene.animating();
         self.pump_preview(active);
         self.pump_spout();
-        let idle = ControlFlow::WaitUntil(self.mon_at + Duration::from_secs(2));
-        let busy = self.offscreen.as_ref().map_or(false, |o| o.in_flight);
         if shown && active {
             event_loop.set_control_flow(ControlFlow::Poll);
             self.redraw_all();
-        } else if busy {
-            event_loop.set_control_flow(ControlFlow::WaitUntil(
-                Instant::now() + Duration::from_millis(5),
-            ));
-        } else if let Some(p) = &self.preview {
+            return;
+        }
+        let mut wake = self.mon_at + Duration::from_secs(2);
+        if self.offscreen.as_ref().map_or(false, |o| o.in_flight) {
+            wake = wake.min(Instant::now() + Duration::from_millis(5));
+        }
+        if let Some(p) = &self.preview {
             if active || p.dirty {
-                event_loop.set_control_flow(ControlFlow::WaitUntil(p.next));
-            } else {
-                event_loop.set_control_flow(idle);
-            }
-        } else {
-            event_loop.set_control_flow(idle);
-        }
-        if let Some(c) = &self.spout {
-            if !(shown && active) {
-                let spout_busy = self.spout_offs.values().any(|o| o.in_flight);
-                let wake = if spout_busy || self.preview.is_some() {
-                    Instant::now() + Duration::from_millis(5)
-                } else {
-                    c.next
-                };
-                event_loop.set_control_flow(ControlFlow::WaitUntil(wake));
+                wake = wake.min(p.next);
             }
         }
+        if let Some(w) = self.spout_wake() {
+            wake = wake.min(w);
+        }
+        event_loop.set_control_flow(ControlFlow::WaitUntil(wake));
     }
 }

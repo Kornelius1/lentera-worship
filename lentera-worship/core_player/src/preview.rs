@@ -51,11 +51,18 @@ impl Encoder {
                 let tmp = format!("{}.tmp", job.path);
                 match write_jpeg(&job, &tmp) {
                     Ok(()) => {
-                        if std::fs::rename(&tmp, &job.path).is_ok() {
+                        let mut ok = std::fs::rename(&tmp, &job.path).is_ok();
+                        if !ok {
+                            let _ = std::fs::remove_file(&job.path);
+                            ok = std::fs::rename(&tmp, &job.path).is_ok();
+                        }
+                        if ok {
                             seq += 1;
                             println!("frame: {seq}");
+                        } else {
+                            println!("error: rename preview gagal");
                         }
-                    }
+                    }   
                     Err(e) => println!("error: {e}"),
                 }
             }

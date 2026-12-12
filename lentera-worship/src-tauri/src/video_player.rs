@@ -61,8 +61,8 @@ fn find_exe(app: &AppHandle) -> Result<PathBuf, String> {
     let mut tries: Vec<PathBuf> = Vec::new();
     #[cfg(debug_assertions)]
     {
-        tries.push(PathBuf::from("../core_player/target/release").join(EXE_NAME));
-        tries.push(PathBuf::from("../../core_player/target/release").join(EXE_NAME));
+        tries.push(PathBuf::from("../target/release").join(EXE_NAME));
+        tries.push(PathBuf::from("../../target/release").join(EXE_NAME));
     }
     if let Ok(dir) = app.path().resource_dir() {
         tries.push(dir.join("player").join(EXE_NAME));
@@ -105,9 +105,6 @@ where
     let app = app.clone();
     std::thread::spawn(move || {
         for line in BufReader::new(reader).lines().map_while(Result::ok) {
-            if line.starts_with("frame: ") {
-                continue;
-            }
             let _ = app.emit(EVENT_STATUS, format!("{prefix}{line}"));
         }
         if let Some(msg) = on_end {

@@ -42,6 +42,25 @@ impl LayerId {
             LayerId::Props => "Props",
         }
     }
+
+    pub fn parse_spec(s: &str) -> Option<(Self, Option<u32>)> {
+        let (name, h) = match s.split_once(':') {
+            Some((n, h)) => (n, h.parse::<u32>().ok()),
+            None => (s, None),
+        };
+        Some((Self::parse(name)?, h.filter(|h| *h >= 144)))
+    }
+}
+
+pub fn scaled_size(out: (u32, u32), height: Option<u32>) -> (u32, u32) {
+    match height {
+        Some(h) if h < out.1 => {
+            let h = h & !1;
+            let w = (((h as u64 * out.0 as u64 + out.1 as u64 / 2) / out.1 as u64) as u32) & !1;
+            (w.max(2), h)
+        }
+        _ => out,
+    }
 }
 
 #[cfg(feature = "spout")]

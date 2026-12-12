@@ -3,6 +3,7 @@ import { buildIpcBench } from "../core/ipc-bench.js";
 import { loadDialog } from "../ui/partials.js";
 import { mountScreensPanel } from "../stage/screens-config.js";
 import { confirmDialog } from "../core/tauri.js";
+import { getSpoutConfig, nativeSpout } from "../stage/native-bridge.js";
 
 const invoke = (cmd, args) => window.__TAURI__.core.invoke(cmd, args);
 
@@ -86,6 +87,7 @@ export function initSettingsTabs() {
     });
     if (name === "screens") mountScreens();
     if (name === "remote") mountRemote();
+    if (name === "spout") mountSpout();
   }
 
   tabs.forEach((t) =>
@@ -108,6 +110,41 @@ function mountScreens() {
   if (screensMounted) return;
   screensMounted = true;
   mountScreensPanel(document.getElementById("screens-panel"));
+}
+
+let spoutMounted = false;
+function mountSpout() {
+  if (spoutMounted) return;
+  spoutMounted = true;
+  const cfg = getSpoutConfig();
+  const on = document.getElementById("sp-on");
+  const fps = document.getElementById("sp-fps");
+  const status = document.getElementById("sp-status");
+  const boxes = [...dlg.querySelectorAll("[data-sp-layer]")];
+  on.checked = cfg.on;
+  fps.value = String(cfg.fps);
+  boxes.forEach((b) => {
+    const id = b.dataset.spLayer;
+    const spec = cfg.layers.find((l) => l.split(":")[0] === id);
+    b.checked = !!spec;
+    const res = dlg.querySelector(`[data-sp-res="${id}"]`);
+    res.value = spec && spec.includes(":") ? spec.split(":")[1] : "0";
+  });
+  document.getElementById("sp-save").addEventListener("click", async () => {
+    const layers = boxes
+      .filter((b) => b.checked)
+      .map((b) => {
+        const id = b.dataset.spLayer;
+        const h = dlg.querySelector(`[data-sp-res="${id}"]`).value;
+        return h === "0" ? id : `${id}:${h}`;
+      });
+    if (on.checked && layers.length === 0) {
+      status.textContent = "Pilih minimal satu layer.";
+      return;
+    }
+    await nativeSpout({ on: on.checked, layers, fps: Number(fps.value) });
+    status.textContent = on.checked ? "Spout aktif." : "Spout dimatikan.";
+  });
 }
 
 function showRemote(info) {

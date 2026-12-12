@@ -7,6 +7,7 @@
       </button>
       <button type="button" role="tab" data-st-tab="screens">Screens</button>
       <button type="button" role="tab" data-st-tab="remote">Remote</button>
+      <button type="button" role="tab" data-st-tab="spout">Spout</button>
       <button type="button" role="tab" data-st-tab="ndi" id="st-tab-ndi" hidden>
         NDI
       </button>
@@ -119,6 +120,74 @@
         </button>
       </div>
       <p id="rc-status"></p>
+    </section>
+
+    <section class="st-pane" data-st-pane="spout" hidden>
+      <label class="row"
+        ><span>Aktifkan Spout</span><input id="sp-on" type="checkbox"
+      /></label>
+      <h3>Layer yang dikirim</h3>
+      <label class="row"
+        ><span>Combined (semua layer)</span>
+        <input type="checkbox" data-sp-layer="combined" />
+        <select data-sp-res="combined">
+          <option value="0">Penuh</option>
+          <option value="1080">1080p</option>
+          <option value="720">720p</option>
+          <option value="540">540p</option>
+          <option value="360">360p</option>
+        </select>
+      </label>
+      <label class="row"
+        ><span>Background</span>
+        <input type="checkbox" data-sp-layer="background" />
+        <select data-sp-res="background">
+          <option value="0">Penuh</option>
+          <option value="1080">1080p</option>
+          <option value="720">720p</option>
+          <option value="540">540p</option>
+          <option value="360">360p</option>
+        </select>
+      </label>
+      <label class="row"
+        ><span>Foreground (tembus pandang)</span>
+        <input type="checkbox" data-sp-layer="foreground" />
+        <select data-sp-res="foreground">
+          <option value="0">Penuh</option>
+          <option value="1080">1080p</option>
+          <option value="720">720p</option>
+          <option value="540">540p</option>
+          <option value="360">360p</option>
+        </select>
+      </label>
+      <label class="row"
+        ><span>Props (tembus pandang)</span>
+        <input type="checkbox" data-sp-layer="props" />
+        <select data-sp-res="props">
+          <option value="0">Penuh</option>
+          <option value="1080">1080p</option>
+          <option value="720">720p</option>
+          <option value="540">540p</option>
+          <option value="360">360p</option>
+        </select>
+      </label>
+      <label class="row"
+        ><span>Message (tembus pandang)</span>
+        <input type="checkbox" data-sp-layer="message" />
+        <select data-sp-res="message">
+          <option value="0">Penuh</option>
+          <option value="1080">1080p</option>
+          <option value="720">720p</option>
+          <option value="540">540p</option>
+          <option value="360">360p</option>
+        </select>
+      </label>
+      <div class="cf-btns">
+        <button id="sp-save" type="button" class="cf-btn primary">
+          Simpan
+        </button>
+      </div>
+      <p id="sp-status"></p>
     </section>
 
     <section class="st-pane" data-st-pane="ndi" hidden>

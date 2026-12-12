@@ -17,6 +17,7 @@ use super::PropEntry;
 pub struct LayerMask(u8);
 
 impl LayerMask {
+    pub const NONE: Self = Self(0);
     pub const BACKGROUND: Self = Self(1);
     pub const FOREGROUND: Self = Self(2);
     pub const PROPS: Self = Self(4);
@@ -27,6 +28,7 @@ impl LayerMask {
         self.0 & other.0 != 0
     }
 }
+
 pub(crate) struct RenderCtx<'a> {
     pub(crate) out: (u32, u32),
     pub(crate) cur: &'a SlideState,
