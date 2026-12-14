@@ -176,7 +176,7 @@ pub fn native_quit(player: State<'_, Player>) -> Result<(), String> {
     Ok(())
 }
 
-fn frame_cache_name(path: &str) -> String {
+fn frame_cache_name(path: &str, at: &str) -> String {
     let stamp = std::fs::metadata(path)
         .and_then(|m| m.modified())
         .ok()
@@ -184,12 +184,17 @@ fn frame_cache_name(path: &str) -> String {
         .map(|d| d.as_secs())
         .unwrap_or(0);
     let mut hasher = DefaultHasher::new();
-    (path, stamp).hash(&mut hasher);
+    (path, stamp, at).hash(&mut hasher);
     format!("{:016x}.png", hasher.finish())
 }
 
 #[tauri::command]
-pub async fn video_frame_preview(app: AppHandle, path: String) -> Result<String, String> {
+pub async fn video_frame_preview(
+    app: AppHandle,
+    path: String,
+    at: Option<String>,
+) -> Result<String, String> {
+    let at = at.unwrap_or_else(|| "0".to_string());
     let dir = app
         .path()
         .app_cache_dir()
@@ -197,7 +202,7 @@ pub async fn video_frame_preview(app: AppHandle, path: String) -> Result<String,
         .join("frames");
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
 
-    let out = dir.join(frame_cache_name(&path));
+    let out = dir.join(frame_cache_name(&path, &at));
     let out_str = out.to_string_lossy().into_owned();
     if out.exists() {
         return Ok(out_str);
@@ -211,6 +216,8 @@ pub async fn video_frame_preview(app: AppHandle, path: String) -> Result<String,
             .arg("--frame")
             .arg(&path)
             .arg(&dst)
+            .arg("--at")
+            .arg(&at)
             .output()
     })
     .await

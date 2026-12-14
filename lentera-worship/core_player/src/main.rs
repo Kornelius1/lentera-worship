@@ -3,13 +3,19 @@ use winit::event_loop::{ControlFlow, EventLoop};
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
-    if args.get(1).map(|s| s.as_str()) == Some("--frame") {
+        if args.get(1).map(|s| s.as_str()) == Some("--frame") {
         let (Some(path), Some(out)) = (args.get(2), args.get(3)) else {
-            eprintln!("pemakaian: core_player --frame <klip> <keluaran.png> [premultiplied]");
+            eprintln!("pemakaian: core_player --frame <klip> <keluaran.png> [premultiplied] [--at <detik|auto>]");
             std::process::exit(2);
         };
-        let pm = args.get(4).map(|s| s.as_str()) == Some("premultiplied");
-        match frame::run(path, out, pm) {
+        let rest = &args[4.min(args.len())..];
+        let pm = rest.iter().any(|a| a == "premultiplied");
+        let at = rest
+            .iter()
+            .position(|a| a == "--at")
+            .and_then(|i| rest.get(i + 1))
+            .map(|s| s.as_str());
+        match frame::run(path, out, pm, at) {
             Ok(()) => std::process::exit(0),
             Err(e) => {
                 eprintln!("error: {e}");

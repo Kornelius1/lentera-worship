@@ -16,15 +16,25 @@ fn word(buf: &[u8], p: usize, plane: usize, i: usize) -> f32 {
     u16::from_le_bytes([buf[o], buf[o + 1]]) as f32
 }
 
-pub fn run(path: &str, out: &str, premultiplied: bool) -> Result<(), String> {
-    let info = video_core::probe(path)?;
-    if info.pix_fmt != video_core::SUPPORTED_PIX_FMT {
-        return Err(format!("format piksel {} belum didukung", info.pix_fmt));
+enum At {
+    Legacy,
+    Auto,
+    Second(f64),
+}
+
+fn parse_at(s: Option<&str>) -> At {
+    match s {
+        None => At::Legacy,
+        Some("auto") => At::Auto,
+        Some(v) => match v.parse::<f64>() {
+            Ok(t) if t > 0.0 => At::Second(t.min(60.0)),
+            _ => At::Legacy,
+        },
     }
-    let decoder = Decoder::start(path, &info, 2)?;
-    let plane = info.plane_bytes();
+}
+
+fn pick_legacy(decoder: &Decoder, plane: usize, target: u64) -> Result<Vec<u8>, String> {
     let mut best: Option<(u64, Vec<u8>)> = None;
-    let target = (info.width as u64 * info.height as u64 / 7) * 4095 / 8;
     for n in 0..240 {
         let Ok(buf) = decoder.frames.recv() else {
             break;
@@ -50,7 +60,80 @@ pub fn run(path: &str, out: &str, premultiplied: bool) -> Result<(), String> {
             break;
         }
     }
-    let (_, buf) = best.ok_or("klip tidak menghasilkan frame")?;
+    best.map(|(_, b)| b)
+        .ok_or_else(|| "klip tidak menghasilkan frame".to_string())
+}
+
+fn pick_auto(decoder: &Decoder, plane: usize, fps: f64) -> Result<Vec<u8>, String> {
+    let step = ((fps * 0.25).round() as usize).max(1);
+    let patience = 12;
+    let max_frames = (fps * 40.0) as usize;
+    let mut best: Option<(u64, Vec<u8>)> = None;
+    let mut idle = 0;
+    for n in 0..max_frames {
+        let Ok(buf) = decoder.frames.recv() else {
+            break;
+        };
+        if n % step != 0 {
+            decoder.give_back(buf);
+            continue;
+        }
+        let score = alpha_score(&buf, plane);
+        match best.take() {
+            Some((s, old)) if (score as f64) <= s as f64 * 1.05 => {
+                decoder.give_back(buf);
+                best = Some((s, old));
+                idle += 1;
+            }
+            Some((_, old)) => {
+                decoder.give_back(old);
+                best = Some((score, buf));
+                idle = 0;
+            }
+            None => best = Some((score, buf)),
+        }
+        if idle >= patience && best.as_ref().map_or(false, |(s, _)| *s > 0) {
+            break;
+        }
+    }
+    best.map(|(_, b)| b)
+        .ok_or_else(|| "klip tidak menghasilkan frame".to_string())
+}
+
+fn pick_second(decoder: &Decoder, t: f64, fps: f64) -> Result<Vec<u8>, String> {
+    let target = (t * fps).round() as usize;
+    let mut last: Option<Vec<u8>> = None;
+    for n in 0..=target {
+        let Ok(buf) = decoder.frames.recv() else {
+            break;
+        };
+        if n == target {
+            if let Some(old) = last.take() {
+                decoder.give_back(old);
+            }
+            return Ok(buf);
+        }
+        if let Some(old) = last.replace(buf) {
+            decoder.give_back(old);
+        }
+    }
+    last.ok_or_else(|| "klip tidak menghasilkan frame".to_string())
+}
+
+pub fn run(path: &str, out: &str, premultiplied: bool, at: Option<&str>) -> Result<(), String> {
+    let info = video_core::probe(path)?;
+    if info.pix_fmt != video_core::SUPPORTED_PIX_FMT {
+        return Err(format!("format piksel {} belum didukung", info.pix_fmt));
+    }
+    let decoder = Decoder::start(path, &info, 2)?;
+    let plane = info.plane_bytes();
+    let fps = if info.fps > 1.0 { info.fps as f64 } else { 25.0 };
+    let target = (info.width as u64 * info.height as u64 / 7) * 4095 / 8;
+    let buf = match parse_at(at) {
+        At::Legacy => pick_legacy(&decoder, plane, target)?,
+        At::Auto => pick_auto(&decoder, plane, fps)?,
+        At::Second(t) => pick_second(&decoder, t, fps)?,
+    };
     let n = info.width as usize * info.height as usize;
     let mut rgba = vec![0u8; n * 4];
     for i in 0..n {

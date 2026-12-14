@@ -92,6 +92,7 @@ impl Scene {
                 bg: "fade".to_string(),
                 ms_fg: 500,
                 ms_bg: 500,
+                screen: None,
             },
             msg: MessageState::new(now),
             live: HashMap::new(),

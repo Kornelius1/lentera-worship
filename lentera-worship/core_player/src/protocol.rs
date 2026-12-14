@@ -65,6 +65,8 @@ pub struct Slide {
     pub height: f32,
     #[serde(default)]
     pub layers: Vec<Layer>,
+    #[serde(default)]
+    pub screen: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -103,6 +105,8 @@ pub struct Transition {
     pub ms_fg: u32,
     #[serde(rename = "msBg")]
     pub ms_bg: u32,
+    #[serde(default)]
+    pub screen: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -110,21 +114,32 @@ pub struct Output {
     pub w: u32,
     pub h: u32,
     pub fps: Option<u32>,
+    #[serde(default)]
+    pub screen: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
 #[serde(tag = "cmd", rename_all = "snake_case")]
 pub enum Cmd {
     SetSlide(Slide),
-    Blank,
+    Blank {
+        #[serde(default)]
+        screen: Option<String>,
+    },
     SetBackground {
         background: Option<Background>,
+        #[serde(default)]
+        screen: Option<String>,
     },
     BackgroundVisible {
         visible: bool,
+        #[serde(default)]
+        screen: Option<String>,
     },
     SetMessage {
         message: Option<Message>,
+        #[serde(default)]
+        screen: Option<String>,
     },
     SetTransition(Transition),
     SetOutput(Output),
@@ -160,8 +175,17 @@ pub enum Cmd {
     SetProp {
         id: String,
         slide: Option<Slide>,
+        #[serde(default)]
+        screen: Option<String>,
     },
-    ClearProps,
+    ClearProps {
+        #[serde(default)]
+        screen: Option<String>,
+    },
+    SceneOwn {
+        screen: String,
+        on: bool,
+    },
 }
 
 fn yes() -> bool {

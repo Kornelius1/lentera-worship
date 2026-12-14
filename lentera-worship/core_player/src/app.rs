@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -17,12 +17,18 @@ use crate::scene::{LayerMask, Scene};
 use crate::spout::{scaled_size, LayerId, SpoutOutput};
 
 const AUDIENCE: &str = "audience";
+macro_rules! scene {
+    ($s:expr) => {
+        $s.scenes.get_mut(AUDIENCE).expect("scene audience")
+    };
+}
 const SPOUT_HEARTBEAT: Duration = Duration::from_secs(1);
 const SPOUT_SETTLE: Duration = Duration::from_millis(500);
 
 pub enum Command {
     Proto(Cmd),
     BgReady {
+        screen: String,
         seq: u64,
         result: Result<Asset, String>,
     },
@@ -70,11 +76,29 @@ struct ScreenWin {
     frames: u32,
 }
 
+struct BgQueue {
+    seq: u64,
+    pending: Option<Background>,
+    loading: bool,
+    asked: Instant,
+}
+
+impl BgQueue {
+    fn new() -> Self {
+        Self {
+            seq: 0,
+            pending: None,
+            loading: false,
+            asked: Instant::now(),
+        }
+    }
+}
+
 pub struct App {
     gpu: Option<Gpu>,
     screens: HashMap<String, ScreenWin>,
     ids: HashMap<WindowId, String>,
-    scene: Scene,
+    scenes: HashMap<String, Scene>,
     preview: Option<PreviewCfg>,
     encoder: crate::preview::Encoder,
     pv_ms: f32,
@@ -85,10 +109,7 @@ pub struct App {
     win_n: u32,
     offscreen: Option<crate::renderer::Offscreen>,
     proxy: EventLoopProxy<Command>,
-    bg_seq: u64,
-    bg_pending: Option<Background>,
-    bg_loading: bool,
-    bg_asked: Instant,
+    bgs: HashMap<String, BgQueue>,
     fps_at: Instant,
     mon_sig: String,
     mon_at: Instant,
@@ -192,7 +213,7 @@ impl App {
             gpu: None,
             screens: HashMap::new(),
             ids: HashMap::new(),
-            scene: Scene::new(),
+            scenes: HashMap::from([(AUDIENCE.to_string(), Scene::new())]),
             preview: None,
             encoder: crate::preview::Encoder::new(),
             pv_ms: 0.0,
@@ -203,10 +224,7 @@ impl App {
             win_n: 0,
             offscreen: None,
             proxy,
-            bg_seq: 0,
-            bg_pending: None,
-            bg_loading: false,
-            bg_asked: Instant::now(),
+            bgs: HashMap::new(),
             fps_at: Instant::now(),
             mon_sig: String::new(),
             mon_at: Instant::now(),
@@ -266,35 +284,84 @@ impl App {
 
     fn handle(&mut self, event_loop: &ActiveEventLoop, cmd: Cmd) {
         let touched = match &cmd {
-            Cmd::SetSlide(_) | Cmd::Blank => LayerMask::FOREGROUND,
+            Cmd::SetSlide(_) | Cmd::Blank { .. } => LayerMask::FOREGROUND,
             Cmd::SetBackground { .. } | Cmd::BackgroundVisible { .. } => LayerMask::BACKGROUND,
             Cmd::SetMessage { .. } => LayerMask::MESSAGE,
-            Cmd::SetProp { .. } | Cmd::ClearProps => LayerMask::PROPS,
+            Cmd::SetProp { .. } | Cmd::ClearProps { .. } => LayerMask::PROPS,
             Cmd::SetOutput(_) => LayerMask::ALL,
             _ => LayerMask::NONE,
         };
         self.spout_touch(touched);
         match cmd {
             Cmd::SetSlide(slide) => {
+                let ids = self.targets(&slide.screen);
                 if let Some(gpu) = &self.gpu {
-                    self.scene.set_slide(gpu, slide);
+                    for id in &ids {
+                        if let Some(sc) = self.scenes.get_mut(id) {
+                            sc.set_slide(gpu, slide.clone());
+                        }
+                    }
                 }
             }
-            Cmd::Blank => self.scene.clear_slide(),
-            Cmd::SetBackground { background } => self.request_background(background),
-            Cmd::BackgroundVisible { visible } => self.scene.set_background_visible(visible),
-            Cmd::SetMessage { message } => self.scene.set_message(message),
-            Cmd::SetProp { id, slide } => {
-                if let Some(gpu) = &self.gpu {
-                    self.scene.set_prop(gpu, id, slide);
+            Cmd::Blank { screen } => {
+                for id in self.targets(&screen) {
+                    if let Some(sc) = self.scenes.get_mut(&id) {
+                        sc.clear_slide();
+                    }
                 }
             }
-            Cmd::ClearProps => self.scene.clear_props(),
-            Cmd::SetTransition(t) => self.scene.set_transition(t),
+            Cmd::SetBackground { background, screen } => {
+                for id in self.targets(&screen) {
+                    self.request_background(&id, background.clone());
+                }
+            }
+            Cmd::BackgroundVisible { visible, screen } => {
+                for id in self.targets(&screen) {
+                    if let Some(sc) = self.scenes.get_mut(&id) {
+                        sc.set_background_visible(visible);
+                    }
+                }
+            }
+            Cmd::SetMessage { message, screen } => {
+                for id in self.targets(&screen) {
+                    if let Some(sc) = self.scenes.get_mut(&id) {
+                        sc.set_message(message.clone());
+                    }
+                }
+            }
+            Cmd::SetProp { id, slide, screen } => {
+                let ids = self.targets(&screen);
+                if let Some(gpu) = &self.gpu {
+                    for sid in &ids {
+                        if let Some(sc) = self.scenes.get_mut(sid) {
+                            sc.set_prop(gpu, id.clone(), slide.clone());
+                        }
+                    }
+                }
+            }
+            Cmd::ClearProps { screen } => {
+                for id in self.targets(&screen) {
+                    if let Some(sc) = self.scenes.get_mut(&id) {
+                        sc.clear_props();
+                    }
+                }
+            }
+            Cmd::SetTransition(t) => {
+                for id in self.targets(&t.screen) {
+                    if let Some(sc) = self.scenes.get_mut(&id) {
+                        sc.set_transition(t.clone());
+                    }
+                }
+            }
             Cmd::SetOutput(o) => {
-                self.scene.set_output(o.w, o.h);
-                if let Some(gpu) = &self.gpu {
-                    self.scene.rebuild_text(gpu);
+                let ids = self.targets(&o.screen);
+                for id in &ids {
+                    if let Some(sc) = self.scenes.get_mut(id) {
+                        sc.set_output(o.w, o.h);
+                        if let Some(gpu) = &self.gpu {
+                            sc.rebuild_text(gpu);
+                        }
+                    }
                 }
                 if let Some(f) = o.fps {
                     crate::ndi::FPS.store(f, std::sync::atomic::Ordering::Relaxed);
@@ -353,6 +420,16 @@ impl App {
                     None
                 };
             }
+            Cmd::SceneOwn { screen, on } => {
+                if on {
+                    self.scenes.entry(screen).or_insert_with(Scene::new);
+                } else if screen != AUDIENCE {
+                    self.scenes.remove(&screen);
+                } else if screen != AUDIENCE {
+                    self.scenes.remove(&screen);
+                    self.bgs.remove(&screen);
+                }
+            }
             Cmd::Quit => event_loop.exit(),
             Cmd::Preview {
                 on,
@@ -384,7 +461,7 @@ impl App {
     }
 
     fn pump_preview(&mut self, active: bool) {
-        let shown = self.any_shown();
+        let shown = self.audience_ticked();
         let (Some(gpu), Some(p)) = (self.gpu.as_ref(), self.preview.as_mut()) else {
             return;
         };
@@ -411,10 +488,10 @@ impl App {
         }
         let t0 = Instant::now();
         if !shown {
-            self.scene.tick(gpu);
+            scene!(self).tick(gpu);
         }
         let t1 = Instant::now();
-        self.scene.prepare(gpu, p.w, p.h);
+        scene!(self).prepare(gpu, p.w, p.h);
         let stale = self
             .offscreen
             .as_ref()
@@ -423,7 +500,7 @@ impl App {
             self.offscreen = Some(gpu.new_offscreen(p.w, p.h));
         }
         if let Some(off) = self.offscreen.as_mut() {
-            let (items, scissor) = self.scene.build_items(p.w, p.h);
+            let (items, scissor) = scene!(self).build_items(p.w, p.h);
             gpu.offscreen_submit(off, scissor, &items);
         }
         let t2 = Instant::now();
@@ -435,58 +512,67 @@ impl App {
         self.pv_n += 1;
     }
 
-    fn apply_background(&mut self, bg: Option<Background>, asset: Option<Asset>) {
-        if let Some(gpu) = self.gpu.as_ref() {
-            self.scene.set_background(gpu, bg, asset);
+    fn apply_background(&mut self, id: &str, bg: Option<Background>, asset: Option<Asset>) {
+        if let (Some(gpu), Some(sc)) = (self.gpu.as_ref(), self.scenes.get_mut(id)) {
+            sc.set_background(gpu, bg, asset);
         }
     }
 
-    fn request_background(&mut self, bg: Option<Background>) {
+    fn request_background(&mut self, id: &str, bg: Option<Background>) {
+        if !self.scenes.contains_key(id) {
+            return;
+        }
+        let q = self.bgs.entry(id.to_string()).or_insert_with(BgQueue::new);
         let Some(b) = bg else {
-            self.bg_seq += 1;
-            self.bg_pending = None;
-            self.apply_background(None, None);
+            q.seq += 1;
+            q.pending = None;
+            self.apply_background(id, None, None);
             return;
         };
-        if let Some(p) = &self.bg_pending {
+        if let Some(p) = &q.pending {
             if p.kind == b.kind && p.src == b.src {
-                self.bg_pending = Some(b);
+                q.pending = Some(b);
                 return;
             }
         }
-        self.bg_seq += 1;
-        if self.scene.same_background(&b) || b.kind == "color" {
-            self.bg_pending = None;
-            self.apply_background(Some(b), None);
+        q.seq += 1;
+        let same = self.scenes.get(id).map_or(false, |s| s.same_background(&b));
+        if same || b.kind == "color" {
+            q.pending = None;
+            self.apply_background(id, Some(b), None);
             return;
         }
         match b.kind.as_str() {
             "video" | "image" => {
-                self.bg_asked = Instant::now();
-                self.bg_pending = Some(b);
-                if !self.bg_loading {
-                    self.start_bg_load();
+                q.asked = Instant::now();
+                q.pending = Some(b);
+                if !q.loading {
+                    self.start_bg_load(id);
                 }
             }
             "input" => {
-                self.bg_pending = None;
-                self.apply_background(Some(b), None);
+                q.pending = None;
+                self.apply_background(id, Some(b), None);
             }
             other => {
-                self.bg_pending = None;
+                q.pending = None;
                 println!("info: latar {other} belum didukung");
             }
         }
     }
 
-    fn start_bg_load(&mut self) {
-        let Some(b) = self.bg_pending.as_ref() else {
+    fn start_bg_load(&mut self, id: &str) {
+        let Some(q) = self.bgs.get_mut(id) else {
+            return;
+        };
+        let Some(b) = q.pending.as_ref() else {
             return;
         };
         let as_clip = b.kind == "video" || b.src.to_ascii_lowercase().ends_with(".gif");
-        let seq = self.bg_seq;
         let path = b.src.clone();
-        self.bg_loading = true;
+        let seq = q.seq;
+        q.loading = true;
+        let screen = id.to_string();
         let proxy = self.proxy.clone();
         std::thread::spawn(move || {
             let t0 = Instant::now();
@@ -500,7 +586,7 @@ impl App {
                 t0.elapsed().as_millis(),
                 path
             );
-            let _ = proxy.send_event(Command::BgReady { seq, result });
+            let _ = proxy.send_event(Command::BgReady { screen, seq, result });
         });
     }
 
@@ -579,9 +665,9 @@ impl App {
             return;
         }
         if !shown && !has_preview {
-            self.scene.tick(gpu);
+            scene!(self).tick(gpu);
         }
-        let out = self.scene.output();
+        let out = scene!(self).output();
         for i in 0..cfg.layers.len() {
             let (id, height) = cfg.layers[i];
             let (w, h) = scaled_size(out, height);
@@ -597,7 +683,7 @@ impl App {
             let due = stale
                 || st.hot_until.map_or(false, |t| now < t)
                 || st.last.map_or(true, |t| now.duration_since(t) >= SPOUT_HEARTBEAT)
-                || self.scene.layer_active(mask);
+                || scene!(self).layer_active(mask);
             if !due {
                 continue;
             }
@@ -607,10 +693,10 @@ impl App {
                 self.spout_offs.insert(id, off);
             }
             if mask.has(LayerMask::MESSAGE) {
-                self.scene.prepare(gpu, w, h);
+                scene!(self).prepare(gpu, w, h);
             }
             if let Some(off) = self.spout_offs.get_mut(&id) {
-                let (items, scissor) = self.scene.build_items_masked(w, h, mask);
+                let (items, scissor) = scene!(self).build_items_masked(w, h, mask);
                 gpu.offscreen_submit(off, scissor, &items);
                 st.last = Some(now);
             }
@@ -636,13 +722,15 @@ impl App {
         if self.spout_offs.values().any(|o| o.in_flight) {
             return Some(now + Duration::from_millis(5));
         }
+        let audience = self.scenes.get(AUDIENCE);
         let mut earliest: Option<Instant> = None;
         for (id, _) in &cfg.layers {
             let st = cfg.state.get(id);
             let hot = st
                 .and_then(|s| s.hot_until)
                 .map_or(false, |t| now < t);
-            let t = if hot || self.scene.layer_active(id.mask()) {
+            let active = audience.map_or(false, |s| s.layer_active(id.mask()));
+            let t = if hot || active {
                 cfg.next
             } else {
                 st.and_then(|s| s.last)
@@ -651,6 +739,27 @@ impl App {
             earliest = Some(earliest.map_or(t, |e| e.min(t)));
         }
         earliest.map(|t| t.max(cfg.next))
+    }
+
+    fn targets(&self, screen: &Option<String>) -> Vec<String> {
+        match screen {
+            Some(id) => vec![id.clone()],
+            None => vec![AUDIENCE.to_string()],
+        }
+    }
+
+    fn scene_key(&self, id: &str) -> String {
+        if self.scenes.contains_key(id) {
+            id.to_string()
+        } else {
+            AUDIENCE.to_string()
+        }
+    }
+
+    fn audience_ticked(&self) -> bool {
+        self.screens
+            .iter()
+            .any(|(id, s)| s.shown && self.scene_key(id) == AUDIENCE)
     }
 }
 
@@ -693,23 +802,28 @@ impl ApplicationHandler<Command> for App {
     fn user_event(&mut self, event_loop: &ActiveEventLoop, cmd: Command) {
         match cmd {
             Command::Proto(c) => self.handle(event_loop, c),
-            Command::BgReady { seq, result } => {
-                self.bg_loading = false;
+            Command::BgReady {
+                screen,
+                seq,
+                result,
+            } => {
                 self.spout_touch(LayerMask::BACKGROUND);
-                if seq != self.bg_seq {
-                    self.start_bg_load();
-                    return;
-                }
-                let Some(b) = self.bg_pending.take() else {
+                let Some(q) = self.bgs.get_mut(&screen) else {
                     return;
                 };
+                q.loading = false;
+                if seq != q.seq {
+                    self.start_bg_load(&screen);
+                    return;
+                }
+                let Some(b) = q.pending.take() else {
+                    return;
+                };
+                let waited = q.asked.elapsed().as_millis();
                 match result {
                     Ok(asset) => {
-                        println!(
-                            "info: latar siap {} ms sejak diminta",
-                            self.bg_asked.elapsed().as_millis()
-                        );
-                        self.apply_background(Some(b), Some(asset));
+                        println!("info: latar siap {waited} ms sejak diminta ({screen})");
+                        self.apply_background(&screen, Some(b), Some(asset));
                     }
                     Err(e) => println!("error: {e}"),
                 }
@@ -740,7 +854,12 @@ impl ApplicationHandler<Command> for App {
                 }
             }
             WindowEvent::RedrawRequested => {
-                let (Some(gpu), Some(sw)) = (self.gpu.as_ref(), self.screens.get_mut(&sid)) else {
+                let key = self.scene_key(&sid);
+                let (Some(gpu), Some(sw), Some(scene)) = (
+                    self.gpu.as_ref(),
+                    self.screens.get_mut(&sid),
+                    self.scenes.get_mut(&key),
+                ) else {
                     return;
                 };
                 if !sw.shown {
@@ -748,8 +867,8 @@ impl ApplicationHandler<Command> for App {
                 }
                 let size = sw.window.inner_size();
                 let (w, h) = (size.width.max(1), size.height.max(1));
-                self.scene.prepare(gpu, w, h);
-                let (items, scissor) = self.scene.build_items(w, h);
+                scene.prepare(gpu, w, h);
+                let (items, scissor) = scene.build_items(w, h);
                 match gpu.render(&sw.target, scissor, &items) {
                     Ok(()) => {
                         self.win_n += 1;
@@ -828,22 +947,38 @@ impl ApplicationHandler<Command> for App {
             let secs = self.fps_at.elapsed().as_secs_f32();
             for (id, sw) in self.screens.iter_mut() {
                 if sw.shown && sw.frames > 0 {
-                println!("info: fps {id} {:.1}", sw.frames as f32 / secs);
-            }
+                    println!("info: fps {id} {:.1}", sw.frames as f32 / secs);
+                }
                 sw.frames = 0;
             }
             self.fps_at = Instant::now();
         }
         let shown = self.any_shown();
-        if shown {
-            if let Some(gpu) = self.gpu.as_ref() {
-                self.scene.tick(gpu);
+        let mut keys: HashSet<String> = HashSet::new();
+        for (id, s) in &self.screens {
+            if s.shown {
+                keys.insert(self.scene_key(id));
             }
         }
-        let active = self.scene.has_video() || self.scene.animating();
+        if let Some(gpu) = self.gpu.as_ref() {
+            for k in &keys {
+                if let Some(sc) = self.scenes.get_mut(k) {
+                    sc.tick(gpu);
+                }
+            }
+        }
+        let active = self
+            .scenes
+            .get(AUDIENCE)
+            .map_or(false, |s| s.has_video() || s.animating());
+        let shown_active = keys.iter().any(|k| {
+            self.scenes
+                .get(k)
+                .map_or(false, |s| s.has_video() || s.animating())
+        });
         self.pump_preview(active);
         self.pump_spout();
-        if shown && active {
+        if shown && shown_active {
             event_loop.set_control_flow(ControlFlow::Poll);
             self.redraw_all();
             return;
