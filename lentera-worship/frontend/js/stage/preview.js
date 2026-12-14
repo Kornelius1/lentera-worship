@@ -97,12 +97,7 @@ function alphaFrameEl(l) {
   if (l.path) {
     invoke("video_frame_preview", {
       path: l.path,
-      at:
-        l.thumb_at === "first"
-          ? null
-          : l.thumb_at == null
-            ? "auto"
-            : String(l.thumb_at),
+      at: l.thumb_at == null ? "auto" : String(l.thumb_at),
     })
       .then((p) => {
         img.src = convertFileSrc(p);

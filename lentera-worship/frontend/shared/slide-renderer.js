@@ -277,12 +277,7 @@
   let frameBusy = 0;
   const FRAME_PARALLEL = 2;
 
-  const thumbAt = (l) =>
-    l.thumb_at === "first"
-      ? null
-      : l.thumb_at == null
-        ? "auto"
-        : String(l.thumb_at);
+  const thumbAt = (l) => (l.thumb_at == null ? "auto" : String(l.thumb_at));
 
   function pumpFrames() {
     while (frameBusy < FRAME_PARALLEL && frameQueue.length) {
@@ -308,7 +303,8 @@
     const key = path + "|" + (at ?? "");
     if (frameCache.has(key)) return frameCache.get(key);
     const p = new Promise((res) => {
-      frameQueue.push({ path, at, res });
+      if (at === "auto") frameQueue.push({ path, at, res });
+      else frameQueue.unshift({ path, at, res });
       pumpFrames();
     });
     frameCache.set(key, p);

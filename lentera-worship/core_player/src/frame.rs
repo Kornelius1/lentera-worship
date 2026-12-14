@@ -18,6 +18,7 @@ fn word(buf: &[u8], p: usize, plane: usize, i: usize) -> f32 {
 
 enum At {
     Legacy,
+    First,
     Auto,
     Second(f64),
 }
@@ -26,10 +27,12 @@ fn parse_at(s: Option<&str>) -> At {
     match s {
         None => At::Legacy,
         Some("auto") => At::Auto,
+        Some("first") => At::First,
         Some(v) => match v.parse::<f64>() {
             Ok(t) if t > 0.0 => At::Second(t.min(60.0)),
             _ => At::Legacy,
         },
+        
     }
 }
 
@@ -133,6 +136,7 @@ pub fn run(path: &str, out: &str, premultiplied: bool, at: Option<&str>) -> Resu
         At::Legacy => pick_legacy(&decoder, plane, target)?,
         At::Auto => pick_auto(&decoder, plane, fps)?,
         At::Second(t) => pick_second(&decoder, t, fps)?,
+        At::First => pick_second(&decoder, 0.0, fps)?,
     };
     let n = info.width as usize * info.height as usize;
     let mut rgba = vec![0u8; n * 4];
