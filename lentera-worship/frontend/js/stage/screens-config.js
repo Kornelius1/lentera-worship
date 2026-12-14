@@ -4,6 +4,8 @@ import {
   nativeScreenOf,
   nativeMonitors,
   nativeIdentify,
+  nativeOwnScene,
+  nativeShowOf,
 } from "./native-bridge.js";
 
 import {
@@ -107,10 +109,11 @@ export async function loadScreensConfig() {
   return cfg;
 }
 
-export function applyScreen(s) {
+export async function applyScreen(s) {
   const mode = s.mode === "monitor" && !s.monitor ? "window" : s.mode;
   if (s.type === "stage") return stageApply(s, !!s.__on);
   if (s.id === "audience") return nativeScreen(mode, 0, s.monitor);
+  await nativeOwnScene(s.id, false);
   return nativeScreenOf(s.id, mode, 0, s.monitor);
 }
 
@@ -158,6 +161,9 @@ const isShownScreen = (s) =>
 function toggleScreen(s) {
   if (s.id === "audience") {
     document.getElementById("tb-audience")?.click();
+  } else if (s.type === "output") {
+    shownMap[s.id] = !shownMap[s.id];
+    nativeShowOf(s.id, shownMap[s.id]);
   } else {
     shownMap[s.id] = !shownMap[s.id];
     s.__on = shownMap[s.id];
@@ -381,7 +387,12 @@ export async function mountScreensPanel(root) {
   async function remove(s) {
     const ok = await confirmDialog(`Hapus screen "${s.name}"?`);
     if (!ok) return;
-    stageForget(s.id);
+    if (s.type === "output") {
+      await nativeShowOf(s.id, false);
+      await nativeOwnScene(s.id, false);
+    } else {
+      stageForget(s.id);
+    }
     delete shown[s.id];
     cfg.screens = cfg.screens.filter((x) => x.id !== s.id);
     saveScreensConfig();
@@ -389,11 +400,12 @@ export async function mountScreensPanel(root) {
   }
 
   function add() {
-    const n = cfg.screens.filter((s) => s.type === "stage").length + 1;
+    const n = cfg.screens.length;
     const s = {
       id: `screen-${Date.now().toString(36)}`,
-      name: `Stage ${n}`,
+      name: `Screen ${n}`,
       type: "stage",
+      host: "local",
       mode: "window",
       monitor: null,
       layout: defaultLayout(),
@@ -402,6 +414,18 @@ export async function mountScreensPanel(root) {
     applyScreen(s);
     saveScreensConfig();
     render();
+  }
+
+  async function setType(s, type) {
+    if (s.type === type) return;
+    if (s.type === "stage") await stageForget(s.id);
+    else await nativeShowOf(s.id, false);
+    shown[s.id] = false;
+    s.__on = false;
+    s.type = type;
+    if (type === "stage")
+      s.layout = { ...defaultLayout(), ...(s.layout || {}) };
+    await change(s);
   }
 
   function row(s) {
@@ -417,7 +441,22 @@ export async function mountScreensPanel(root) {
           render();
         },
       }),
-      h("span", { class: "scr-badge" }, aud ? "Audience" : "Stage"),
+      aud
+        ? h("span", { class: "scr-badge" }, "Audience")
+        : h(
+            "select",
+            { onchange: (e) => setType(s, e.target.value) },
+            h(
+              "option",
+              { value: "output", selected: s.type === "output" },
+              "Layar jemaat",
+            ),
+            h(
+              "option",
+              { value: "stage", selected: s.type === "stage" },
+              "Stage",
+            ),
+          ),
       h(
         "select",
         { onchange: (e) => onMonitor(s, e.target.value) },

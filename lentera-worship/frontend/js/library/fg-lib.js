@@ -4,7 +4,11 @@ import { $, setStatus } from "../core/utils.js";
 import { LIB_FILTER, libKindOf } from "./media-kinds.js";
 import { createTree } from "../ui/tree.js";
 import { pick } from "../background/bg-slides.js";
-import { showGroupSlides, showSlide, initBlankDeck } from "../sorter/fg-slides.js";
+import {
+  showGroupSlides,
+  showSlide,
+  initBlankDeck,
+} from "../sorter/fg-slides.js";
 import { resolveTag } from "./fg-tag-presets.js";
 import { itemName } from "../core/store.js";
 import { createRemoteStore } from "../core/remote-store.js";
@@ -373,6 +377,18 @@ export function initLibrary() {
     });
     if (ok) emit("tag:applied", { itemId, tag });
   });
+  on("slide:stage-text", ({ index, itemId, groupId, text }) => {
+    if (!itemId) return;
+    const gid = groupId ?? lib.s.gid;
+    const g = lib.s.groups.find((x) => x.id === gid);
+    const it = g && g.items.find((x) => x.id === itemId);
+    if (!it) return;
+    const next = {
+      ...(it.slide || state.slides[index] || {}),
+      stageText: text,
+    };
+    queueWrite(() => lib.updateItem(gid, itemId, { slide: next }));
+  });
   on("slide:edited", ({ index, itemId, groupId, layers }) => {
     const s = state.slides[index];
     if (s) {
@@ -384,7 +400,11 @@ export function initLibrary() {
     const g = lib.s.groups.find((x) => x.id === gid);
     const it = g && g.items.find((x) => x.id === itemId);
     if (!it) return;
-    const next = { ...(it.slide || s || {}), layers: structuredClone(layers) };
+    const next = {
+      ...(it.slide || s || {}),
+      layers: structuredClone(layers),
+      stageText: s?.stageText ?? it.slide?.stageText ?? "",
+    };
     next.content = next.layers
       .filter((l) => l.kind === "text" && l.text)
       .map((l) => l.text)

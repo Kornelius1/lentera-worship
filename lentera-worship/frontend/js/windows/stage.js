@@ -68,6 +68,7 @@ window.addEventListener("resize", refit);
 
 function textOf(p) {
   if (!p) return "";
+  if (p.stageText && p.stageText.trim() !== "") return p.stageText;
   return (p.layers || [])
     .filter((l) => l.kind === "text")
     .sort((a, b) => (a.z ?? 0) - (b.z ?? 0))

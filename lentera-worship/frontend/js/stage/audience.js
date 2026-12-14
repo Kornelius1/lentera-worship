@@ -12,6 +12,10 @@ import {
 } from "./native-bridge.js";
 
 export function emitPayload(payload) {
+  console.log(
+    "stage payload",
+    payload.layers.map((l) => l.kind),
+  );
   nativeSetSlide(payload);
   const n = state.slides[state.liveIndex + 1];
   stageSend(payload, n ? toPayload(n) : null);
@@ -41,6 +45,7 @@ export function toPayload(slide) {
   const firstMedia = layers.find((l) => l.src);
   return {
     content: slide.content,
+    stageText: slide.stageText || "",
     mediaPath: firstMedia ? firstMedia.src : null,
     width: slide.slide_width || out.w,
     height: slide.slide_height || out.h,

@@ -57,6 +57,17 @@ const state = {
   spout: loadSpout(),
 };
 
+const own = {};
+
+const ownInit = (id) => {
+  const lines = [];
+  if (state.output)
+    lines.push(out({ cmd: "set_output", screen: id, ...state.output }));
+  if (state.transition)
+    lines.push(out({ cmd: "set_transition", screen: id, ...state.transition }));
+  return lines;
+};
+
 let chain = Promise.resolve();
 
 const out = (o) => JSON.stringify(o);
@@ -70,7 +81,15 @@ const spoutLine = () =>
   });
 
 function snapshot() {
+  const ownLines = [];
+  for (const id of Object.keys(own)) {
+    ownLines.push(
+      out({ cmd: "scene_own", screen: id, on: true }),
+      ...ownInit(id),
+    );
+  }
   const lines = [
+    ...ownLines,
     out({ cmd: "screen", ...state.screen }),
     out({ cmd: "show", on: state.shown }),
   ];
@@ -100,6 +119,18 @@ function snapshot() {
     lines.push(out({ cmd: "set_message", message: state.message }));
   if (state.slide) lines.push(out({ cmd: "set_slide", ...state.slide }));
   if (state.spout.on) lines.push(spoutLine());
+
+  for (const [id, c] of Object.entries(own)) {
+    if (c.background !== undefined)
+      lines.push(
+        out({ cmd: "set_background", screen: id, background: c.background }),
+      );
+    for (const [pid, p] of Object.entries(c.props))
+      lines.push(out({ cmd: "set_prop", screen: id, id: pid, slide: p }));
+    if (c.message)
+      lines.push(out({ cmd: "set_message", screen: id, message: c.message }));
+    if (c.slide) lines.push(out({ cmd: "set_slide", screen: id, ...c.slide }));
+  }
   return lines;
 }
 
@@ -149,15 +180,6 @@ export function nativeMonitors() {
       }
     }, 3000);
   });
-}
-
-export function nativeSetSlide(payload) {
-  state.slide = {
-    width: payload.width,
-    height: payload.height,
-    layers: payload.layers || [],
-  };
-  return enqueue([out({ cmd: "set_slide", ...state.slide })]);
 }
 
 export const getSpoutConfig = () => ({
@@ -231,7 +253,14 @@ export async function initNativeBridge() {
     }
   });
   if (state.spout.on) enqueue([spoutLine()]);
-  window.__lw = { nativeScreenOf, nativeShowOf, nativeIdentify };
+  window.__lw = {
+    nativeScreenOf,
+    nativeShowOf,
+    nativeIdentify,
+    nativeOwnScene,
+    nativeSetSlideOf,
+    nativeSetBackgroundOf,
+  };
 }
 
 export async function nativeIdentify() {
@@ -302,6 +331,15 @@ export function nativeTransport(action, value = 0) {
   return enqueue([out({ cmd: "transport", action, value })]);
 }
 
+export function nativeSetSlide(payload) {
+  state.slide = {
+    width: payload.width,
+    height: payload.height,
+    layers: payload.layers || [],
+  };
+  return enqueue([out({ cmd: "set_slide", ...state.slide })]);
+}
+
 export function nativeSetProp(id, slide) {
   if (slide) {
     state.props[id] = {
@@ -321,3 +359,73 @@ export function nativeClearProps() {
   state.props = {};
   return enqueue([out({ cmd: "clear_props" })]);
 }
+
+export function nativeOwnScene(id, on) {
+  if (on)
+    own[id] ??= {
+      slide: null,
+      background: undefined,
+      message: null,
+      props: {},
+    };
+  else delete own[id];
+  const lines = [out({ cmd: "scene_own", screen: id, on: !!on })];
+  if (on) lines.push(...ownInit(id));
+  return enqueue(lines);
+}
+
+export function nativeSetSlideOf(id, payload) {
+  const c = own[id];
+  if (!c) return Promise.resolve();
+  c.slide = {
+    width: payload.width,
+    height: payload.height,
+    layers: payload.layers || [],
+  };
+  return enqueue([out({ cmd: "set_slide", screen: id, ...c.slide })]);
+}
+
+export function nativeSetBackgroundOf(id, bg) {
+  const c = own[id];
+  if (!c) return Promise.resolve();
+  c.background = bg;
+  return enqueue([out({ cmd: "set_background", screen: id, background: bg })]);
+}
+
+export function nativeSetMessageOf(id, message) {
+  const c = own[id];
+  if (!c) return Promise.resolve();
+  c.message = message || null;
+  return enqueue([out({ cmd: "set_message", screen: id, message: c.message })]);
+}
+
+export function nativeSetPropOf(id, propId, slide) {
+  const c = own[id];
+  if (!c) return Promise.resolve();
+  if (slide) {
+    c.props[propId] = {
+      width: slide.width,
+      height: slide.height,
+      layers: slide.layers,
+    };
+  } else {
+    delete c.props[propId];
+  }
+  return enqueue([
+    out({
+      cmd: "set_prop",
+      screen: id,
+      id: propId,
+      slide: slide ? c.props[propId] : null,
+    }),
+  ]);
+}
+
+export function nativeClearPropsOf(id) {
+  const c = own[id];
+  if (!c) return Promise.resolve();
+  c.props = {};
+  return enqueue([out({ cmd: "clear_props", screen: id })]);
+}
+
+export const getPropSlides = () => Object.values(state.props);

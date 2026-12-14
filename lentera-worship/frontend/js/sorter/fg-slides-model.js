@@ -24,6 +24,7 @@ export function itemToSlide(it, g, n) {
     groupId: g.id,
     itemId: it.id,
     label: itemName(it),
+    stageText: it.slide?.stageText ?? "",
     layers:
       it.kind === "slide"
         ? (it.layers ?? orig?.layers ?? [])

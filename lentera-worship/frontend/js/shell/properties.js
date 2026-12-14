@@ -1,5 +1,6 @@
 // Panel Properties: Ratakan, Rotasi, Opasitas untuk layer terpilih.
 import { $, clamp, round } from "../core/utils.js";
+import { emit } from "../core/bus.js";
 import { state, curLayer } from "../core/state.js";
 import { on } from "../core/events.js";
 import { scheduleEmit } from "../stage/audience.js";
@@ -27,6 +28,8 @@ function fillProps() {
   $("props-empty").textContent = slide
     ? "This slide has no layers."
     : "Select a slide first.";
+  const ta = $("p-stage-text");
+  if (ta) ta.value = slide?.stageText || "";
   if (has) fillFields();
 }
 
@@ -50,6 +53,16 @@ function fillFields() {
   $("p-opacity").value = l.opacity;
   $("p-opacity-v").textContent = Math.round(l.opacity * 100) + "%";
   $("p-rotation").value = round(l.rotation || 0);
+  const row = $("p-thumb-row");
+  if (row) {
+    row.hidden = l.kind !== "video";
+    const v = l.thumb_at;
+    const mode =
+      v === "first" ? "first" : v == null || v === "auto" ? "auto" : "sec";
+    $("p-thumb-mode").value = mode;
+    $("p-thumb-sec").value = mode === "sec" ? String(v) : "";
+    $("p-thumb-sec").hidden = mode !== "sec";
+  }
 }
 
 function touched() {
@@ -73,6 +86,69 @@ function bind(id, fn) {
 }
 
 export function initProperties() {
+  const wrap = document.createElement("div");
+  wrap.className = "prop-row";
+  const lab = document.createElement("label");
+  lab.textContent = "Teks stage";
+  lab.htmlFor = "p-stage-text";
+  const ta = document.createElement("textarea");
+  ta.id = "p-stage-text";
+  ta.rows = 4;
+  ta.placeholder = "Teks untuk layar stage, tidak tampil ke jemaat";
+  ta.style.width = "100%";
+  wrap.append(lab, ta);
+  $("props-body").append(wrap);
+  let saveTimer;
+  ta.addEventListener("input", (e) => {
+    const s = state.slides[state.activeIndex];
+    if (!s) return;
+    s.stageText = e.target.value;
+    scheduleEmit(state.activeIndex);
+    const index = state.activeIndex;
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {
+      emit("slide:stage-text", {
+        index,
+        itemId: s.itemId,
+        groupId: s.groupId,
+        text: s.stageText,
+      });
+    }, 500);
+  });
+
+  const tw = document.createElement("div");
+  tw.className = "prop-row";
+  tw.id = "p-thumb-row";
+  const tl = document.createElement("label");
+  tl.textContent = "Thumbnail";
+  tl.htmlFor = "p-thumb-mode";
+  const tm = document.createElement("select");
+  tm.id = "p-thumb-mode";
+  tm.innerHTML =
+    '<option value="first">Frame awal</option>' +
+    '<option value="auto">Otomatis</option>' +
+    '<option value="sec">Manual (detik)</option>';
+  const tn = document.createElement("input");
+  tn.type = "number";
+  tn.id = "p-thumb-sec";
+  tn.min = "0";
+  tn.max = "60";
+  tn.step = "0.5";
+  tn.style.width = "70px";
+  tw.append(tl, tm, tn);
+  $("props-body").append(tw);
+
+  const applyThumb = () => {
+    const l = curLayer();
+    if (!l || l.kind !== "video") return;
+    if (tm.value === "first") l.thumb_at = "first";
+    else if (tm.value === "auto") l.thumb_at = "auto";
+    else l.thumb_at = Math.max(0, Number(tn.value) || 0);
+    tn.hidden = tm.value !== "sec";
+    touched();
+  };
+  tm.addEventListener("change", applyThumb);
+  tn.addEventListener("input", applyThumb);
   bind("p-opacity", (l, v) => {
     l.opacity = clamp(v, 0, 1);
     $("p-opacity-v").textContent = Math.round(l.opacity * 100) + "%";
