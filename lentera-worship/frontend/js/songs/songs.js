@@ -34,7 +34,7 @@ const ALIAS = {
   tag: "Tag",
 };
 
-function canonName(raw) {
+export function canonName(raw) {
   const m = /^(.*?)(\d+)?$/.exec(key(raw));
   const alias = ALIAS[m[1]];
   return alias ? (m[2] ? `${alias} ${m[2]}` : alias) : raw;
