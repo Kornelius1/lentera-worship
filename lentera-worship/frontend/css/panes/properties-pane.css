@@ -1,135 +1,173 @@
-#props {
-  --bg2: #262626;
-  --bg3: #353535;
-  --line: #303030;
-  --txt: #cdcdcd;
-  --dim: #868686;
-  --hi: #f4f4f4;
-  --sel-bg: #111112;
-  --sel-bg-hover: #161617;
+/* properties-panel.css */
+
+#properties {
+  --d-text: #cdcdcd;
+  --d-dim: #868686;
+  --d-hi: #f4f4f4;
+  --d-inset: #111112;
+  --d-hover: #3a3a3a;
+  --d-field: #2d2d2e;
   display: flex;
   flex-direction: column;
   min-height: 0;
   overflow: hidden;
   background: var(--c-panel);
   border-left: 1px solid var(--c-edge);
+  color: var(--d-text);
+  color-scheme: dark;
 }
-#props-scroll {
+
+#properties-scroll {
   flex: 1;
   min-height: 0;
   padding: 10px 0 14px;
   overflow: auto;
 }
-#props .body {
-  padding: 0 14px;
-}
-#props h4 {
-  margin: 16px 0 8px;
-  color: var(--accent);
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-}
-#props .body > .f:first-child + h4 {
-  margin-top: 14px;
-}
-#props .ed-f:has(#p-rotation),
-#props .ed-f:has([data-ralign]) {
-  display: none;
-}
 
-.f {
-  display: grid;
-  grid-template-columns: 86px 1fr;
-  gap: 6px 8px;
-  align-items: center;
-}
-.f label {
-  color: #aaa;
-}
-.f select {
-  width: 100%;
-}
-.f input[type="number"] {
-  box-sizing: border-box;
-  width: 100%;
-  height: 26px;
-  padding: 4px 8px;
-  background: #2d2d2e;
-  color: #ddd;
-  border: 0;
-  border-radius: 2px;
-  font: inherit;
-}
-.f input[type="number"]:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 1px var(--accent);
-}
-.f input[type="color"] {
-  width: 40px;
-  height: 26px;
-  padding: 0;
-  background: none;
-  border: 0;
-}
-
-#props select {
-  border: 1px solid rgba(255, 255, 255, 0.06);
-}
-#props input[type="number"],
-#props .pr-stage textarea {
-  box-sizing: border-box;
-  background: #111112;
-  color: #ddd;
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  border-radius: 4px;
-  font: inherit;
-}
-#props input[type="number"]:focus-visible,
-#props .pr-stage textarea:focus-visible,
-#props select:focus-visible {
-  outline: none;
-  border-color: var(--accent);
-  box-shadow: 0 0 0 1px var(--accent);
-}
-
-.btnrow {
-  display: flex;
-  gap: 4px;
-}
-.tg {
-  flex: 1;
-  padding: 4px 0;
-  background: #2d2d2e;
-  color: #ccc;
-  border: 0;
-  border-radius: 4px;
-  font: inherit;
-  cursor: pointer;
-}
-.tg:hover {
-  background: #3a3a3a;
-  color: #fff;
-}
-.tg.on {
-  background: var(--accent);
-  color: #121212;
-}
-.tg:disabled {
-  opacity: 0.4;
-  pointer-events: none;
-}
-.muted {
-  padding: 0 14px;
-  color: #888;
-  font-style: italic;
-}
-
-#props-empty {
+#properties-empty {
   margin: 12px 14px;
   font-size: 12px;
   line-height: 1.5;
-  color: #888;
-  font-style: normal;
+  color: var(--d-dim);
   user-select: none;
+}
+
+#properties .muted {
+  padding: 0 14px;
+  color: var(--d-dim);
+  font-style: italic;
+}
+
+.pp-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 14px 10px;
+}
+
+.pp-row {
+  display: grid;
+  grid-template-columns: 86px minmax(0, 1fr);
+  gap: 6px 8px;
+  align-items: center;
+}
+.pp-row-area {
+  align-items: start;
+}
+.pp-row > * {
+  min-width: 0;
+}
+
+.pp-label {
+  color: var(--d-dim);
+  white-space: nowrap;
+}
+
+.pp-ctl {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+}
+
+.pp-value {
+  min-width: 40px;
+  text-align: right;
+  color: var(--d-dim);
+}
+
+/* kontrol */
+#properties input[type="number"],
+#properties textarea,
+#properties select {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  border: 0;
+  border-radius: 4px;
+  font: inherit;
+  font-size: 12.5px;
+}
+
+#properties input[type="number"],
+#properties select {
+  height: 26px;
+}
+
+#properties input[type="number"] {
+  padding: 0 8px;
+  background-color: var(--d-inset);
+  color: var(--d-hi);
+}
+
+#properties textarea {
+  min-height: 84px;
+  padding: 8px 10px;
+  resize: vertical;
+  background-color: var(--d-inset);
+  color: var(--d-hi);
+}
+
+#properties select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding: 0 28px 0 10px;
+  background-color: var(--d-inset);
+  background-image: var(--sel-arrow);
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  color: var(--sel-text);
+  cursor: pointer;
+}
+#properties select:hover {
+  background-color: var(--sel-bg-hover);
+}
+#properties select option {
+  background: #2d2d2e;
+  color: var(--sel-text);
+}
+
+#properties input:focus-visible,
+#properties select:focus-visible,
+#properties textarea:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+/* slider opacity */
+.pp-ctl > input[type="range"] {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+
+.pp-ctl > input[type="number"] {
+  width: 70px;
+  flex: none;
+}
+
+/* dropdown thumbnail dan preview */
+#properties #p-thumb-mode,
+#properties #pv-mode {
+  background-color: var(--d-inset);
+}
+
+#properties #p-thumb-sec[hidden] {
+  display: none !important;
+}
+
+/* preview */
+#preview {
+  border-top: 1px solid var(--c-edge);
+  padding: 10px 14px;
+}
+#preview .pv-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+#preview #pv-mode {
+  width: auto;
+  min-width: 120px;
 }

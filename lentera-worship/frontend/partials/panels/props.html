@@ -1,155 +1,42 @@
-<aside id="props">
+<aside id="properties">
   <div class="pane-title">Properties</div>
-  <div id="props-scroll">
-    <p class="muted" id="props-empty">Select a slide.</p>
-    <div class="body" id="props-body" hidden>
-      <div class="ed-grid">
-        <div class="ed-f s2">
-          <label class="ed-fl" for="p-rotation">Rotation</label>
-          <input type="number" id="p-rotation" step="0.1" />
-        </div>
-        <div class="ed-f s2">
-          <label class="ed-fl" for="p-opacity">Opacity</label>
-          <div class="p-opacity-row">
-            <input type="range" id="p-opacity" min="0" max="1" step="0.01" />
-            <span id="p-opacity-v" class="p-opacity-v"></span>
+  <div id="properties-scroll">
+    <p class="muted" id="properties-empty">Select a slide.</p>
+    <div class="body" id="properties-body" hidden>
+      <div class="pp-form" id="properties-form">
+        <div class="pp-row" id="p-thumb-row">
+          <label class="pp-label" for="p-thumb-mode">Thumbnail</label>
+          <div class="pp-ctl">
+            <select id="p-thumb-mode">
+              <option value="first">Frame awal</option>
+              <option value="auto">Otomatis</option>
+              <option value="sec">Manual (detik)</option>
+            </select>
+            <input
+              type="number"
+              id="p-thumb-sec"
+              min="0"
+              max="60"
+              step="0.5"
+              hidden
+            />
           </div>
         </div>
-        <div class="ed-f s2">
-          <span class="ed-fl">Align</span>
-          <div class="ed-seg">
-            <button
-              type="button"
-              data-ralign="left"
-              title="Left-aligned"
-              aria-label="Left-aligned"
-            >
-              <svg
-                viewBox="0 0 16 16"
-                width="14"
-                height="14"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M2 1.5V14.5" />
-                <rect x="4" y="4" width="9" height="3" />
-                <rect x="4" y="9" width="6" height="3" />
-              </svg>
-            </button>
-            <button
-              type="button"
-              data-ralign="center"
-              title="Horizontal-center"
-              aria-label="Horizontal-center"
-            >
-              <svg
-                viewBox="0 0 16 16"
-                width="14"
-                height="14"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M8 1.5V14.5" />
-                <rect x="3" y="4" width="10" height="3" />
-                <rect x="5" y="9" width="6" height="3" />
-              </svg>
-            </button>
-            <button
-              type="button"
-              data-ralign="right"
-              title="Right-aligned"
-              aria-label="Right-aligned"
-            >
-              <svg
-                viewBox="0 0 16 16"
-                width="14"
-                height="14"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M14 1.5V14.5" />
-                <rect x="3" y="4" width="9" height="3" />
-                <rect x="6" y="9" width="6" height="3" />
-              </svg>
-            </button>
-            <button
-              type="button"
-              data-ralign="top"
-              title="Top-aligned"
-              aria-label="Top-aligned"
-            >
-              <svg
-                viewBox="0 0 16 16"
-                width="14"
-                height="14"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M1.5 2H14.5" />
-                <rect x="4" y="4" width="3" height="9" />
-                <rect x="9" y="4" width="3" height="6" />
-              </svg>
-            </button>
-            <button
-              type="button"
-              data-ralign="middle"
-              title="Vertical-center"
-              aria-label="Vertical-center"
-            >
-              <svg
-                viewBox="0 0 16 16"
-                width="14"
-                height="14"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M1.5 8H14.5" />
-                <rect x="4" y="3" width="3" height="10" />
-                <rect x="9" y="5" width="3" height="6" />
-              </svg>
-            </button>
-            <button
-              type="button"
-              data-ralign="bottom"
-              title="Bottom-aligned"
-              aria-label="Bottom-aligned"
-            >
-              <svg
-                viewBox="0 0 16 16"
-                width="14"
-                height="14"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M1.5 14H14.5" />
-                <rect x="4" y="3" width="3" height="9" />
-                <rect x="9" y="6" width="3" height="6" />
-              </svg>
-            </button>
+
+        <div class="pp-row pp-row-area">
+          <label class="pp-label" for="p-stage-text">Teks stage</label>
+          <textarea
+            id="p-stage-text"
+            rows="4"
+            placeholder="Teks untuk layar stage, tidak tampil ke jemaat"
+          ></textarea>
+        </div>
+
+        <div class="pp-row">
+          <label class="pp-label" for="p-opacity">Opacity</label>
+          <div class="pp-ctl">
+            <input type="range" id="p-opacity" min="0" max="1" step="0.01" />
+            <span id="p-opacity-v" class="pp-value"></span>
           </div>
         </div>
       </div>

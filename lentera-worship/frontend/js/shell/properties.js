@@ -23,9 +23,9 @@ function alignLayer(l, how) {
 function fillProps() {
   const slide = state.slides[state.activeIndex];
   const has = !!slide && (slide.layers || []).length > 0;
-  $("props-empty").hidden = has;
-  $("props-body").hidden = !has;
-  $("props-empty").textContent = slide
+  $("properties-empty").hidden = has;
+  $("properties-body").hidden = !has;
+  $("properties-empty").textContent = slide
     ? "This slide has no layers."
     : "Select a slide first.";
   const ta = $("p-stage-text");
@@ -86,18 +86,10 @@ function bind(id, fn) {
 }
 
 export function initProperties() {
-  const wrap = document.createElement("div");
-  wrap.className = "prop-row";
-  const lab = document.createElement("label");
-  lab.textContent = "Teks stage";
-  lab.htmlFor = "p-stage-text";
-  const ta = document.createElement("textarea");
-  ta.id = "p-stage-text";
-  ta.rows = 4;
-  ta.placeholder = "Teks untuk layar stage, tidak tampil ke jemaat";
-  ta.style.width = "100%";
-  wrap.append(lab, ta);
-  $("props-body").append(wrap);
+  const tm = $("p-thumb-mode");
+  const tn = $("p-thumb-sec");
+  const ta = $("p-stage-text");
+
   let saveTimer;
   ta.addEventListener("input", (e) => {
     const s = state.slides[state.activeIndex];
@@ -116,39 +108,18 @@ export function initProperties() {
     }, 500);
   });
 
-  const tw = document.createElement("div");
-  tw.className = "prop-row";
-  tw.id = "p-thumb-row";
-  const tl = document.createElement("label");
-  tl.textContent = "Thumbnail";
-  tl.htmlFor = "p-thumb-mode";
-  const tm = document.createElement("select");
-  tm.id = "p-thumb-mode";
-  tm.innerHTML =
-    '<option value="first">Frame awal</option>' +
-    '<option value="auto">Otomatis</option>' +
-    '<option value="sec">Manual (detik)</option>';
-  const tn = document.createElement("input");
-  tn.type = "number";
-  tn.id = "p-thumb-sec";
-  tn.min = "0";
-  tn.max = "60";
-  tn.step = "0.5";
-  tn.style.width = "70px";
-  tw.append(tl, tm, tn);
-  $("props-body").append(tw);
-
   const applyThumb = () => {
     const l = curLayer();
     if (!l || l.kind !== "video") return;
     if (tm.value === "first") l.thumb_at = "first";
     else if (tm.value === "auto") l.thumb_at = "auto";
-    else l.thumb_at = Math.max(0, Number(tn.value) || 0);
+    else l.thumb_at = clamp(Number(tn.value) || 0, 0, 60);
     tn.hidden = tm.value !== "sec";
     touched();
   };
   tm.addEventListener("change", applyThumb);
   tn.addEventListener("input", applyThumb);
+
   bind("p-opacity", (l, v) => {
     l.opacity = clamp(v, 0, 1);
     $("p-opacity-v").textContent = Math.round(l.opacity * 100) + "%";
@@ -157,7 +128,7 @@ export function initProperties() {
     l.rotation = v;
   });
 
-  $("props").addEventListener("click", (e) => {
+  $("properties").addEventListener("click", (e) => {
     const b = e.target.closest("[data-ralign]");
     const l = curLayer();
     if (!b || !l) return;

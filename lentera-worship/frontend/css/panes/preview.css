@@ -109,3 +109,16 @@
   height: 22px;
   font-size: 11px;
 }
+#preview .pv-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+#preview #pv-mode {
+  width: auto;
+  min-width: 120px;
+  height: 26px;
+  padding: 0 6px;
+}

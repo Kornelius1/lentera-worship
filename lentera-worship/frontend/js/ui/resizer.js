@@ -12,7 +12,7 @@ const ROWS = [
     panels: [
       { id: "library", key: "libW" },
       { id: "sorter", key: null },
-      { id: "props", key: "propsW" },
+      { id: "properties", key: "propsW" },
     ],
   },
   {
