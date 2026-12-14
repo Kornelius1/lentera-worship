@@ -277,13 +277,23 @@
   let frameBusy = 0;
   const FRAME_PARALLEL = 2;
 
+  const thumbAt = (l) =>
+    l.thumb_at === "first"
+      ? null
+      : l.thumb_at == null
+        ? "auto"
+        : String(l.thumb_at);
+
   function pumpFrames() {
     while (frameBusy < FRAME_PARALLEL && frameQueue.length) {
       const job = frameQueue.shift();
       frameBusy++;
       const inv = window.__TAURI__?.core?.invoke;
       const p = inv
-        ? inv("video_frame_preview", { path: job.path })
+        ? inv("video_frame_preview", {
+            path: job.path,
+            at: job.at == null ? null : String(job.at),
+          })
         : Promise.reject(new Error("no tauri"));
       p.then((file) => job.res(toUrl(file)))
         .catch(() => job.res(null))
@@ -294,23 +304,24 @@
     }
   }
 
-  function videoFrame(path) {
-    if (frameCache.has(path)) return frameCache.get(path);
+  function videoFrame(path, at) {
+    const key = path + "|" + (at ?? "");
+    if (frameCache.has(key)) return frameCache.get(key);
     const p = new Promise((res) => {
-      frameQueue.push({ path, res });
+      frameQueue.push({ path, at, res });
       pumpFrames();
     });
-    frameCache.set(path, p);
+    frameCache.set(key, p);
     p.then((u) => {
-      if (!u) frameCache.delete(path);
+      if (!u) frameCache.delete(key);
     });
     return p;
   }
 
-  function stillVideo(path, fallback) {
+  function stillVideo(path, fallback, at) {
     const img = document.createElement("img");
     img.decoding = "async";
-    videoFrame(path).then((u) => {
+    videoFrame(path, at).then((u) => {
       if (u) {
         img.src = u;
       } else if (fallback) {
@@ -319,6 +330,7 @@
     });
     return img;
   }
+
   const REMOTE_SRC = /^(https?:|asset:|http:\/\/asset\.localhost|blob:|data:)/i;
 
   function mediaElement(layer, mode) {
@@ -327,7 +339,7 @@
       const raw = layer.path || layer.src || "";
       const p = REMOTE_SRC.test(raw) ? null : raw;
       if (p) {
-        const img = stillVideo(p, () => mediaElement(layer, "preview-video"));
+        const img = thumbAt(layer);
         img.style.position = "absolute";
         if (layer.inner) {
           positionBox(img, layer.inner);
@@ -428,7 +440,10 @@
         window.__TAURI__.core &&
         window.__TAURI__.core.invoke;
       if (inv && srcPath) {
-        inv("video_frame_preview", { path: srcPath })
+        inv("video_frame_preview", {
+          path: srcPath,
+          at: thumbAt(layer),
+        })
           .then((filePath) => {
             img.src = toUrl(filePath);
           })

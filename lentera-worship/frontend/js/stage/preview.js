@@ -2,10 +2,11 @@ import { $, clamp, debounce, setStatus } from "../core/utils.js";
 import { state } from "../core/state.js";
 import { on } from "../core/events.js";
 import { toPayload } from "./audience.js";
-import { nativePreview } from "./native-bridge.js";
+import { nativePreview, getPropSlides } from "./native-bridge.js";
 import { convertFileSrc, invoke } from "../core/tauri.js";
 import { isBackgroundVisible } from "../../shared/background-state.js";
 import { loadOutput } from "../../shared/output-state.js";
+import { onPropsChange } from "./props.js";
 
 const SR = window.SlideRenderer;
 const pvHost = $("pv-host");
@@ -94,7 +95,15 @@ function alphaFrameEl(l) {
   const img = document.createElement("img");
   img.style.cssText = `position:absolute;inset:0;width:100%;height:100%;object-fit:${FIT[l.scale] || "contain"};display:block`;
   if (l.path) {
-    invoke("video_frame_preview", { path: l.path })
+    invoke("video_frame_preview", {
+      path: l.path,
+      at:
+        l.thumb_at === "first"
+          ? null
+          : l.thumb_at == null
+            ? "auto"
+            : String(l.thumb_at),
+    })
       .then((p) => {
         img.src = convertFileSrc(p);
       })
@@ -198,6 +207,51 @@ function syncBackground(bg) {
     ]).then(drop);
 }
 
+let overlayHost = null;
+let msg = null;
+
+function messageEl(m, out) {
+  const el = document.createElement("div");
+  const px = Math.round((out.h * clamp(Number(m.size) || 5, 1, 30)) / 100);
+  const pos = String(m.pos || "bottom").toLowerCase();
+  const place = pos.includes("top")
+    ? "top:0;"
+    : pos.includes("mid") || pos.includes("center")
+      ? "top:50%;transform:translateY(-50%);"
+      : "bottom:0;";
+  el.style.cssText =
+    `position:absolute;left:0;width:100%;box-sizing:border-box;${place}` +
+    `padding:${Math.round(px * 0.3)}px ${Math.round(px * 0.5)}px;` +
+    `background:${m.bg || "transparent"};color:${m.color || "#fff"};` +
+    `font:700 ${px}px sans-serif;text-align:center;white-space:nowrap;` +
+    `overflow:hidden;text-overflow:ellipsis`;
+  el.textContent = m.text;
+  return el;
+}
+
+function syncOverlay() {
+  if (!overlayHost) return;
+  const out = loadOutput();
+  const kids = [];
+  if (!propsHidden()) {
+    for (const p of getPropSlides()) {
+      const box = document.createElement("div");
+      box.style.cssText = "position:absolute;inset:0";
+      for (const l of p.layers || []) {
+        const el = layerEl({
+          ...l,
+          src: l.path ? convertFileSrc(l.path) : null,
+          alpha_mode: l.kind === "video" ? (l.alpha_mode ?? 1) : l.alpha_mode,
+        });
+        if (el) box.append(el);
+      }
+      kids.push(box);
+    }
+  }
+  if (msg && msg.visible && msg.text) kids.push(messageEl(msg, out));
+  overlayHost.replaceChildren(...kids);
+}
+
 function buildStage(slide) {
   const p = slide
     ? toPayload(slide)
@@ -213,12 +267,17 @@ function buildStage(slide) {
     bgHolder = document.createElement("div");
     bgHolder.style.cssText = "position:absolute;inset:0";
     bgKey = null;
-    stage.append(bgHolder);
+    overlayHost = document.createElement("div");
+    overlayHost.style.cssText =
+      "position:absolute;inset:0;z-index:5;pointer-events:none";
+    stage.append(bgHolder, overlayHost);
     pvHost.append(stage);
   }
   stage.style.cssText = `width:${out.w}px;height:${out.h}px;overflow:hidden`;
 
-  const old = [...stage.children].filter((c) => c !== bgHolder);
+  const old = [...stage.children].filter(
+    (c) => c !== bgHolder && c !== overlayHost,
+  );
 
   syncBackground(bgNow());
 
@@ -235,6 +294,7 @@ function buildStage(slide) {
   }
   stage.append(fitBox);
   const fresh = [fitBox];
+  syncOverlay();
   applyScale();
 
   const media = fresh.flatMap((e) => [...e.querySelectorAll("img, video")]);
@@ -585,6 +645,7 @@ export function initPreview() {
       if (hidden === last) return;
       last = hidden;
       if (nativeOn) nativePreview(!hidden);
+      else syncOverlay();
     }).observe(pane, {
       attributes: true,
       attributeFilter: ["class", "hidden"],
@@ -594,5 +655,10 @@ export function initPreview() {
   const sel = document.getElementById("pv-mode");
   if (sel) sel.addEventListener("change", () => setPreviewMode(sel.value));
 
+  onPropsChange(syncOverlay);
+  window.__TAURI__.event.listen("message-event", (e) => {
+    msg = e.payload || null;
+    syncOverlay();
+  });
   applyMode();
 }
