@@ -1,0 +1,46 @@
+#tb-grp-panels {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-right: 8px;
+}
+#tb-grp-panels .tb {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 22px;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 4px;
+  color: #999;
+  font-size: 12px;
+}
+#tb-grp-panels .tb:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+}
+#tb-grp-panels .tb[aria-pressed="false"] {
+  opacity: 0.4;
+}
+
+#tb-clear-all[aria-pressed="true"] {
+  background: #c62828;
+  color: #fff;
+}
+
+#tb-props[aria-pressed="true"] {
+  background: #c62828;
+  color: #fff;
+}
+
+#tb-screens {
+  width: auto;
+  padding: 0 10px;
+  font-size: 12px;
+  color: #ddd;
+}
+#tb-screens[aria-pressed="true"] {
+  background: #2e7d32;
+  color: #fff;
+}

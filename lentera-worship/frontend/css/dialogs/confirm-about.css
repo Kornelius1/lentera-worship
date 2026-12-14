@@ -1,0 +1,132 @@
+.cf-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.55);
+}
+.cf-box {
+  width: 340px;
+  max-width: calc(100vw - 32px);
+  padding: 16px 18px 14px;
+  background: #252526;
+  border: 0;
+  border-radius: 0;
+  outline: 1px solid rgba(0, 0, 0, 0.4);
+  box-shadow: none;
+  color: #ddd;
+  font-size: 12px;
+}
+.cf-title {
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 8px;
+  color: #fff;
+}
+.cf-msg {
+  color: #bbb;
+  line-height: 1.5;
+  white-space: pre-line;
+  word-break: break-word;
+}
+.cf-skip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  color: #aaa;
+  cursor: pointer;
+}
+.cf-skip input {
+  accent-color: var(--accent);
+}
+.cf-btns {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 14px;
+}
+.cf-btn {
+  min-width: 70px;
+  padding: 6px 14px;
+  font: inherit;
+  color: #999;
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.cf-btn:hover {
+  background: #3a3a3a;
+  color: #fff;
+}
+.cf-btn.primary,
+.cf-btns .cf-btn:last-child:not(.cf-danger),
+#about-dlg .cf-btn {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+.cf-btn.primary:hover,
+.cf-btns .cf-btn:last-child:not(.cf-danger):hover,
+#about-dlg .cf-btn:hover {
+  background: var(--accent-hi);
+  color: var(--on-accent);
+}
+.cf-btn:focus-visible,
+.cf-skip input:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--accent-ring);
+}
+.cf-danger {
+  background: #5c2330;
+  color: #ffb3c0;
+}
+.cf-danger:hover {
+  background: #702a3b;
+  color: #ffb3c0;
+}
+
+#about-dlg {
+  width: 380px;
+  max-width: calc(100vw - 32px);
+  padding: 16px 18px 14px;
+  background: #252526;
+  color: #ddd;
+  font-size: 12px;
+  line-height: 1.5;
+  border: 0;
+  border-radius: 0;
+  outline: 1px solid rgba(0, 0, 0, 0.4);
+  box-shadow: none;
+}
+#about-dlg::backdrop {
+  background: rgba(0, 0, 0, 0.55);
+}
+#about-dlg h2 {
+  margin: 0 0 4px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #fff;
+}
+#about-dlg h3 {
+  margin: 14px 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #fff;
+}
+#about-dlg p {
+  margin: 4px 0;
+  color: #bbb;
+}
+#about-dlg a {
+  color: var(--accent);
+  text-decoration: underline;
+}
+#about-dlg form {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 14px;
+}

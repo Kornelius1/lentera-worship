@@ -1,0 +1,21 @@
+#bg-detail {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+#bg-detail > .pane-title {
+  flex: none;
+}
+#bg-detail > #bg-slides {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+#bg-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--bgt, 160px), 1fr));
+  gap: 12px;
+  align-content: start;
+  padding: 12px;
+}

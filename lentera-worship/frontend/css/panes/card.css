@@ -1,0 +1,78 @@
+.card {
+  position: relative;
+  padding: 4px;
+  background: var(--c-card);
+  border: 2px solid transparent;
+  border-radius: 2px;
+  outline: none;
+  cursor: pointer;
+}
+.card:hover {
+  background: var(--c-card-hi);
+}
+.card.tagged {
+  background: color-mix(in srgb, var(--tag-color) 16%, var(--c-card));
+}
+.card.tagged .cap {
+  border-left-color: var(--tag-color);
+}
+
+.thumb {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  isolation: isolate;
+  background: repeating-conic-gradient(#2c2c2c 0 25%, #1c1c1c 0 50%) 0 0 / 16px
+    16px;
+}
+.cap {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin-top: 4px;
+  padding-left: 6px;
+  overflow: hidden;
+  border-left: 4px solid #555;
+  color: #bbb;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.cap-num {
+  flex: none;
+  color: #888;
+  font-variant-numeric: tabular-nums;
+}
+.cap-folder {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: #999;
+  text-overflow: ellipsis;
+}
+.cap-sep {
+  flex: none;
+  color: #555;
+}
+.cap-name {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  color: #eee;
+  text-overflow: ellipsis;
+}
+.card .tag-badge {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  max-width: 70%;
+  padding: 2px 8px;
+  overflow: hidden;
+  border-radius: 10px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}

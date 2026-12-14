@@ -1,0 +1,20 @@
+select,
+#msg-body button,
+#msg-body textarea,
+#msg-body input[type="number"],
+.in-list-wrap,
+.grp,
+.in-tabs,
+.in-tabs button,
+.seg,
+.seg button,
+.cf-btn,
+.f input[type="number"],
+.tg,
+.pv-btn,
+.lib-btns button {
+  border-radius: 4px;
+}
+#inputs-dlg :is(input[type="text"], input[type="number"], input:not([type])) {
+  border-radius: 4px;
+}

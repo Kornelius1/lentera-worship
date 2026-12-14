@@ -1,0 +1,105 @@
+#library {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--c-panel);
+  border-right: 1px solid var(--c-edge);
+}
+
+#lib-body {
+  flex: 1;
+  overflow: auto;
+  padding: 0 8px 10px;
+}
+#lib-body h4 {
+  margin: 12px 0 6px;
+  color: var(--accent);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+#lib-count {
+  font-weight: 500;
+  color: #888;
+}
+.lib-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.lib-item {
+  min-width: 0;
+  padding: 4px;
+  background: var(--c-card);
+  border: 2px solid transparent;
+  border-radius: 2px;
+}
+.lib-item.active {
+  border-color: var(--accent);
+}
+.lib-thumb {
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: #000;
+  border-radius: 2px;
+}
+.lib-thumb img,
+.lib-thumb video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.lib-name {
+  margin: 3px 0;
+  overflow: hidden;
+  color: #bbb;
+  font-size: 11px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.lib-btns {
+  display: flex;
+  gap: 3px;
+}
+.lib-btns button {
+  flex: 1;
+  padding: 3px 0;
+  background: #2d2d2e;
+  color: #ccc;
+  border: 0;
+  border-radius: 2px;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+.lib-btns button:hover {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.lib-btns button.x {
+  flex: 0 0 24px;
+}
+
+#lib-find {
+  display: block;
+  box-sizing: border-box;
+  width: calc(100% - 12px);
+  margin: 6px;
+  padding: 4px 8px;
+  font: inherit;
+  color: #ddd;
+  background: #1b1b1b;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 0;
+  outline: none;
+  -webkit-appearance: none;
+  appearance: none;
+}
+#lib-find::placeholder {
+  color: #777;
+}
+#lib-find:focus {
+  border-color: var(--accent);
+}
