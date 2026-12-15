@@ -241,7 +241,11 @@ const MENUS = [
       },
       { sep: true },
       { label: "Bible…", run: press("tb-bible") },
-      { sep: true },
+    ],
+  },
+  {
+    label: "Tools",
+    items: [
       {
         label: "Screens…",
         run: () => {
@@ -251,7 +255,15 @@ const MENUS = [
           );
         },
       },
-      { label: "Settings…", run: () => openSettings() },
+      { sep: true },
+      { label: "Settings…", key: "Ctrl+,", run: () => openSettings() },
+      {
+        label: "Reset confirmation dialogs",
+        run: () => {
+          resetConfirmations();
+          setStatus("Confirmations enabled again.");
+        },
+      },
     ],
   },
   {
@@ -260,14 +272,6 @@ const MENUS = [
       { label: "Check for updates", run: openUrl(REPO + "/releases/latest") },
       { label: "User guide", run: openUrl(REPO + "#readme") },
       { label: "Report an issue", run: openUrl(REPO + "/issues/new") },
-      { sep: true },
-      {
-        label: "Reset confirmation dialogs",
-        run: () => {
-          resetConfirmations();
-          setStatus("Confirmations enabled again.");
-        },
-      },
       { sep: true },
       { label: "About Lentera Worship", run: () => openAbout() },
     ],
@@ -370,6 +374,9 @@ export function initMenu() {
     } else if (k === "o") {
       e.preventDefault();
       importSession();
+    } else if (k === ",") {
+      e.preventDefault();
+      openSettings();
     }
   });
 }
