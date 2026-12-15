@@ -42,11 +42,11 @@
     <section class="st-pane" data-st-pane="remote" hidden>
       <div id="remote-panel">
         <div id="remote-qr"></div>
-        <p>Alamat: <b id="remote-url"></b></p>
+        <p>Address: <b id="remote-url"></b></p>
         <p>PIN: <b id="remote-pin"></b></p>
         <p>
-          HP dan komputer harus di Wi-Fi yang sama. Scan QR untuk langsung
-          masuk.
+          Your phone and computer must be on the same Wi-Fi. Scan the QR code to
+          sign in instantly.
         </p>
         <div class="cf-btns">
           <button id="remote-reset" type="button" class="cf-btn">
@@ -58,20 +58,20 @@
       <hr />
       <h3>OSC</h3>
       <label class="row"
-        ><span>Input aktif</span><input id="rc-oscin-on" type="checkbox"
+        ><span>Input enabled</span><input id="rc-oscin-on" type="checkbox"
       /></label>
       <label class="row"
-        ><span>Port input</span
+        ><span>Input port</span
         ><input id="rc-oscin-port" type="number" min="1" max="65535"
       /></label>
       <label class="row"
-        ><span>Output aktif</span><input id="rc-oscout-on" type="checkbox"
+        ><span>Output enabled</span><input id="rc-oscout-on" type="checkbox"
       /></label>
       <label class="row"
-        ><span>IP tujuan</span><input id="rc-oscout-host" type="text"
+        ><span>Destination IP</span><input id="rc-oscout-host" type="text"
       /></label>
       <label class="row"
-        ><span>Port tujuan</span
+        ><span>Destination port</span
         ><input id="rc-oscout-port" type="number" min="1" max="65535"
       /></label>
       <h3>MIDI</h3>
@@ -84,11 +84,11 @@
         ><select id="rc-midi-out"></select
       ></label>
       <label class="row"
-        ><span>Channel output (0-15)</span
+        ><span>Output channel (0-15)</span
         ><input id="rc-midi-ch" type="number" min="0" max="15"
       /></label>
       <label class="row"
-        ><span>Note dasar output</span
+        ><span>Output base note</span
         ><input id="rc-midi-base" type="number" min="0" max="127"
       /></label>
       <label class="row"
@@ -113,25 +113,23 @@
       /></label>
       <div class="cf-btns">
         <button id="rc-refresh" type="button" class="cf-btn">
-          Segarkan perangkat MIDI
+          Refresh MIDI devices
         </button>
-        <button id="rc-save" type="button" class="cf-btn primary">
-          Simpan
-        </button>
+        <button id="rc-save" type="button" class="cf-btn primary">Save</button>
       </div>
       <p id="rc-status"></p>
     </section>
 
     <section class="st-pane" data-st-pane="spout" hidden>
       <label class="row"
-        ><span>Aktifkan Spout</span><input id="sp-on" type="checkbox"
+        ><span>Enable Spout</span><input id="sp-on" type="checkbox"
       /></label>
-      <h3>Layer yang dikirim</h3>
+      <h3>Layers to send</h3>
       <label class="row"
-        ><span>Combined (semua layer)</span>
+        ><span>Combined (all layers)</span>
         <input type="checkbox" data-sp-layer="combined" />
         <select data-sp-res="combined">
-          <option value="0">Penuh</option>
+          <option value="0">Full</option>
           <option value="1080">1080p</option>
           <option value="720">720p</option>
           <option value="540">540p</option>
@@ -142,7 +140,7 @@
         ><span>Background</span>
         <input type="checkbox" data-sp-layer="background" />
         <select data-sp-res="background">
-          <option value="0">Penuh</option>
+          <option value="0">Full</option>
           <option value="1080">1080p</option>
           <option value="720">720p</option>
           <option value="540">540p</option>
@@ -150,10 +148,10 @@
         </select>
       </label>
       <label class="row"
-        ><span>Foreground (tembus pandang)</span>
+        ><span>Foreground (transparent)</span>
         <input type="checkbox" data-sp-layer="foreground" />
         <select data-sp-res="foreground">
-          <option value="0">Penuh</option>
+          <option value="0">Full</option>
           <option value="1080">1080p</option>
           <option value="720">720p</option>
           <option value="540">540p</option>
@@ -161,10 +159,10 @@
         </select>
       </label>
       <label class="row"
-        ><span>Props (tembus pandang)</span>
+        ><span>Props (transparent)</span>
         <input type="checkbox" data-sp-layer="props" />
         <select data-sp-res="props">
-          <option value="0">Penuh</option>
+          <option value="0">Full</option>
           <option value="1080">1080p</option>
           <option value="720">720p</option>
           <option value="540">540p</option>
@@ -172,10 +170,10 @@
         </select>
       </label>
       <label class="row"
-        ><span>Message (tembus pandang)</span>
+        ><span>Message (transparent)</span>
         <input type="checkbox" data-sp-layer="message" />
         <select data-sp-res="message">
-          <option value="0">Penuh</option>
+          <option value="0">Full</option>
           <option value="1080">1080p</option>
           <option value="720">720p</option>
           <option value="540">540p</option>
@@ -183,9 +181,7 @@
         </select>
       </label>
       <div class="cf-btns">
-        <button id="sp-save" type="button" class="cf-btn primary">
-          Simpan
-        </button>
+        <button id="sp-save" type="button" class="cf-btn primary">Save</button>
       </div>
       <p id="sp-status"></p>
     </section>
