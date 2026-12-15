@@ -1,46 +1,119 @@
-#tb-grp-panels {
+#toolbar {
   display: flex;
   align-items: center;
-  gap: 2px;
-  margin-right: 8px;
+  gap: 6px;
+  flex: none;
+  height: 36px;
+  padding: 0 12px;
+  background: #252526;
+  border-top: 1px solid #0d0d0d;
+  border-bottom: 1px solid #0d0d0d;
 }
-#tb-grp-panels .tb {
-  display: grid;
-  place-items: center;
-  width: 26px;
-  height: 22px;
+#toolbar .sp {
+  flex: 1;
+}
+
+.tb-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.tb-group + .tb-group {
+  margin-left: 6px;
+  padding-left: 6px;
+  border-left: 1px solid var(--line, #303030);
+}
+
+.tb {
+  background: #2d2d2d;
+  color: #ddd;
+  border: 1px solid #3a3a3a;
+  border-radius: 2px;
+  padding: 3px 12px;
+  font: inherit;
+  cursor: pointer;
+}
+.tb:hover {
+  background: #3a3a3a;
+}
+.tb.on {
+  background: var(--accent);
+  color: #121212;
+  border-color: var(--accent);
+}
+.tb kbd {
+  color: #888;
+  font: inherit;
+  margin-left: 4px;
+}
+.tb.on kbd {
+  color: #333;
+}
+
+#toolbar .tb {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  width: 30px;
+  height: 26px;
   padding: 0;
-  background: none;
-  border: 0;
-  border-radius: 4px;
-  color: #999;
   font-size: 12px;
+  line-height: 1;
 }
-#tb-grp-panels .tb:hover {
-  background: rgba(255, 255, 255, 0.1);
-  color: #fff;
+#toolbar .tb i {
+  font-size: 14px;
+  line-height: 1;
 }
-#tb-grp-panels .tb[aria-pressed="false"] {
-  opacity: 0.4;
-}
-
-#tb-clear-all[aria-pressed="true"] {
-  background: #c62828;
-  color: #fff;
-}
-
-#tb-props[aria-pressed="true"] {
-  background: #c62828;
-  color: #fff;
-}
-
-#tb-screens {
+#toolbar .tb.tb-text {
   width: auto;
   padding: 0 10px;
-  font-size: 12px;
-  color: #ddd;
+  white-space: nowrap;
 }
+#toolbar .tb.tb-text i {
+  font-size: 12px;
+}
+
+#tb-bible:hover {
+  background: #28507f;
+}
+
+#tb-clear-all[aria-pressed="true"],
+#tb-props[aria-pressed="true"] {
+  background: #c62828;
+  border-color: #c62828;
+  color: #fff;
+}
+
 #tb-screens[aria-pressed="true"] {
   background: #2e7d32;
+  border-color: #2e7d32;
   color: #fff;
+}
+
+#tb-grp-trans {
+  display: flex;
+  align-items: center;
+}
+.tr-f {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #999;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.tr-f + .tr-f {
+  margin-left: 20px;
+}
+#tr-fg,
+#tr-bg {
+  width: 112px;
+}
+#tr-ms-fg,
+#tr-ms-bg {
+  width: 88px;
 }

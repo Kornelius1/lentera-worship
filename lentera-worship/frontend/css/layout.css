@@ -5,8 +5,7 @@
   min-height: 0;
 }
 
-#titlebar,
-#toolbar {
+#titlebar {
   flex: none;
 }
 

@@ -63,3 +63,33 @@
   object-fit: contain;
   -webkit-user-drag: none;
 }
+#tb-drag {
+  flex: 1;
+  height: 100%;
+}
+#tb-grp-panels {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-right: 8px;
+}
+.pt-btn {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 22px;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 4px;
+  color: #999;
+  font-size: 12px;
+  cursor: pointer;
+}
+.pt-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+}
+.pt-btn[aria-pressed="false"] {
+  opacity: 0.4;
+}
