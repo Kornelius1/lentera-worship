@@ -1,8 +1,3 @@
-#tb-props[aria-pressed="true"] {
-  background: #c62828;
-  color: #fff;
-}
-
 #props-dlg {
   --pr-panel: #252526;
   --pr-card: #1a1a1b;
