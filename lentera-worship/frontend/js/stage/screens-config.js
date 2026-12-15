@@ -1,4 +1,6 @@
 import { invoke, confirmDialog } from "../core/tauri.js";
+import { runBtn } from "../core/button-feedback.js";
+import { buildTimerControls } from "./timer-controls.js";
 import {
   nativeScreen,
   nativeScreenOf,
@@ -13,9 +15,6 @@ import {
   stageForget,
   findConnected,
   stageSetLayout,
-  stageTimerStart,
-  stageTimerToggle,
-  stageTimerClear,
 } from "./stage-bridge.js";
 
 import { PRESETS, defaultLayout } from "./stage-layouts.js";
@@ -150,6 +149,14 @@ function h(tag, attrs = {}, ...kids) {
   return el;
 }
 
+const field = (label, control, cls = "") =>
+  h(
+    "label",
+    { class: `st-field ${cls}`.trim() },
+    h("span", {}, label),
+    control,
+  );
+
 const shownMap = {};
 
 const isShownScreen = (s) =>
@@ -189,6 +196,8 @@ export function mountScreensQuick(btn) {
       : "Not connected";
   };
 
+  const timerEl = buildTimerControls("qs-btn");
+
   function draw() {
     const rows = cfg.screens.map((s) => {
       const on = isShownScreen(s);
@@ -215,6 +224,7 @@ export function mountScreensQuick(btn) {
     });
     pop.replaceChildren(
       ...rows,
+      timerEl,
       h(
         "div",
         { class: "qs-foot" },
@@ -276,19 +286,11 @@ export function mountScreensQuick(btn) {
   });
 }
 
-const CSS = `
-.scr-row button[aria-pressed="true"]{background:#c62828;color:#fff}
-`;
-
 export async function mountScreensPanel(root) {
   if (!cfg) await loadScreensConfig();
-  if (!document.getElementById("scr-style")) {
-    document.head.append(h("style", { id: "scr-style" }, CSS));
-  }
 
   let list = [];
   let operator = null;
-  let timerMin = 5;
 
   const isOperator = (m) =>
     !!operator &&
@@ -428,40 +430,40 @@ export async function mountScreensPanel(root) {
     await change(s);
   }
 
-  function row(s) {
+  function head(s) {
     const aud = s.id === "audience";
     const on = isShown(s);
-    const kids = [
-      h("input", {
-        type: "text",
-        value: s.name,
-        onchange: (e) => {
-          s.name = e.target.value.trim() || s.name;
-          saveScreensConfig();
-          render();
-        },
-      }),
-      aud
-        ? h("span", { class: "scr-badge" }, "Audience")
-        : h(
-            "select",
-            { onchange: (e) => setType(s, e.target.value) },
-            h(
-              "option",
-              { value: "output", selected: s.type === "output" },
-              "Congregation screen",
-            ),
-            h(
-              "option",
-              { value: "stage", selected: s.type === "stage" },
-              "Stage",
-            ),
+    const nameInput = h("input", {
+      type: "text",
+      value: s.name,
+      onchange: (e) => {
+        s.name = e.target.value.trim() || s.name;
+        saveScreensConfig();
+        render();
+      },
+    });
+    const typeCtl = aud
+      ? h("span", { class: "scr-badge" }, "Audience")
+      : h(
+          "select",
+          { onchange: (e) => setType(s, e.target.value) },
+          h(
+            "option",
+            { value: "output", selected: s.type === "output" },
+            "Congregation screen",
           ),
-      h(
-        "select",
-        { onchange: (e) => onMonitor(s, e.target.value) },
-        monitorOptions(s),
-      ),
+          h(
+            "option",
+            { value: "stage", selected: s.type === "stage" },
+            "Stage",
+          ),
+        );
+    const monitorSel = h(
+      "select",
+      { onchange: (e) => onMonitor(s, e.target.value) },
+      monitorOptions(s),
+    );
+    const buttons = [
       h(
         "button",
         {
@@ -473,7 +475,7 @@ export async function mountScreensPanel(root) {
       ),
     ];
     if (!aud) {
-      kids.push(
+      buttons.push(
         h(
           "button",
           { type: "button", title: "Delete screen", onclick: () => remove(s) },
@@ -481,41 +483,58 @@ export async function mountScreensPanel(root) {
         ),
       );
     }
-    return h("div", { class: "scr-row" }, kids);
+    return h(
+      "div",
+      { class: "scr-head" },
+      field("Name", nameInput, "grow"),
+      field("Type", typeCtl, "scr-type"),
+      field("Display", monitorSel, "grow wide"),
+      h("div", { class: "scr-btns" }, buttons),
+    );
   }
 
   function card(s) {
-    const parts = [row(s)];
+    const parts = [head(s)];
     if (s.type === "stage") parts.push(stageOptions(s));
     return h("div", { class: "scr-card" }, parts);
   }
 
+  const listEl = h("div", { class: "scr-list" });
+
   function render() {
-    root.replaceChildren(
-      h(
-        "div",
-        { class: "scr-actions" },
-        h(
-          "button",
-          { type: "button", onclick: () => nativeIdentify() },
-          "Identify",
-        ),
-        h(
-          "button",
-          { type: "button", onclick: () => refresh() },
-          "Refresh monitors",
-        ),
-        h("button", { type: "button", onclick: add }, "Add screen"),
-      ),
-      h("div", { class: "scr-list" }, cfg.screens.map(card)),
-      timerControls(),
-      h(
-        "div",
-        { class: "scr-hint" },
-        "The operator monitor and monitors used by other screens cannot be selected.",
-      ),
-    );
+    listEl.replaceChildren(...cfg.screens.map(card));
   }
+
+  // function render() {
+  //   root.replaceChildren(
+  //     h(
+  //       "div",
+  //       { class: "scr-actions" },
+  //       h(
+  //         "button",
+  //         { type: "button", onclick: () => nativeIdentify() },
+  //         "Identify",
+  //       ),
+  //       h(
+  //         "button",
+  //         { type: "button", onclick: () => refresh() },
+  //         "Refresh monitors",
+  //       ),
+  //       h(
+  //         "button",
+  //         { type: "button", class: "scr-add", onclick: add },
+  //         "Add screen",
+  //       ),
+  //     ),
+  //     h("div", { class: "scr-list" }, cfg.screens.map(card)),
+  //     timerControls(),
+  //     h(
+  //       "div",
+  //       { class: "scr-hint" },
+  //       "The operator monitor and monitors used by other screens cannot be selected.",
+  //     ),
+  //   );
+  // }
 
   async function refresh() {
     list = await nativeMonitors();
@@ -529,6 +548,38 @@ export async function mountScreensPanel(root) {
   });
 
   render();
+
+  root.replaceChildren(
+    h(
+      "div",
+      { class: "scr-actions" },
+      h(
+        "button",
+        { type: "button", onclick: () => nativeIdentify() },
+        "Identify",
+      ),
+      h(
+        "button",
+        {
+          type: "button",
+          onclick: (e) => runBtn(e.currentTarget, refresh, "Updated"),
+        },
+        "Refresh monitors",
+      ),
+      h(
+        "button",
+        { type: "button", class: "primary scr-add", onclick: add },
+        "Add screen",
+      ),
+    ),
+    listEl,
+    h(
+      "div",
+      { class: "scr-hint" },
+      "The operator monitor and monitors used by other screens cannot be selected.",
+    ),
+  );
+  render();
   await refresh();
 
   function stageOptions(s) {
@@ -541,71 +592,44 @@ export async function mountScreensPanel(root) {
     const check = (key, text) =>
       h(
         "label",
-        {},
+        { class: "st-check" },
         h("input", {
           type: "checkbox",
           checked: s.layout[key] !== false,
           onchange: (e) => set({ [key]: e.target.checked }),
         }),
-        " " + text,
+        h("span", {}, text),
       );
+    const presetSel = h(
+      "select",
+      { onchange: (e) => set({ preset: e.target.value }) },
+      Object.entries(PRESETS).map(([k, p]) =>
+        h("option", { value: k, selected: s.layout.preset === k }, p.name),
+      ),
+    );
+    const scaleSel = h(
+      "select",
+      { onchange: (e) => set({ scale: Number(e.target.value) }) },
+      [0.8, 1, 1.3, 1.6].map((v) =>
+        h(
+          "option",
+          { value: v, selected: s.layout.scale === v },
+          `${Math.round(v * 100)}%`,
+        ),
+      ),
+    );
     return h(
       "div",
       { class: "scr-stage" },
+      field("Layout", presetSel),
+      field("Font size", scaleSel),
       h(
-        "select",
-        { onchange: (e) => set({ preset: e.target.value }) },
-        Object.entries(PRESETS).map(([k, p]) =>
-          h("option", { value: k, selected: s.layout.preset === k }, p.name),
-        ),
-      ),
-      h(
-        "select",
-        { onchange: (e) => set({ scale: Number(e.target.value) }) },
-        [0.8, 1, 1.3, 1.6].map((v) =>
-          h(
-            "option",
-            { value: v, selected: s.layout.scale === v },
-            `Font ${Math.round(v * 100)}%`,
-          ),
-        ),
-      ),
-      check("clock", "Clock"),
-      check("elapsed", "Timer"),
-      check("countdown", "Countdown"),
-      check("message", "Message"),
-    );
-  }
-
-  function timerControls() {
-    return h(
-      "div",
-      { class: "scr-actions" },
-      h("input", {
-        type: "number",
-        min: "1",
-        max: "600",
-        value: String(timerMin),
-        style: "width:70px",
-        onchange: (e) => {
-          timerMin = Math.max(1, Number(e.target.value) || 1);
-        },
-      }),
-      h("span", {}, "minutes"),
-      h(
-        "button",
-        { type: "button", onclick: () => stageTimerStart(timerMin * 60) },
-        "Start countdown",
-      ),
-      h(
-        "button",
-        { type: "button", onclick: () => stageTimerToggle() },
-        "Pause / Resume",
-      ),
-      h(
-        "button",
-        { type: "button", onclick: () => stageTimerClear() },
-        "Clear timer",
+        "div",
+        { class: "scr-checks" },
+        check("clock", "Clock"),
+        check("elapsed", "Timer"),
+        check("countdown", "Countdown"),
+        check("message", "Message"),
       ),
     );
   }

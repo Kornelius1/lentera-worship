@@ -4,179 +4,123 @@ import { loadDialog } from "../ui/partials.js";
 import { mountScreensPanel } from "../stage/screens-config.js";
 import { confirmDialog } from "../core/tauri.js";
 import { getSpoutConfig, nativeSpout } from "../stage/native-bridge.js";
+import { runBtn } from "../core/button-feedback.js";
+import { buildTimerControls } from "../stage/timer-controls.js";
 
 const invoke = (cmd, args) => window.__TAURI__.core.invoke(cmd, args);
+const $ = (id) => document.getElementById(id);
 
 const dlg = await loadDialog(
   "settings-dlg",
   "partials/dialogs/settings-dlg.html",
 );
-const preset = document.getElementById("out-preset");
-const custom = document.getElementById("out-custom");
-const ow = document.getElementById("out-w");
-const oh = document.getElementById("out-h");
-const save = document.getElementById("out-save");
 
-function show() {
+const MIN_W = 320;
+const MIN_H = 240;
+
+const preset = $("out-preset");
+const customRow = $("out-custom");
+const outW = $("out-w");
+const outH = $("out-h");
+
+function showOutput() {
   const o = loadOutput();
-  const v = `${o.w}x${o.h}`;
-  const known = [...preset.options].some((x) => x.value === v);
-  preset.value = known ? v : "custom";
-  custom.hidden = known;
-  ow.value = o.w;
-  oh.value = o.h;
+  const value = `${o.w}x${o.h}`;
+  const known = [...preset.options].some((opt) => opt.value === value);
+  preset.value = known ? value : "custom";
+  customRow.hidden = known;
+  outW.value = o.w;
+  outH.value = o.h;
 }
 
 preset.addEventListener("change", () => {
-  custom.hidden = preset.value !== "custom";
-  if (preset.value !== "custom") {
+  const isCustom = preset.value === "custom";
+  customRow.hidden = !isCustom;
+  if (!isCustom) {
     const [w, h] = preset.value.split("x").map(Number);
-    ow.value = w;
-    oh.value = h;
+    outW.value = w;
+    outH.value = h;
   }
 });
 
-save.addEventListener("click", async () => {
-  const w = parseInt(ow.value),
-    h = parseInt(oh.value);
-  if (!(w >= 320 && h >= 240)) {
-    custom.hidden = false;
-    ow.focus();
-    return;
-  }
-  await saveOutput({ w, h });
-  dlg.close();
-});
-
-const applyCustom = () => {
-  const w = parseInt(ow.value),
-    h = parseInt(oh.value);
-  if (w >= 320 && h >= 240) saveOutput({ w, h });
-};
-ow.addEventListener("change", applyCustom);
-oh.addEventListener("change", applyCustom);
-
-async function initNdi() {
-  let status;
-  try {
-    status = await invoke("ndi_status");
-  } catch {
-    return;
-  }
-  if (!status || !status.enabled) return;
-
-  document.getElementById("st-tab-ndi").hidden = false;
-  document.getElementById("ndi-pane").append(buildIpcBench());
-}
-
-initNdi();
-
-export function openSettings() {
-  show();
-  dlg.showModal();
-}
-
-export function initSettingsTabs() {
-  const tabs = dlg.querySelectorAll("[data-st-tab]");
-  const panes = dlg.querySelectorAll("[data-st-pane]");
-
-  function select(name) {
-    tabs.forEach((t) => t.classList.toggle("on", t.dataset.stTab === name));
-    panes.forEach((p) => {
-      p.hidden = p.dataset.stPane !== name;
-    });
-    if (name === "screens") mountScreens();
-    if (name === "remote") mountRemote();
-    if (name === "spout") mountSpout();
-  }
-
-  tabs.forEach((t) =>
-    t.addEventListener("click", () => select(t.dataset.stTab)),
-  );
-  dlg.querySelector("#st-close")?.addEventListener("click", () => dlg.close());
-  dlg.addEventListener("click", (e) => {
-    if (e.target === dlg) dlg.close();
-  });
-
-  window.addEventListener("lw-settings-tab", (e) => select(e.detail));
-  window.addEventListener("lw-open-screens", () => {
-    openSettings();
-    select("screens");
-  });
-}
-
-let screensMounted = false;
-function mountScreens() {
-  if (screensMounted) return;
-  screensMounted = true;
-  mountScreensPanel(document.getElementById("screens-panel"));
-}
-
-let spoutMounted = false;
-function mountSpout() {
-  if (spoutMounted) return;
-  spoutMounted = true;
-  const cfg = getSpoutConfig();
-  const on = document.getElementById("sp-on");
-  const fps = document.getElementById("sp-fps");
-  const status = document.getElementById("sp-status");
-  const boxes = [...dlg.querySelectorAll("[data-sp-layer]")];
-  on.checked = cfg.on;
-  fps.value = String(cfg.fps);
-  boxes.forEach((b) => {
-    const id = b.dataset.spLayer;
-    const spec = cfg.layers.find((l) => l.split(":")[0] === id);
-    b.checked = !!spec;
-    const res = dlg.querySelector(`[data-sp-res="${id}"]`);
-    res.value = spec && spec.includes(":") ? spec.split(":")[1] : "0";
-  });
-  document.getElementById("sp-save").addEventListener("click", async () => {
-    const layers = boxes
-      .filter((b) => b.checked)
-      .map((b) => {
-        const id = b.dataset.spLayer;
-        const h = dlg.querySelector(`[data-sp-res="${id}"]`).value;
-        return h === "0" ? id : `${id}:${h}`;
-      });
-    if (on.checked && layers.length === 0) {
-      status.textContent = "Pilih minimal satu layer.";
-      return;
-    }
-    await nativeSpout({ on: on.checked, layers, fps: Number(fps.value) });
-    status.textContent = on.checked ? "Spout aktif." : "Spout dimatikan.";
-  });
-}
-
-function showRemote(info) {
-  document.getElementById("remote-qr").innerHTML = info.qr;
-  document.getElementById("remote-url").textContent = info.address;
-  document.getElementById("remote-pin").textContent = info.pin;
-}
-
-let remoteMounted = false;
-async function mountRemote() {
-  if (remoteMounted) return;
-  remoteMounted = true;
-  mountRemoteSettings();
-  document
-    .getElementById("remote-reset")
-    .addEventListener("click", async () => {
-      const ok = await confirmDialog(
-        "Reset PIN? Semua remote yang sedang tersambung akan terputus.",
-      );
-      if (!ok) return;
-      try {
-        showRemote(await invoke("remote_web_reset"));
-      } catch (err) {
-        document.getElementById("remote-url").textContent = String(err);
+$("out-save").addEventListener("click", (e) =>
+  runBtn(
+    e.currentTarget,
+    async () => {
+      const w = parseInt(outW.value, 10);
+      const h = parseInt(outH.value, 10);
+      if (!(w >= MIN_W && h >= MIN_H)) {
+        customRow.hidden = false;
+        outW.focus();
+        throw new Error(`Minimum ${MIN_W}×${MIN_H}`);
       }
-    });
-  try {
-    showRemote(await invoke("remote_web_info"));
-  } catch (err) {
-    document.getElementById("remote-url").textContent = String(err);
+      await saveOutput({ w, h });
+    },
+    "Saved",
+  ),
+);
+
+const SPOUT_LAYERS = [
+  "combined",
+  "background",
+  "foreground",
+  "props",
+  "message",
+];
+const SPOUT_RES = [
+  ["0", "Full"],
+  ["1080", "1080p"],
+  ["720", "720p"],
+  ["540", "540p"],
+  ["360", "360p"],
+];
+
+const spoutOn = $("sp-on");
+const spoutFps = $("sp-fps");
+const spoutStatus = $("sp-status");
+
+for (const sel of dlg.querySelectorAll("[data-sp-res]")) {
+  sel.replaceChildren(...SPOUT_RES.map(([v, t]) => new Option(t, v)));
+}
+
+const layerBox = (id) => dlg.querySelector(`[data-sp-layer="${id}"]`);
+const layerRes = (id) => dlg.querySelector(`[data-sp-res="${id}"]`);
+
+function fillSpoutForm(cfg) {
+  spoutOn.checked = cfg.on;
+  spoutFps.value = String(cfg.fps);
+  for (const id of SPOUT_LAYERS) {
+    const spec = cfg.layers.find((l) => l.split(":")[0] === id);
+    layerBox(id).checked = !!spec;
+    layerRes(id).value = spec?.split(":")[1] ?? "0";
   }
 }
+
+function readSpoutLayers() {
+  return SPOUT_LAYERS.filter((id) => layerBox(id).checked).map((id) => {
+    const h = layerRes(id).value;
+    return h === "0" ? id : `${id}:${h}`;
+  });
+}
+
+$("sp-save").addEventListener("click", (e) =>
+  runBtn(
+    e.currentTarget,
+    async () => {
+      const on = spoutOn.checked;
+      const layers = readSpoutLayers();
+      if (on && layers.length === 0) {
+        throw new Error("Select at least one layer.");
+      }
+      await nativeSpout({ on, layers, fps: Number(spoutFps.value) });
+      spoutStatus.textContent = on ? "Spout enabled." : "Spout disabled.";
+    },
+    "Saved",
+    (err) => {
+      spoutStatus.textContent = String(err?.message ?? err);
+    },
+  ),
+);
 
 const RC_FIELDS = [
   ["rc-oscin-on", "osc_in_enabled", "bool"],
@@ -184,8 +128,6 @@ const RC_FIELDS = [
   ["rc-oscout-on", "osc_out_enabled", "bool"],
   ["rc-oscout-host", "osc_out_host", "str"],
   ["rc-oscout-port", "osc_out_port", "num"],
-  ["rc-midi-in", "midi_in_port", "str"],
-  ["rc-midi-out", "midi_out_port", "str"],
   ["rc-midi-ch", "midi_channel", "num"],
   ["rc-midi-base", "midi_out_base", "num"],
   ["rc-n-next", "note_next", "num"],
@@ -195,12 +137,14 @@ const RC_FIELDS = [
   ["rc-n-clearall", "note_clearall", "num"],
 ];
 
+const remoteStatus = $("rc-status");
+
 function fillPorts(id, names, current) {
-  const sel = document.getElementById(id);
+  const sel = $(id);
   const list =
     current && !names.includes(current) ? [...names, current] : names;
   sel.replaceChildren(
-    new Option("(tidak dipakai)", ""),
+    new Option("(none)", ""),
     ...list.map((n) => new Option(n, n)),
   );
   sel.value = current || "";
@@ -212,17 +156,19 @@ async function loadRemoteConfig() {
   fillPorts("rc-midi-in", ports.inputs, cfg.midi_in_port);
   fillPorts("rc-midi-out", ports.outputs, cfg.midi_out_port);
   for (const [id, key, type] of RC_FIELDS) {
-    const el = document.getElementById(id);
-    if (id === "rc-midi-in" || id === "rc-midi-out") continue;
+    const el = $(id);
     if (type === "bool") el.checked = !!cfg[key];
     else el.value = cfg[key];
   }
 }
 
 function readRemoteConfig() {
-  const cfg = {};
+  const cfg = {
+    midi_in_port: $("rc-midi-in").value,
+    midi_out_port: $("rc-midi-out").value,
+  };
   for (const [id, key, type] of RC_FIELDS) {
-    const el = document.getElementById(id);
+    const el = $(id);
     if (type === "bool") cfg[key] = el.checked;
     else if (type === "num") cfg[key] = Number(el.value) || 0;
     else cfg[key] = el.value.trim();
@@ -230,22 +176,122 @@ function readRemoteConfig() {
   return cfg;
 }
 
-function mountRemoteSettings() {
-  const status = document.getElementById("rc-status");
-  document.getElementById("rc-refresh").addEventListener("click", () => {
-    loadRemoteConfig().catch((e) => (status.textContent = String(e)));
-  });
-  document.getElementById("rc-save").addEventListener("click", async () => {
-    try {
+function showRemoteInfo(info) {
+  $("remote-qr").innerHTML = info.qr;
+  $("remote-url").textContent = info.address;
+  $("remote-pin").textContent = info.pin;
+}
+
+async function refreshRemote() {
+  try {
+    showRemoteInfo(await invoke("remote_web_info"));
+  } catch (err) {
+    $("remote-url").textContent = String(err);
+  }
+  loadRemoteConfig().catch((e) => (remoteStatus.textContent = String(e)));
+}
+
+$("rc-refresh").addEventListener("click", (e) =>
+  runBtn(e.currentTarget, loadRemoteConfig, "Updated", (err) => {
+    remoteStatus.textContent = String(err?.message ?? err);
+  }),
+);
+
+$("rc-save").addEventListener("click", (e) =>
+  runBtn(
+    e.currentTarget,
+    async () => {
       const errors = await invoke("remote_config_set", {
         config: readRemoteConfig(),
       });
-      status.textContent = errors.length
-        ? errors.join(" | ")
-        : "Tersimpan dan diterapkan.";
-    } catch (e) {
-      status.textContent = String(e);
-    }
+      if (errors.length) throw new Error(errors.join(" | "));
+      remoteStatus.textContent = "Saved and applied.";
+    },
+    "Saved",
+    (err) => {
+      remoteStatus.textContent = String(err?.message ?? err);
+    },
+  ),
+);
+
+$("remote-reset").addEventListener("click", async (e) => {
+  const btn = e.currentTarget;
+  const ok = await confirmDialog(
+    "Reset PIN? All connected remotes will be disconnected.",
+  );
+  if (!ok) return;
+  runBtn(
+    btn,
+    async () => showRemoteInfo(await invoke("remote_web_reset")),
+    "PIN reset",
+    (err) => {
+      $("remote-url").textContent = String(err?.message ?? err);
+    },
+  );
+});
+
+const tabs = [...dlg.querySelectorAll("[data-st-tab]")];
+const panes = [...dlg.querySelectorAll("[data-st-pane]")];
+
+let screensMounted = false;
+function mountScreens() {
+  if (screensMounted) return;
+  screensMounted = true;
+  mountScreensPanel($("screens-panel"));
+  $("timer-panel").append(buildTimerControls("cf-btn"));
+}
+
+function selectTab(name) {
+  tabs.forEach((t) => {
+    const active = t.dataset.stTab === name;
+    t.classList.toggle("on", active);
+    t.setAttribute("aria-selected", String(active));
+    t.tabIndex = active ? 0 : -1;
   });
-  loadRemoteConfig().catch((e) => (status.textContent = String(e)));
+  panes.forEach((p) => {
+    p.hidden = p.dataset.stPane !== name;
+  });
+  if (name === "screens") mountScreens();
+  if (name === "remote") refreshRemote();
+  if (name === "spout") fillSpoutForm(getSpoutConfig());
+}
+async function initDevTools() {
+  let dev = false;
+  try {
+    dev = await invoke("is_dev");
+  } catch {
+    return;
+  }
+  if (!dev) return;
+  let status;
+  try {
+    status = await invoke("ndi_status");
+  } catch {
+    return;
+  }
+  if (!status?.enabled) return;
+  $("tab-ndi").hidden = false;
+  $("ndi-pane").append(buildIpcBench());
+}
+
+initDevTools();
+
+export function openSettings() {
+  showOutput();
+  dlg.showModal();
+}
+
+export function initSettingsTabs() {
+  tabs.forEach((t) =>
+    t.addEventListener("click", () => selectTab(t.dataset.stTab)),
+  );
+  $("st-close").addEventListener("click", () => dlg.close());
+  dlg.addEventListener("click", (e) => {
+    if (e.target === dlg) dlg.close();
+  });
+  window.addEventListener("lw-settings-tab", (e) => selectTab(e.detail));
+  window.addEventListener("lw-open-screens", () => {
+    openSettings();
+    selectTab("screens");
+  });
 }

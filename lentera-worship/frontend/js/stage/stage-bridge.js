@@ -8,28 +8,47 @@ const wanted = new Map();
 let last = null;
 let timer = null;
 
-export function stageTimerStart(sec) {
-  timer = { running: true, endAt: Date.now() + sec * 1000, left: sec * 1000 };
+const timerSubs = new Set();
+
+function setTimer(t) {
+  timer = t;
+  timerSubs.forEach((fn) => fn(timer));
   return emitEvent("stage-timer", timer);
+}
+
+export const getStageTimer = () => timer;
+
+export function onStageTimer(fn) {
+  timerSubs.add(fn);
+  return () => timerSubs.delete(fn);
+}
+
+export function stageTimerStart(sec) {
+  return setTimer({
+    running: true,
+    endAt: Date.now() + sec * 1000,
+    left: sec * 1000,
+  });
 }
 
 export function stageTimerToggle() {
   if (!timer) return Promise.resolve();
   if (timer.running) {
-    timer = { running: false, endAt: 0, left: timer.endAt - Date.now() };
-  } else {
-    timer = {
-      running: true,
-      endAt: Date.now() + timer.left,
-      left: timer.left,
-    };
+    return setTimer({
+      running: false,
+      endAt: 0,
+      left: Math.max(0, timer.endAt - Date.now()),
+    });
   }
-  return emitEvent("stage-timer", timer);
+  return setTimer({
+    running: true,
+    endAt: Date.now() + timer.left,
+    left: timer.left,
+  });
 }
 
 export function stageTimerClear() {
-  timer = null;
-  return emitEvent("stage-timer", null);
+  return setTimer(null);
 }
 
 export function stageSetLayout(s) {

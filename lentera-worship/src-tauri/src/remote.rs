@@ -197,7 +197,7 @@ fn apply(app: &AppHandle) -> Vec<String> {
     if !cfg.midi_in_port.is_empty() {
         match start_midi_in(app.clone(), &cfg) {
             Some(c) => *state.midi_in.lock().unwrap() = Some(c),
-            None => errors.push(format!("MIDI input tidak ditemukan: {}", cfg.midi_in_port)),
+            None => errors.push(format!("MIDI input not found: {}", cfg.midi_in_port)),
         }
     }
 
@@ -205,12 +205,12 @@ fn apply(app: &AppHandle) -> Vec<String> {
     if !cfg.midi_out_port.is_empty() {
         match start_midi_out(&cfg.midi_out_port) {
             Some(c) => *state.midi_out.lock().unwrap() = Some(c),
-            None => errors.push(format!("MIDI output tidak ditemukan: {}", cfg.midi_out_port)),
+            None => errors.push(format!("MIDI output not found: {}", cfg.midi_out_port)),
         }
     }
 
     if !cfg.midi_in_port.is_empty() && cfg.midi_in_port == cfg.midi_out_port {
-        errors.push("Input dan output MIDI memakai port yang sama, bisa terjadi loop.".into());
+        errors.push("Input and output MIDI use the same port".into());
     }
     errors
 }
@@ -224,9 +224,7 @@ pub fn start(app: &AppHandle) {
         config: Mutex::new(cfg),
         ..Default::default()
     });
-    for e in apply(app) {
-        eprintln!("Remote: {e}");
-    }
+    let _ = apply(app);
 }
 
 #[tauri::command]
