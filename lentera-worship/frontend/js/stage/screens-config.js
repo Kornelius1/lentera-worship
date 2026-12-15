@@ -181,12 +181,12 @@ export function mountScreensQuick(btn) {
   let list = [];
 
   const place = (s) => {
-    if (s.mode === "window") return "Jendela uji";
-    if (s.mode === "auto") return "Otomatis";
+    if (s.mode === "window") return "Test window";
+    if (s.mode === "auto") return "Automatic";
     const m = s.monitor ? findConnected(s.monitor, list) : null;
     return m
       ? `${m.index + 1}: ${m.name || "Monitor"} ${m.w}×${m.h}`
-      : "Tidak terhubung";
+      : "Not connected";
   };
 
   function draw() {
@@ -209,7 +209,7 @@ export function mountScreensQuick(btn) {
             class: "qs-btn" + (on ? " on" : ""),
             onclick: () => toggleScreen(s),
           },
-          on ? "Sembunyikan" : "Tampilkan",
+          on ? "Hide" : "Show",
         ),
       );
     });
@@ -233,7 +233,7 @@ export function mountScreensQuick(btn) {
               window.dispatchEvent(new CustomEvent("lw-open-screens"));
             },
           },
-          "Pengaturan…",
+          "Settings…",
         ),
       ),
     );
@@ -336,7 +336,7 @@ export async function mountScreensPanel(root) {
         h(
           "option",
           { value: "a", selected: s.mode === "auto" },
-          "Otomatis (monitor non-primary)",
+          "Automatic (non-primary monitor)",
         ),
       );
     }
@@ -344,7 +344,7 @@ export async function mountScreensPanel(root) {
       h(
         "option",
         { value: "w", selected: s.mode === "window" },
-        "Jendela uji (tidak fullscreen)",
+        "Test window (not fullscreen)",
       ),
     );
     if (s.mode === "monitor" && s.monitor && !cur) {
@@ -352,7 +352,7 @@ export async function mountScreensPanel(root) {
         h(
           "option",
           { value: "x", selected: true, disabled: true },
-          `${s.monitor.name || "Monitor"} (tidak terhubung)`,
+          `${s.monitor.name || "Monitor"} (not connected)`,
         ),
       );
     }
@@ -360,7 +360,7 @@ export async function mountScreensPanel(root) {
       const op = isOperator(m);
       const by = used.get(m.index);
       const mine = !!cur && cur.index === m.index;
-      const tag = op ? " (Operator)" : by ? ` (dipakai ${by})` : "";
+      const tag = op ? " (Operator)" : by ? ` (used by ${by})` : "";
       opts.push(
         h(
           "option",
@@ -385,7 +385,7 @@ export async function mountScreensPanel(root) {
   }
 
   async function remove(s) {
-    const ok = await confirmDialog(`Hapus screen "${s.name}"?`);
+    const ok = await confirmDialog(`Delete screen "${s.name}"?`);
     if (!ok) return;
     if (s.type === "output") {
       await nativeShowOf(s.id, false);
@@ -449,7 +449,7 @@ export async function mountScreensPanel(root) {
             h(
               "option",
               { value: "output", selected: s.type === "output" },
-              "Layar jemaat",
+              "Congregation screen",
             ),
             h(
               "option",
@@ -469,15 +469,15 @@ export async function mountScreensPanel(root) {
           "aria-pressed": String(on),
           onclick: () => toggle(s),
         },
-        on ? "Sembunyikan" : "Tampilkan",
+        on ? "Hide" : "Show",
       ),
     ];
     if (!aud) {
       kids.push(
         h(
           "button",
-          { type: "button", title: "Hapus screen", onclick: () => remove(s) },
-          "Hapus",
+          { type: "button", title: "Delete screen", onclick: () => remove(s) },
+          "Delete",
         ),
       );
     }
@@ -503,16 +503,16 @@ export async function mountScreensPanel(root) {
         h(
           "button",
           { type: "button", onclick: () => refresh() },
-          "Segarkan monitor",
+          "Refresh monitors",
         ),
-        h("button", { type: "button", onclick: add }, "Tambah screen"),
+        h("button", { type: "button", onclick: add }, "Add screen"),
       ),
       h("div", { class: "scr-list" }, cfg.screens.map(card)),
       timerControls(),
       h(
         "div",
         { class: "scr-hint" },
-        "Monitor operator dan monitor yang dipakai screen lain tidak bisa dipilih.",
+        "The operator monitor and monitors used by other screens cannot be selected.",
       ),
     );
   }
@@ -566,14 +566,14 @@ export async function mountScreensPanel(root) {
           h(
             "option",
             { value: v, selected: s.layout.scale === v },
-            `Huruf ${Math.round(v * 100)}%`,
+            `Font ${Math.round(v * 100)}%`,
           ),
         ),
       ),
-      check("clock", "Jam"),
+      check("clock", "Clock"),
       check("elapsed", "Timer"),
       check("countdown", "Countdown"),
-      check("message", "Pesan"),
+      check("message", "Message"),
     );
   }
 
@@ -591,21 +591,21 @@ export async function mountScreensPanel(root) {
           timerMin = Math.max(1, Number(e.target.value) || 1);
         },
       }),
-      h("span", {}, "menit"),
+      h("span", {}, "minutes"),
       h(
         "button",
         { type: "button", onclick: () => stageTimerStart(timerMin * 60) },
-        "Mulai countdown",
+        "Start countdown",
       ),
       h(
         "button",
         { type: "button", onclick: () => stageTimerToggle() },
-        "Jeda / Lanjut",
+        "Pause / Resume",
       ),
       h(
         "button",
         { type: "button", onclick: () => stageTimerClear() },
-        "Hapus timer",
+        "Clear timer",
       ),
     );
   }
