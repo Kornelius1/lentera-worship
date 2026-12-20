@@ -28,6 +28,7 @@ let monitors = [];
 const waiters = [];
 
 const SPOUT_KEY = "lw-spout";
+const NDI_OUT_KEY = "lw-ndi-out";
 
 function loadSpout() {
   try {
@@ -43,6 +44,21 @@ function loadSpout() {
   return { on: false, layers: ["combined"], fps: 30 };
 }
 
+function loadNdiOut() {
+  try {
+    const s = JSON.parse(localStorage.getItem(NDI_OUT_KEY));
+    if (s) {
+      return {
+        on: !!s.on,
+        name: String(s.name || "Lentera Worship"),
+        layers: Array.isArray(s.layers) ? s.layers : [],
+        fps: Math.min(60, Math.max(1, Number(s.fps) || 30)),
+      };
+    }
+  } catch {}
+  return { on: false, name: "Lentera Worship", layers: ["combined"], fps: 30 };
+}
+
 const state = {
   shown: false,
   transition: null,
@@ -55,6 +71,7 @@ const state = {
   extra: {},
   props: {},
   spout: loadSpout(),
+  ndiOut: loadNdiOut(),
 };
 
 const own = {};
@@ -78,6 +95,15 @@ const spoutLine = () =>
     on: state.spout.on && state.spout.layers.length > 0,
     layers: state.spout.layers,
     fps: state.spout.fps,
+  });
+
+const ndiOutLine = () =>
+  out({
+    cmd: "ndi_out",
+    on: state.ndiOut.on && state.ndiOut.layers.length > 0,
+    name: state.ndiOut.name,
+    layers: state.ndiOut.layers,
+    fps: state.ndiOut.fps,
   });
 
 function snapshot() {
@@ -199,6 +225,24 @@ export function nativeSpout(cfg) {
   return enqueue([spoutLine()]);
 }
 
+export const getNdiOutConfig = () => ({
+  ...state.ndiOut,
+  layers: [...state.ndiOut.layers],
+});
+
+export function nativeNdiOut(cfg) {
+  state.ndiOut = {
+    on: !!cfg.on,
+    name: String(cfg.name || "Lentera Worship"),
+    layers: [...cfg.layers],
+    fps: Number(cfg.fps) || 30,
+  };
+  try {
+    localStorage.setItem(NDI_OUT_KEY, JSON.stringify(state.ndiOut));
+  } catch {}
+  return enqueue([ndiOutLine()]);
+}
+
 export async function initNativeBridge() {
   const { event } = tauri();
   state.output = loadOutput();
@@ -253,6 +297,7 @@ export async function initNativeBridge() {
     }
   });
   if (state.spout.on) enqueue([spoutLine()]);
+  if (state.ndiOut.on) enqueue([ndiOutLine()]);
   window.__lw = {
     nativeScreenOf,
     nativeShowOf,

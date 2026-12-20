@@ -54,9 +54,20 @@
         aria-controls="pane-ndi"
         tabindex="-1"
         data-st-tab="ndi"
-        hidden
       >
         NDI
+      </button>
+      <button
+        type="button"
+        role="tab"
+        id="tab-dev"
+        aria-selected="false"
+        aria-controls="pane-dev"
+        tabindex="-1"
+        data-st-tab="dev"
+        hidden
+      >
+        Dev
       </button>
     </div>
   </header>
@@ -299,7 +310,80 @@
       data-st-pane="ndi"
       hidden
     >
-      <div id="ndi-pane"></div>
+      <label class="row">
+        <span>Enable NDI output</span>
+        <input id="nd-on" type="checkbox" />
+      </label>
+      <label class="row">
+        <span>Source name</span>
+        <input id="nd-name" type="text" />
+      </label>
+      <label class="row">
+        <span>Frame rate (FPS)</span>
+        <input id="nd-fps" type="number" min="1" max="60" step="1" />
+      </label>
+
+      <h3>Layers to send</h3>
+      <div class="row">
+        <label class="st-check">
+          <input type="checkbox" data-nd-layer="combined" />
+          <span>Combined (all layers)</span>
+        </label>
+        <select
+          data-nd-res="combined"
+          aria-label="Combined resolution"
+        ></select>
+      </div>
+      <div class="row">
+        <label class="st-check">
+          <input type="checkbox" data-nd-layer="background" />
+          <span>Background</span>
+        </label>
+        <select
+          data-nd-res="background"
+          aria-label="Background resolution"
+        ></select>
+      </div>
+      <div class="row">
+        <label class="st-check">
+          <input type="checkbox" data-nd-layer="foreground" />
+          <span>Foreground (transparent)</span>
+        </label>
+        <select
+          data-nd-res="foreground"
+          aria-label="Foreground resolution"
+        ></select>
+      </div>
+      <div class="row">
+        <label class="st-check">
+          <input type="checkbox" data-nd-layer="props" />
+          <span>Props (transparent)</span>
+        </label>
+        <select data-nd-res="props" aria-label="Props resolution"></select>
+      </div>
+      <div class="row">
+        <label class="st-check">
+          <input type="checkbox" data-nd-layer="message" />
+          <span>Message (transparent)</span>
+        </label>
+        <select data-nd-res="message" aria-label="Message resolution"></select>
+      </div>
+
+      <div class="cf-btns">
+        <button id="nd-save" type="button" class="cf-btn primary">Save</button>
+      </div>
+      <p id="nd-status" role="status"></p>
+    </section>
+
+    <section
+      class="st-pane"
+      id="pane-dev"
+      role="tabpanel"
+      aria-labelledby="tab-dev"
+      data-st-pane="dev"
+      hidden
+    >
+      <div id="dev-pane"></div>
     </section>
   </div>
 

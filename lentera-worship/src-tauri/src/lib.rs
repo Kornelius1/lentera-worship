@@ -45,6 +45,7 @@ pub fn run() {
             commands::new_window,
             commands::launch_file,
             commands::is_isolated,
+            commands::is_dev,
             ndi::commands::ndi_status,
             ndi::commands::ndi_set_config,
             ndi::commands::ndi_open_download,

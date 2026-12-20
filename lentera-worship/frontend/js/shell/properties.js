@@ -52,7 +52,7 @@ function fillFields() {
   if (!l) return;
   $("p-opacity").value = l.opacity;
   $("p-opacity-v").textContent = Math.round(l.opacity * 100) + "%";
-  $("p-rotation").value = round(l.rotation || 0);
+  // $("p-rotation").value = round(l.rotation || 0);
   const row = $("p-thumb-row");
   if (row) {
     row.hidden = l.kind !== "video";

@@ -158,6 +158,12 @@ pub enum Cmd {
         on: bool,
         layers: Vec<String>,
         fps: u32,
+    },    
+    NdiOut {
+        on: bool,
+        name: String,
+        layers: Vec<String>,
+        fps: u32,
     },
     Quit,
     Show {

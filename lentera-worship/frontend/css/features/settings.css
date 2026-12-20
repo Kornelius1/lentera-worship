@@ -227,6 +227,13 @@
   box-shadow: 0 0 0 2px var(--st-ring);
 }
 
+#settings-dlg :is(#out-status, #rc-status, #sp-status, #nd-status) {
+  min-height: 1.2em;
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--fg-dim);
+}
+
 /* ========== TAB OUTPUT ========== */
 #settings-dlg #out-preset {
   width: var(--st-ctl-w);
@@ -427,12 +434,6 @@
   align-items: center;
   margin-top: 18px;
 }
-#settings-dlg #rc-status {
-  min-height: 1.2em;
-  margin: 8px 0 0;
-  font-size: 12px;
-  color: var(--fg-dim);
-}
 #settings-dlg .st-save #rc-status {
   margin: 0;
 }
@@ -441,17 +442,10 @@
 #settings-dlg select[data-sp-res] {
   min-width: 100px;
 }
-#settings-dlg #sp-status {
-  min-height: 1.2em;
-  margin: 8px 0 0;
-  font-size: 12px;
-  color: var(--fg-dim);
-}
 
 /* ========== TAB NDI ========== */
-#settings-dlg #ndi-pane {
-  display: block;
-  min-width: 0;
+#settings-dlg select[data-nd-res] {
+  min-width: 100px;
 }
 
 /* ========== TOMBOL (SEMUA TAB) ========== */

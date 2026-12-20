@@ -16,6 +16,21 @@ pub fn runtime_dir() -> Option<PathBuf> {
     dir.join(DLL).is_file().then_some(dir)
 }
 
+pub fn prepare_runtime() -> bool {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    let Some(dir) = runtime_dir() else {
+        return false;
+    };
+    ONCE.call_once(|| {
+        let old = std::env::var("PATH").unwrap_or_default();
+        #[allow(unused_unsafe)]
+        unsafe {
+            std::env::set_var("PATH", format!("{};{old}", dir.display()))
+        };
+    });
+    true
+}
+
 pub use imp::Live;
 
 #[cfg(feature = "ndi")]
@@ -25,9 +40,8 @@ mod imp {
         Finder, FinderOptions, FrameSync, Receiver, ReceiverBandwidth, ReceiverColorFormat,
         ReceiverOptions, ScanType, NDI,
     };
-    use std::path::Path;
     use std::sync::atomic::{AtomicBool, Ordering};
-    use std::sync::{Arc, Mutex, Once};
+    use std::sync::{Arc, Mutex};
     use std::time::{Duration, Instant};
 
     const FIRST_FRAME_WAIT: Duration = Duration::from_secs(8);
@@ -48,17 +62,6 @@ mod imp {
         Lost,
     }
 
-    fn prepare_path(dir: &Path) {
-        static ONCE: Once = Once::new();
-        ONCE.call_once(|| {
-            let old = std::env::var("PATH").unwrap_or_default();
-            #[allow(unused_unsafe)]
-            unsafe {
-                std::env::set_var("PATH", format!("{};{old}", dir.display()))
-            };
-        });
-    }
-
     impl Live {
         pub fn open(name: &str) -> Self {
             let shared = Arc::new(Shared {
@@ -69,7 +72,8 @@ mod imp {
             let stop = Arc::new(AtomicBool::new(false));
             match runtime_dir() {
                 Some(dir) => {
-                    prepare_path(&dir);
+                    let _ = &dir;
+                    super::prepare_runtime();
                     let (s, st, n) = (shared.clone(), stop.clone(), name.to_string());
                     let spawned = std::thread::Builder::new()
                         .name("ndi-live".into())
@@ -91,6 +95,10 @@ mod imp {
             if let Ok(mut s) = self.shared.spare.lock() {
                 *s = buf;
             }
+        }
+
+        pub fn connected(&self) -> bool {
+            self.shared.connected.load(Ordering::Relaxed)
         }
     }
 

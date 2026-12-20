@@ -3,7 +3,12 @@ import { buildIpcBench } from "../core/ipc-bench.js";
 import { loadDialog } from "../ui/partials.js";
 import { mountScreensPanel } from "../stage/screens-config.js";
 import { confirmDialog } from "../core/tauri.js";
-import { getSpoutConfig, nativeSpout } from "../stage/native-bridge.js";
+import {
+  getSpoutConfig,
+  nativeSpout,
+  getNdiOutConfig,
+  nativeNdiOut,
+} from "../stage/native-bridge.js";
 import { runBtn } from "../core/button-feedback.js";
 import { buildTimerControls } from "../stage/timer-controls.js";
 
@@ -118,6 +123,66 @@ $("sp-save").addEventListener("click", (e) =>
     "Saved",
     (err) => {
       spoutStatus.textContent = String(err?.message ?? err);
+    },
+  ),
+);
+
+const ndiOn = $("nd-on");
+const ndiName = $("nd-name");
+const ndiFps = $("nd-fps");
+const ndiStatus = $("nd-status");
+
+for (const sel of dlg.querySelectorAll("[data-nd-res]")) {
+  sel.replaceChildren(...SPOUT_RES.map(([v, t]) => new Option(t, v)));
+}
+
+const ndLayerBox = (id) => dlg.querySelector(`[data-nd-layer="${id}"]`);
+const ndLayerRes = (id) => dlg.querySelector(`[data-nd-res="${id}"]`);
+
+function readNdiLayers() {
+  return SPOUT_LAYERS.filter((id) => ndLayerBox(id).checked).map((id) => {
+    const h = ndLayerRes(id).value;
+    return h === "0" ? id : `${id}:${h}`;
+  });
+}
+
+function fillNdiForm(cfg) {
+  ndiOn.checked = cfg.on;
+  ndiName.value = cfg.name;
+  ndiFps.value = String(cfg.fps);
+  for (const id of SPOUT_LAYERS) {
+    const spec = cfg.layers.find((l) => l.split(":")[0] === id);
+    ndLayerBox(id).checked = !!spec;
+    ndLayerRes(id).value = spec?.split(":")[1] ?? "0";
+  }
+}
+
+function loadNdi() {
+  fillNdiForm(getNdiOutConfig());
+}
+
+$("nd-save").addEventListener("click", (e) =>
+  runBtn(
+    e.currentTarget,
+    async () => {
+      const on = ndiOn.checked;
+      const layers = readNdiLayers();
+      if (on && layers.length === 0) {
+        throw new Error("Select at least one layer.");
+      }
+      await nativeNdiOut({
+        on,
+        name: ndiName.value.trim(),
+        layers,
+        fps: Number(ndiFps.value),
+      });
+      ndiStatus.textContent = on
+        ? "NDI output enabled."
+        : "NDI output disabled.";
+    },
+    "Saved",
+    (err) => {
+      ndiStatus.textContent = String(err?.message ?? err);
     },
   ),
 );
@@ -254,6 +319,7 @@ function selectTab(name) {
   if (name === "screens") mountScreens();
   if (name === "remote") refreshRemote();
   if (name === "spout") fillSpoutForm(getSpoutConfig());
+  if (name === "ndi") loadNdi();
 }
 async function initDevTools() {
   let dev = false;
@@ -263,15 +329,8 @@ async function initDevTools() {
     return;
   }
   if (!dev) return;
-  let status;
-  try {
-    status = await invoke("ndi_status");
-  } catch {
-    return;
-  }
-  if (!status?.enabled) return;
-  $("tab-ndi").hidden = false;
-  $("ndi-pane").append(buildIpcBench());
+  $("tab-dev").hidden = false;
+  $("dev-pane").append(buildIpcBench());
 }
 
 initDevTools();

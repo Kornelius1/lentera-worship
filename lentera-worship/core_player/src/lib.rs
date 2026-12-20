@@ -10,4 +10,5 @@ pub mod renderer;
 pub mod scene;
 pub mod text;
 pub mod spout;
+mod ndi_out;
 

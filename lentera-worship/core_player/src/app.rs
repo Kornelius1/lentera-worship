@@ -15,6 +15,7 @@ use crate::protocol::{Background, Cmd, MonitorSel};
 use crate::renderer::{Gpu, Target};
 use crate::scene::{LayerMask, Scene};
 use crate::spout::{scaled_size, LayerId, SpoutOutput};
+use crate::ndi_out::NdiOutput;
 
 const AUDIENCE: &str = "audience";
 macro_rules! scene {
@@ -116,6 +117,9 @@ pub struct App {
     spout: Option<SpoutCfg>,
     spout_out: SpoutOutput,
     spout_offs: HashMap<LayerId, crate::renderer::Offscreen>,
+    ndi: Option<SpoutCfg>,
+    ndi_out: NdiOutput,
+    ndi_offs: HashMap<LayerId, crate::renderer::Offscreen>,
 }
 
 fn sel_of(m: &MonitorHandle) -> MonitorSel {
@@ -231,6 +235,9 @@ impl App {
             spout: None,
             spout_out: SpoutOutput::new(),
             spout_offs: HashMap::new(),
+            ndi: None,
+            ndi_out: NdiOutput::new(),
+            ndi_offs: HashMap::new(),
         }
     }
 
@@ -412,6 +419,29 @@ impl App {
                     Some(SpoutCfg {
                         layers: specs,
                         interval: Duration::from_micros(1_000_000 / fps.clamp(1, 1000) as u64),
+                        next: Instant::now(),
+                        since: Instant::now(),
+                        state: HashMap::new(),
+                    })
+                } else {
+                    None
+                };
+            }
+            Cmd::NdiOut {
+                on,
+                name,
+                layers,
+                fps,
+            } => {
+                self.ndi_offs.clear();
+                self.ndi_out.close_all();
+                self.ndi_out.configure(name, fps);
+                let specs: Vec<(LayerId, Option<u32>)> =
+                    layers.iter().filter_map(|s| LayerId::parse_spec(s)).collect();
+                self.ndi = if on && !specs.is_empty() {
+                    Some(SpoutCfg {
+                        layers: specs,
+                        interval: Duration::from_micros(1_000_000 / fps.clamp(1, 60) as u64),
                         next: Instant::now(),
                         since: Instant::now(),
                         state: HashMap::new(),
@@ -704,31 +734,93 @@ impl App {
         cfg.next = (cfg.next + cfg.interval).max(now);
     }
 
-    fn spout_touch(&mut self, m: LayerMask) {
-        let Some(cfg) = self.spout.as_mut() else {
+    fn pump_ndi(&mut self) {
+        let shown = self.any_shown();
+        let has_preview = self.preview.is_some();
+        let spout_on = self.spout.is_some();
+        let (Some(gpu), Some(cfg)) = (self.gpu.as_ref(), self.ndi.as_mut()) else {
             return;
         };
+        gpu.offscreen_poll();
+        for (id, off) in self.ndi_offs.iter_mut() {
+            if off.in_flight {
+                if let Some(rb) = gpu.offscreen_take(off) {
+                    self.ndi_out.send(*id, &rb);
+                    if let Some(st) = cfg.state.get_mut(id) {
+                        st.sent += 1;
+                    }
+                }
+            }
+        }
+        let now = Instant::now();
+        if now < cfg.next {
+            return;
+        }
+        if !shown && !has_preview && !spout_on {
+            scene!(self).tick(gpu);
+        }
+        let out = scene!(self).output();
+        for i in 0..cfg.layers.len() {
+            let (id, height) = cfg.layers[i];
+            let (w, h) = scaled_size(out, height);
+            if self.ndi_offs.get(&id).map_or(false, |o| o.in_flight) {
+                continue;
+            }
+            let stale = self
+                .ndi_offs
+                .get(&id)
+                .map_or(true, |o| o.w != w || o.h != h);
+            let mask = id.mask();
+            let st = cfg.state.entry(id).or_default();
+            let due = stale
+                || st.hot_until.map_or(false, |t| now < t)
+                || st.last.map_or(true, |t| now.duration_since(t) >= SPOUT_HEARTBEAT)
+                || scene!(self).layer_active(mask);
+            if !due {
+                continue;
+            }
+            if stale {
+                let mut off = gpu.new_offscreen(w, h);
+                off.transparent = !matches!(id, LayerId::Background | LayerId::Combined);
+                self.ndi_offs.insert(id, off);
+            }
+            if mask.has(LayerMask::MESSAGE) {
+                scene!(self).prepare(gpu, w, h);
+            }
+            if let Some(off) = self.ndi_offs.get_mut(&id) {
+                let (items, scissor) = scene!(self).build_items_masked(w, h, mask);
+                gpu.offscreen_submit(off, scissor, &items);
+                st.last = Some(now);
+            }
+        }
+        cfg.next = (cfg.next + cfg.interval).max(now);
+    }
+
+    fn spout_touch(&mut self, m: LayerMask) {
         let until = Instant::now() + SPOUT_SETTLE;
-        for (id, _) in &cfg.layers {
-            if id.mask().has(m) {
-                cfg.state.entry(*id).or_default().hot_until = Some(until);
+        for cfg in [self.spout.as_mut(), self.ndi.as_mut()].into_iter().flatten() {
+            for (id, _) in &cfg.layers {
+                if id.mask().has(m) {
+                    cfg.state.entry(*id).or_default().hot_until = Some(until);
+                }
             }
         }
     }
 
-    fn spout_wake(&self) -> Option<Instant> {
-        let cfg = self.spout.as_ref()?;
+    fn out_wake(
+        &self,
+        cfg: &SpoutCfg,
+        offs: &HashMap<LayerId, crate::renderer::Offscreen>,
+    ) -> Option<Instant> {
         let now = Instant::now();
-        if self.spout_offs.values().any(|o| o.in_flight) {
+        if offs.values().any(|o| o.in_flight) {
             return Some(now + Duration::from_millis(5));
         }
         let audience = self.scenes.get(AUDIENCE);
         let mut earliest: Option<Instant> = None;
         for (id, _) in &cfg.layers {
             let st = cfg.state.get(id);
-            let hot = st
-                .and_then(|s| s.hot_until)
-                .map_or(false, |t| now < t);
+            let hot = st.and_then(|s| s.hot_until).map_or(false, |t| now < t);
             let active = audience.map_or(false, |s| s.layer_active(id.mask()));
             let t = if hot || active {
                 cfg.next
@@ -978,8 +1070,11 @@ impl ApplicationHandler<Command> for App {
         });
         self.pump_preview(active);
         self.pump_spout();
+        self.pump_ndi();
         if shown && shown_active {
-            event_loop.set_control_flow(ControlFlow::Poll);
+            event_loop.set_control_flow(ControlFlow::WaitUntil(
+                Instant::now() + Duration::from_millis(16),
+            ));
             self.redraw_all();
             return;
         }
@@ -992,8 +1087,15 @@ impl ApplicationHandler<Command> for App {
                 wake = wake.min(p.next);
             }
         }
-        if let Some(w) = self.spout_wake() {
-            wake = wake.min(w);
+        if let Some(c) = self.spout.as_ref() {
+            if let Some(w) = self.out_wake(c, &self.spout_offs) {
+                wake = wake.min(w);
+            }
+        }
+        if let Some(c) = self.ndi.as_ref() {
+            if let Some(w) = self.out_wake(c, &self.ndi_offs) {
+                wake = wake.min(w);
+            }
         }
         event_loop.set_control_flow(ControlFlow::WaitUntil(wake));
     }

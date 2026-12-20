@@ -74,3 +74,8 @@ pub fn launch_file() -> Option<String> {
 pub fn is_isolated() -> bool {
     crate::data_dir::is_isolated()
 }
+
+#[tauri::command]
+pub fn is_dev() -> bool {
+    cfg!(debug_assertions)
+}
