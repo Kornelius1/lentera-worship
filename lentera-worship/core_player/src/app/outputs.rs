@@ -27,8 +27,6 @@ pub(super) struct SpoutCfg {
 
 impl App {
     pub(super) fn pump_spout(&mut self) {
-        let shown = self.any_shown();
-        let has_preview = self.preview.is_some();
         let (Some(gpu), Some(cfg)) = (self.gpu.as_ref(), self.spout.as_mut()) else {
             return;
         };
@@ -57,9 +55,6 @@ impl App {
         let now = Instant::now();
         if now < cfg.next {
             return;
-        }
-        if !shown && !has_preview {
-            scene!(self).tick(gpu);
         }
         let out = scene!(self).output();
         for i in 0..cfg.layers.len() {
@@ -99,15 +94,14 @@ impl App {
     }
 
     pub(super) fn pump_ndi(&mut self) {
-        let shown = self.any_shown();
-        let has_preview = self.preview.is_some();
-        let spout_on = self.spout.is_some();
         let (Some(gpu), Some(cfg)) = (self.gpu.as_ref(), self.ndi.as_mut()) else {
             return;
         };
+        crate::app::stage("gpu poll");
         gpu.offscreen_poll();
         for (id, off) in self.ndi_offs.iter_mut() {
             if off.in_flight {
+                crate::app::stage("gpu take");
                 if let Some(rb) = gpu.offscreen_take(off) {
                     self.ndi_out.send(*id, &rb);
                     if let Some(st) = cfg.state.get_mut(id) {
@@ -116,12 +110,28 @@ impl App {
                 }
             }
         }
+        crate::app::stage("setelah take");
+
+        //hapus
+        if cfg.since.elapsed() >= Duration::from_secs(2) {
+            let secs = cfg.since.elapsed().as_secs_f32();
+            let top = cfg.state.values().map(|s| s.sent).max().unwrap_or(0);
+            let stuck = self.ndi_offs.values().filter(|o| o.in_flight).count();
+            println!(
+                "info: ndi kirim {:.1} fps, macet={}",
+                top as f32 / secs,
+                stuck
+            );
+            for s in cfg.state.values_mut() {
+                s.sent = 0;
+            }
+            cfg.since = Instant::now();
+        }
+
+
         let now = Instant::now();
         if now < cfg.next {
             return;
-        }
-        if !shown && !has_preview && !spout_on {
-            scene!(self).tick(gpu);
         }
         let out = scene!(self).output();
         for i in 0..cfg.layers.len() {

@@ -112,8 +112,30 @@ impl App {
     }
 
     fn audience_ticked(&self) -> bool {
-        self.screens
-            .iter()
-            .any(|(id, s)| s.shown && self.scene_key(id) == AUDIENCE)
+        self.spout.is_some()
+            || self.ndi.is_some()
+            || self
+                .screens
+                .iter()
+                .any(|(id, s)| s.shown && self.scene_key(id) == AUDIENCE)
     }
+}
+
+//hapus
+pub fn trace(step: &str) {
+    use std::io::Write;
+    let path = std::env::temp_dir().join("core_player_quit.log");
+    if let Ok(mut f) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)
+    {
+        let _ = writeln!(f, "{} {step}", std::process::id());
+    }
+}
+
+pub static STAGE: std::sync::Mutex<&str> = std::sync::Mutex::new("-");
+
+pub fn stage(s: &'static str) {
+    *STAGE.lock().unwrap_or_else(|e| e.into_inner()) = s;
 }

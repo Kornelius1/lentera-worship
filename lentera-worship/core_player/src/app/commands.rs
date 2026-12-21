@@ -182,7 +182,14 @@ impl App {
                     self.bgs.remove(&screen);
                 }
             }
-            Cmd::Quit => event_loop.exit(),
+            Cmd::Quit => {
+                crate::app::trace("quit diterima");
+                self.spout_out.close_all();
+                crate::app::trace("spout ditutup");
+                self.ndi_out.close_all();
+                crate::app::trace("ndi ditutup");
+                event_loop.exit();
+            }
             Cmd::Preview {
                 on,
                 w,

@@ -4,7 +4,12 @@
   "version": "0.1.4",
   "identifier": "com.lentera.worship",
   "build": {
-    "frontendDist": "../frontend"
+    "frontendDist": "../frontend",
+    "beforeDevCommand": {
+      "script": "cargo build --release -p core_player --features ndi,spout",
+      "wait": true
+    },
+    "beforeBuildCommand": "cargo build --release -p core_player --features ndi,spout"
   },
   "app": {
     "withGlobalTauri": true,
@@ -57,7 +62,7 @@
       "icons/icon.ico"
     ],
     "resources": {
-      "player/*": "player/"
+      "../target/release/core_player.exe": "player/core_player.exe"
     },
     "windows": {
       "nsis": {

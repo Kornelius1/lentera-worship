@@ -161,6 +161,11 @@ function loadNdi() {
   fillNdiForm(getNdiOutConfig());
 }
 
+ndiOn.closest("dialog")?.addEventListener("close", () => {
+  loadNdi();
+  ndiStatus.textContent = "";
+});
+
 $("nd-save").addEventListener("click", (e) =>
   runBtn(
     e.currentTarget,

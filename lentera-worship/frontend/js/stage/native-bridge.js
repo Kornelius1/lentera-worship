@@ -50,7 +50,7 @@ function loadNdiOut() {
     if (s) {
       return {
         on: !!s.on,
-        name: String(s.name || "Lentera Worship"),
+        name: String(s.name || "LenteraWorship"),
         layers: Array.isArray(s.layers) ? s.layers : [],
         fps: Math.min(60, Math.max(1, Number(s.fps) || 30)),
       };
@@ -233,7 +233,7 @@ export const getNdiOutConfig = () => ({
 export function nativeNdiOut(cfg) {
   state.ndiOut = {
     on: !!cfg.on,
-    name: String(cfg.name || "Lentera Worship"),
+    name: String(cfg.name || "LenteraWorship"),
     layers: [...cfg.layers],
     fps: Number(cfg.fps) || 30,
   };

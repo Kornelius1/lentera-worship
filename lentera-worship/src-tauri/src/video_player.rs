@@ -4,7 +4,7 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::{Mutex, MutexGuard, OnceLock};
-use std::time::UNIX_EPOCH;
+use std::time::{Duration, UNIX_EPOCH};
 
 use tauri::{AppHandle, Emitter, Manager, State};
 
@@ -23,6 +23,14 @@ struct Running {
 
 impl Drop for Running {
     fn drop(&mut self) {
+        let _ = writeln!(self.stdin, "{{\"cmd\":\"quit\"}}");
+        let _ = self.stdin.flush();
+        for _ in 0..30 {
+            if matches!(self.child.try_wait(), Ok(Some(_))) {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        }
         let _ = self.child.kill();
         let _ = self.child.wait();
     }
@@ -48,6 +56,24 @@ impl Default for Player {
 
 fn lock<T>(mutex: &Mutex<T>) -> Result<MutexGuard<'_, T>, String> {
     mutex.lock().map_err(|e| e.to_string())
+}
+
+fn dll_dir(app: &AppHandle) -> Option<PathBuf> {
+    let mut tries: Vec<PathBuf> = Vec::new();
+    #[cfg(debug_assertions)]
+    {
+        tries.push(PathBuf::from("player"));
+        tries.push(PathBuf::from("src-tauri/player"));
+    }
+    if let Ok(dir) = app.path().resource_dir() {
+        tries.push(dir.join("player"));
+    }
+    tries.into_iter().find(|p| {
+        std::fs::read_dir(p).is_ok_and(|rd| {
+            rd.flatten()
+                .any(|e| e.file_name().to_string_lossy().starts_with("avcodec"))
+        })
+    })
 }
 
 fn find_exe(app: &AppHandle) -> Result<PathBuf, String> {
@@ -88,8 +114,12 @@ pub fn exe_path(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(found)
 }
 
-fn player_command(exe: &Path) -> Command {
+fn player_command(app: &AppHandle, exe: &Path) -> Command {
     let mut cmd = Command::new(exe);
+    if let Some(dir) = dll_dir(app).and_then(|d| std::path::absolute(d).ok()) {
+        let old = std::env::var("PATH").unwrap_or_default();
+        cmd.env("PATH", format!("{};{old}", dir.display()));
+    }
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -115,9 +145,13 @@ where
 
 fn spawn(app: &AppHandle) -> Result<Running, String> {
     let exe = exe_path(app)?;
-    let mut cmd = player_command(&exe);
+    let mut cmd = player_command(app, &exe);
     if let Some(dir) = crate::ndi::runtime_dir() {
         cmd.env("LENTERA_NDI_DIR", dir);
+    }
+    if let Some(dir) = dll_dir(app).and_then(|d| std::path::absolute(d).ok()) {
+        let old = std::env::var("PATH").unwrap_or_default();
+        cmd.env("PATH", format!("{};{old}", dir.display()));
     }
     let mut child = cmd
         .stdin(Stdio::piped())
@@ -210,9 +244,10 @@ pub async fn video_frame_preview(
 
     let exe = exe_path(&app)?;
     let dst = out.clone();
+    let app2 = app.clone();
     let result = tauri::async_runtime::spawn_blocking(move || {
         let _guard = FRAME_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        player_command(&exe)
+        player_command(&app2, &exe)
             .arg("--frame")
             .arg(&path)
             .arg(&dst)

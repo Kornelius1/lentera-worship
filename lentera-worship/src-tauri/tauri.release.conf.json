@@ -1,4 +1,11 @@
 {
+  "build": {
+    "beforeBuildCommand": "cargo build --release -p core_player --features ndi,spout",
+    "beforeDevCommand": {
+      "script": "cargo build --release -p core_player --features ndi,spout",
+      "wait": true
+    }
+  },
   "bundle": {
     "licenseFile": "LICENSE-INSTALLER.txt",
     "resources": {
