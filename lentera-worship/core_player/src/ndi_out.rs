@@ -14,10 +14,6 @@ mod imp {
         senders: HashMap<LayerId, Sender>,
         scratch: Vec<u8>,
         failed: HashMap<LayerId, std::time::Instant>,
-        hashes: HashMap<LayerId, u64>,
-        sent: u32,
-        changed: u32,
-        since: std::time::Instant,
     }
 
     fn label(id: LayerId) -> &'static str {
@@ -97,7 +93,6 @@ mod imp {
                 let Some(ndi) = self.ndi.as_ref() else {
                     return;
                 };
-                crate::app::stage("ndi buat sender");
                 match Sender::new(ndi, &opts) {
                     Ok(s) => {
                         println!("info: NDI sender dibuat: {source}");
@@ -137,10 +132,6 @@ mod imp {
             }
             self.sent += 1;
             if self.since.elapsed() >= std::time::Duration::from_secs(2) {
-                println!(
-                    "info: NDI kirim {} frame, isi berubah {} kali (2 dtk)",
-                    self.sent, self.changed
-                );
                 self.sent = 0;
                 self.changed = 0;
                 self.since = std::time::Instant::now();
@@ -157,9 +148,7 @@ mod imp {
             {
                 Ok(mut frame) => {
                     frame.data = data.to_vec();
-                    crate::app::stage("ndi kirim sync");
                     sender.send_video(&frame);
-                    crate::app::stage("ndi selesai");
                 }
                 Err(e) => println!("error: NDI frame {} gagal: {e}", label(id)),
             }

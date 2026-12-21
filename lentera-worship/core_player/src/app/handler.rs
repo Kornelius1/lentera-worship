@@ -52,9 +52,6 @@ impl ApplicationHandler<Command> for App {
     }
 
     fn user_event(&mut self, event_loop: &ActiveEventLoop, cmd: Command) {
-        if matches!(cmd, Command::Proto(crate::protocol::Cmd::Quit)) {
-            crate::app::trace("quit sampai di user_event");
-        }
         match cmd {
             Command::Proto(c) => self.handle(event_loop, c),
             Command::BgReady {
@@ -109,7 +106,6 @@ impl ApplicationHandler<Command> for App {
                 }
             }
             WindowEvent::RedrawRequested => {
-                crate::app::stage("render: mulai"); 
                 let key = self.scene_key(&sid);
                 let (Some(gpu), Some(sw), Some(scene)) = (
                     self.gpu.as_ref(),
@@ -136,7 +132,6 @@ impl ApplicationHandler<Command> for App {
                     Err(wgpu::SurfaceError::OutOfMemory) => event_loop.exit(),
                     Err(_) => {}
                 }
-                crate::app::stage("render: selesai");
             }
             WindowEvent::KeyboardInput {
                 event:
@@ -180,7 +175,6 @@ impl ApplicationHandler<Command> for App {
     }
 
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
-        crate::app::stage("tunggu: mulai");
         if self.mon_at.elapsed() >= Duration::from_secs(2) {
             self.mon_at = Instant::now();
             let sig = monitors_json(event_loop).to_string();
@@ -246,7 +240,6 @@ impl ApplicationHandler<Command> for App {
         self.pump_preview(active);
         self.pump_spout();
         self.pump_ndi();
-        crate::app::stage("tunggu: setelah pump");
         if shown && shown_active {
             event_loop.set_control_flow(ControlFlow::WaitUntil(
                 Instant::now() + Duration::from_millis(16),
