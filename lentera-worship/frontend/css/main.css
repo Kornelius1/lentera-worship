@@ -22,6 +22,7 @@
 @import url("editor/editor.css");
 @import url("panes/message.css");
 @import url("dialogs/inputs-dialog.css");
+@import url("dialogs/color-picker.css");
 @import url("chrome/bottom.css");
 @import url("features/bible.css");
 @import url("features/song.css");

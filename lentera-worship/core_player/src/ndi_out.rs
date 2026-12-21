@@ -35,10 +35,6 @@ mod imp {
                 senders: HashMap::new(),
                 scratch: Vec::new(),
                 failed: HashMap::new(),
-                hashes: HashMap::new(),
-                sent: 0,
-                changed: 0,
-                since: std::time::Instant::now(),
             }
         }
 
@@ -122,22 +118,7 @@ mod imp {
                 }
                 &self.scratch
             };
-
-            let mut hash: u64 = data.len() as u64;
-            for b in data.iter().step_by(4099) {
-                hash = hash.wrapping_mul(31).wrapping_add(*b as u64);
-            }
-            if self.hashes.insert(id, hash) != Some(hash) {
-                self.changed += 1;
-            }
-            self.sent += 1;
-            if self.since.elapsed() >= std::time::Duration::from_secs(2) {
-                self.sent = 0;
-                self.changed = 0;
-                self.since = std::time::Instant::now();
-            }
-            
-                       let Some(sender) = self.senders.get(&id) else {
+            let Some(sender) = self.senders.get(&id) else {
                 return;
             };
             match VideoFrame::builder()

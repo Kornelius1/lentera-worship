@@ -97,7 +97,6 @@ impl App {
         let (Some(gpu), Some(cfg)) = (self.gpu.as_ref(), self.ndi.as_mut()) else {
             return;
         };
-        crate::app::stage("gpu poll");
         gpu.offscreen_poll();
         for (id, off) in self.ndi_offs.iter_mut() {
             if off.in_flight {

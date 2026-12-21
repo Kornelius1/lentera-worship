@@ -21,14 +21,12 @@ pub fn spawn_reader(proxy: EventLoopProxy<Command>) {
             match serde_json::from_str::<Cmd>(line) {
                 Ok(cmd) => {
                     if proxy.send_event(Command::Proto(cmd)).is_err() {
-                        trace("event loop tertutup");
                         return;
                     }
                 }
                 Err(e) => println!("error: JSON tidak valid: {e} | {line}"),
             }
         }
-        trace("stdin eof");
         let _ = proxy.send_event(Command::Proto(Cmd::Quit));
         thread::sleep(Duration::from_secs(3));
         std::process::exit(1);

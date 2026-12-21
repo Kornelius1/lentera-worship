@@ -61,24 +61,62 @@ function applyRows(rows) {
 function openDialog() {
   const body = mk("textarea", "song-body");
   body.placeholder =
-    "Paste the lyrics here.\nUse [Verse 1], [Chorus] lines to name each section.\nPut the cursor where a clip ends and click Split.";
+    "Fills the stage display text of this group's slides from your lyrics.\n\n" +
+    "1. Paste the lyrics here.\n" +
+    "2. Name each section to match the slide tag, e.g. [Verse 1] or [Chorus].\n" +
+    "3. To divide a section across slides, click the scissors icon beside a line.\n" +
+    "4. Click Apply.";
   const split = mk("button", "cf-btn", "Split here (---)");
   split.type = "button";
   split.title = "Insert a clip separator at the cursor";
-  const bar = mk("div", "cf-btns");
-  bar.style.justifyContent = "flex-start";
-  bar.append(split);
+
+  body.wrap = "off";
+  split.innerHTML = '<i class="fa-solid fa-scissors"></i>';
+  split.className = "cf-btn song-split";
+  split.tabIndex = -1;
+  split.hidden = true;
+  const wrap = mk("div", "song-wrap");
+  wrap.append(body, split);
+  const ctx = document.createElement("canvas").getContext("2d");
+
+  const placeSplit = () => {
+    const css = getComputedStyle(body);
+    const lineHeight = parseFloat(css.lineHeight);
+    const lines = body.value.split("\n");
+    const line =
+      body.value.slice(0, body.selectionStart).split("\n").length - 1;
+    const text = lines[line];
+    ctx.font = `${css.fontStyle} ${css.fontWeight} ${css.fontSize} ${css.fontFamily}`;
+    const top = parseFloat(css.paddingTop) + line * lineHeight - body.scrollTop;
+    const left =
+      parseFloat(css.paddingLeft) +
+      ctx.measureText(text).width +
+      8 -
+      body.scrollLeft;
+    split.hidden =
+      document.activeElement !== body ||
+      !text.trim() ||
+      text.trim() === "---" ||
+      top < 0 ||
+      top + lineHeight > body.clientHeight;
+    split.style.top = `${body.clientTop + top + lineHeight / 2}px`;
+    split.style.left = `${Math.max(4, Math.min(left, body.clientWidth - 28))}px`;
+  };
+  for (const type of ["focus", "blur", "input", "scroll", "selectionchange"])
+    body.addEventListener(type, placeSplit);
+  split.addEventListener("mousedown", (e) => {
+    e.preventDefault();
+    const next = body.value.indexOf("\n", body.selectionStart);
+    const end = next < 0 ? body.value.length : next;
+    body.setSelectionRange(end, end);
+  });
+
   const cancel = mk("button", "cf-btn", "Cancel");
   const ok = mk("button", "cf-btn", "Apply");
   const btns = mk("div", "cf-btns");
   btns.append(cancel, ok);
   const box = mk("div", "cf-box song-box");
-  box.append(
-    mk("div", "cf-title", "Fill stage text from lyrics"),
-    bar,
-    body,
-    btns,
-  );
+  box.append(mk("div", "cf-title", "Fill stage text from lyrics"), wrap, btns);
   const overlay = mk("div", "cf-overlay");
   overlay.appendChild(box);
   document.body.appendChild(overlay);

@@ -11,7 +11,9 @@ pub struct LibState(pub Mutex<Store>);
 
 impl LibState {
     pub fn load(dir: &Path) -> Self {
-        Self(Mutex::new(groups::load(dir, FILE).unwrap_or_default()))
+        let mut store = groups::load(dir, FILE).unwrap_or_default();
+        store.ensure_placeholders();
+        Self(Mutex::new(store))
     }
 }
 
@@ -34,6 +36,7 @@ fn mutate<T: Serialize>(
 ) -> Result<Reply<T>, String> {
     let mut s = st.0.lock().map_err(|e| e.to_string())?;
     let result = f(&mut s);
+    s.ensure_placeholders();
     let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
     groups::save(&dir, FILE, &s)?;
     Ok(Reply {

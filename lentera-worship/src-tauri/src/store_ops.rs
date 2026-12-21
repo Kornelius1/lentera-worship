@@ -7,6 +7,19 @@ const VIDEO: [&str; 5] = ["mp4", "mov", "m4v", "webm", "mkv"];
 const IMAGE: [&str; 6] = ["png", "jpg", "jpeg", "gif", "webp", "bmp"];
 const AUDIO: [&str; 6] = ["mp3", "wav", "m4a", "ogg", "flac", "aac"];
 
+
+fn is_placeholder(it: &Item) -> bool {
+    it.extra.get("placeholder").and_then(Value::as_bool) == Some(true)
+}
+
+fn in_grid(it: &Item) -> bool {
+    match it.kind.as_str() {
+        "slide" | "input" => true,
+        "image" | "video" => it.extra.get("origin").and_then(Value::as_str) != Some("bundle"),
+        _ => false,
+    }
+}
+
 pub fn now_ms() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -119,6 +132,19 @@ impl Item {
 }
 
 impl Store {
+    pub fn ensure_placeholders(&mut self) {
+        for g in &mut self.groups {
+            if g.items.iter().any(|x| in_grid(x) && !is_placeholder(x)) {
+                g.items.retain(|x| !is_placeholder(x));
+            } else if !g.items.iter().any(is_placeholder) {
+                let mut it = Item::base();
+                it.kind = "slide".into();
+                it.extra.insert("placeholder".into(), json!(true));
+                g.items.push(it);
+            }
+        }
+    }
+
     fn group_mut(&mut self, id: &str) -> Option<&mut Group> {
         self.groups.iter_mut().find(|g| g.id == id)
     }
@@ -195,6 +221,9 @@ impl Store {
         let mut it = Item::base();
         it.kind = "slide".into();
         it.label = name.to_string();
+        for x in &mut g.items {
+            x.extra.remove("placeholder");
+        }
         g.items.push(it.clone());
         Some(it)
     }
@@ -236,6 +265,7 @@ impl Store {
             Some((name, color)) => {
                 it.extra
                     .insert("tag".into(), json!({ "name": name, "color": color }));
+                it.extra.remove("placeholder"); 
             }
             None => {
                 it.extra.remove("tag");
@@ -252,7 +282,8 @@ impl Store {
             return false;
         };
         match g.items[pos].merged(patch) {
-            Some(new) => {
+            Some(mut new) => {
+                new.extra.remove("placeholder");
                 g.items[pos] = new;
                 true
             }

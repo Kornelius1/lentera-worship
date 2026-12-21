@@ -141,3 +141,27 @@
 .song-box .song-f:focus-within {
   box-shadow: 0 0 0 1px var(--sb-accent);
 }
+
+/* new */
+.song-wrap {
+  position: relative;
+}
+.song-box .song-wrap .song-body {
+  display: block;
+  line-height: 20px;
+}
+.song-box .cf-btn.song-split {
+  position: absolute;
+  transform: translateY(-50%);
+  width: 22px;
+  height: 18px;
+  min-width: 0;
+  padding: 0;
+  font-size: 11px;
+  background: var(--sb-hover);
+  color: #fff;
+}
+.song-box .song-wrap .song-body:focus {
+  outline: none;
+  box-shadow: 0 0 0 1px var(--accent);
+}

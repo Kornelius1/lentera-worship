@@ -50,6 +50,7 @@ import { initSettingsTabs } from "./shell/settings.js";
 import { initProps } from "./stage/props.js";
 import { initRemote } from "./stage/remote.js";
 import "./songs/lyrics-fill-ui.js";
+import { installColorPicker } from "./ui/color-picker.js";
 
 const applyOutputRatio = () => {
   const o = loadOutput();
@@ -74,6 +75,7 @@ initResizer();
 initTransitionUi();
 initSettingsTabs();
 applyOutputRatio();
+installColorPicker();
 
 await onBackgroundChange((bg) => {
   state.bg = bg;
