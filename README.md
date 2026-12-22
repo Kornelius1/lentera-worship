@@ -5,7 +5,7 @@
 <h1 align="center">Lentera Worship</h1>
 
 <p align="center">
-  🇬🇧 English | <a href="README.id.md">🇮🇩 Bahasa Indonesia</a>
+  English | <a href="README.id.md">Bahasa Indonesia</a>
 </p>
 
 <p align="center">
@@ -28,10 +28,17 @@ https://github.com/user-attachments/assets/71da713c-bd73-4080-beab-ed725771b907
 
 ## Features
 
-- 🎵 **Song lyrics**: display lyrics slide by slide
-- 📖 **Bible verses**: show scripture during the service
-- 🖥️ **Projector view**: a clean output screen for the projector
-- 📡 **NDI® output**: send the output over the network to NDI-compatible software ([ndi.video](https://ndi.video))
+- **Song lyrics**: display lyrics slide by slide
+- **Bible verses**: show scripture during the service
+- **Projector view**: a clean output screen for the projector
+- **Editor**: props, messages, guide lines, copy and paste style, and media alpha support
+- **Export and save**: save or open sessions with props and messages, and export any combination of slides, props, and messages
+- **Screens and stage timer**: choose the output display and show a countdown timer for the stage
+- **Remote web**: control from a phone or computer on the same Wi-Fi, using an address and PIN or QR code
+- **MIDI input**: next, previous, clear, blank, and clear all (tested with loopMIDI)
+- **OSC and MIDI output** (beta): not yet tested with external controllers and devices
+- **NDI output**: send the output over the network to NDI-compatible software ([ndi.video](https://ndi.video))
+- **Spout output**: share the output with Spout-compatible software on Windows
 
 <p align="center">
   <img src="docs/images/Screenshot1.png" alt="Empty workspace, ready to build a service" width="49%">
@@ -53,6 +60,8 @@ We recommend the `-setup.exe` file for most users. The `.msi` is for managed dep
 
 > **Code signing:** we have applied to the SignPath Foundation for free code
 > signing. See [Code signing policy](#code-signing-policy).
+
+> **Remote web security:** remote web uses plain HTTP and is not encrypted. Use it only on a network you trust, and avoid public or shared Wi-Fi during a live event.
 
 ### Verify your download
 
@@ -119,7 +128,8 @@ cargo tauri build        # build the installer
 
 Lentera Worship does not collect or transmit personal data. The only network
 activity is downloading Bible translations from eBible.org when you choose to,
-and optional NDI output on your local network.
+optional NDI and Spout output on your local network, and optional remote web,
+OSC, and MIDI control on your local network.
 
 ## Code signing policy
 
