@@ -15,9 +15,14 @@ export const itemName = (it) =>
     ? it.src
     : it.kind === "input"
       ? it.input?.name || it.label || "Input"
-      : it.kind === "text" || it.kind === "slide"
-        ? it.label || (it.text || "").slice(0, 30)
-        : it.src.split(/[\\/]/).pop();
+      : it.kind === "slide"
+        ? it.label ||
+          (it.slide?.content || "").trim().split("\n")[0].slice(0, 30) ||
+          (it.text || "").slice(0, 30) ||
+          "Slide"
+        : it.kind === "text"
+          ? it.label || (it.text || "").slice(0, 30)
+          : it.src.split(/[\\/]/).pop();
 
 export const sameItem = (a, b) =>
   a.kind === b.kind &&

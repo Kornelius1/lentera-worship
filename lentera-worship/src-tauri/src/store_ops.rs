@@ -111,8 +111,22 @@ impl Item {
                 .and_then(non_empty)
                 .or_else(|| non_empty(&self.label))
                 .unwrap_or_else(|| "Input".into()),
-            "text" | "slide" => {
-                non_empty(&self.label).unwrap_or_else(|| self.text.chars().take(30).collect())
+            "text" => non_empty(&self.label)
+               .unwrap_or_else(|| self.text.chars().take(30).collect()),
+            "slide" => {
+                let first_line = |c: &str| -> String {
+                    c.trim().lines().next().unwrap_or("").chars().take(30).collect()
+                };
+                non_empty(&self.label)
+                    .or_else(|| {
+                        self.extra
+                            .get("slide")
+                            .and_then(|s| s.get("content"))
+                            .and_then(Value::as_str)
+                            .and_then(|c| non_empty(&first_line(c)))
+                    })
+                    .or_else(|| non_empty(&self.text.chars().take(30).collect::<String>()))
+                    .unwrap_or_else(|| "Slide".into())
             }
             _ => self
                 .src
