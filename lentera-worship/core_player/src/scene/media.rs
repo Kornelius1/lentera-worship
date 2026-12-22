@@ -10,16 +10,27 @@ use crate::renderer::{Gpu, ImageTex, VideoTex};
 
 use super::clock::Clock;
 use super::{PULLED, STARVED};
+use super::cam::CamLive;
 
 const MAX_CATCHUP_PER_TICK: u64 = 2;
 
 pub(crate) fn ndi_name(input: &Option<serde_json::Value>) -> Option<String> {
-    let n = input.as_ref()?.get("ndi")?.as_str()?.trim();
-    if n.is_empty() {
-        None
-    } else {
-        Some(n.to_string())
-    }
+    let input = input.as_ref()?;
+    let get = |key: &str| {
+        input
+            .get(key)
+            .and_then(|v| v.as_str())
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+    };
+    get("ndi")
+        .map(str::to_string)
+        .or_else(|| get("url").map(|u| format!("cam:{u}")))
+}
+
+enum Source {
+    Ndi(Live),
+    Cam(CamLive),
 }
 
 pub(crate) fn is_gif(path: &str) -> bool {
@@ -27,20 +38,25 @@ pub(crate) fn is_gif(path: &str) -> bool {
 }
 
 pub(crate) struct LiveTex {
-    live: Live,
+    source: Source,
     pub(crate) tex: Option<ImageTex>,
 }
 
 impl LiveTex {
     pub(crate) fn new(name: &str) -> Self {
-        Self {
-            live: Live::open(name),
-            tex: None,
-        }
+        let source = match name.strip_prefix("cam:") {
+            Some(url) => Source::Cam(CamLive::open(url)),
+            None => Source::Ndi(Live::open(name)),
+        };
+        Self { source, tex: None }
     }
 
     pub(crate) fn tick(&mut self, gpu: &Gpu) {
-        let Some(f) = self.live.take() else {
+        let frame = match &self.source {
+            Source::Ndi(live) => live.take(),
+            Source::Cam(cam) => cam.take(),
+        };
+        let Some(f) = frame else {
             return;
         };
         let stale = match &self.tex {
@@ -53,7 +69,9 @@ impl LiveTex {
         if let Some(t) = &self.tex {
             gpu.upload_image(t, &f.bgra);
         }
-        self.live.give_back(f.bgra);
+        if let Source::Ndi(live) = &self.source {
+            live.give_back(f.bgra);
+        }
     }
 }
 

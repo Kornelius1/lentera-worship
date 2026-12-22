@@ -160,15 +160,33 @@ function snapshot() {
   return lines;
 }
 
+async function withCam(line) {
+  if (!line.includes('"media":"video"')) return line;
+  const msg = JSON.parse(line);
+  for (const target of [...(msg.layers || []), msg.background]) {
+    const input = target?.input;
+    if (!input || input.ndi || input.media !== "video" || !input.label)
+      continue;
+    try {
+      input.url = await tauri().core.invoke("cam_start", { name: input.label });
+    } catch (err) {
+      console.warn("cam_start:", err);
+    }
+  }
+  return JSON.stringify(msg);
+}
+
 async function run(lines) {
   const invoke = tauri().core.invoke;
+  const send = async (line) =>
+    invoke("native_send", { line: await withCam(line) });
   let fresh = false;
   for (const line of lines) {
-    const started = await invoke("native_send", { line });
+    const started = await send(line);
     fresh = fresh || started === true;
   }
   if (fresh) {
-    for (const line of snapshot()) await invoke("native_send", { line });
+    for (const line of snapshot()) await send(line);
   }
 }
 

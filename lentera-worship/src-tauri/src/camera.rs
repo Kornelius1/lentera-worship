@@ -240,11 +240,15 @@ pub fn cam_stop(hub: State<CameraHub>, name: String) {
     let cams = hub.0.cams.lock().unwrap();
     if let Some(c) = cams.get(&name) {
         let g = c.epoch.fetch_add(1, Ordering::SeqCst) + 1;
-        let (epoch, stop) = (c.epoch.clone(), c.stop.clone());
+        let (epoch, stop, tx) = (c.epoch.clone(), c.stop.clone(), c.tx.clone());
         std::thread::spawn(move || {
             std::thread::sleep(Duration::from_secs(3));
-            if epoch.load(Ordering::SeqCst) == g {
-                stop.store(true, Ordering::Relaxed);
+            while epoch.load(Ordering::SeqCst) == g {
+                if tx.receiver_count() == 0 {
+                    stop.store(true, Ordering::Relaxed);
+                    break;
+                }
+                std::thread::sleep(Duration::from_secs(1));
             }
         });
     }

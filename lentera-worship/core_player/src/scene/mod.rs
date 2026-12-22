@@ -5,6 +5,7 @@ mod message;
 mod perf;
 mod render;
 mod slide;
+mod cam;
 
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::AtomicU32;
