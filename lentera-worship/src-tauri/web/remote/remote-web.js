@@ -21,10 +21,10 @@ const msgText = $("msg-text");
 const msgNote = $("msg-note");
 const msgHide = $("msg-hide");
 const MSG_NOTES = {
-  202: "Terkirim. Menunggu persetujuan operator.",
-  400: "Teks tidak valid (maks. 120 karakter).",
-  403: "Fitur ini dimatikan di aplikasi.",
-  429: "Tunggu beberapa detik sebelum mengirim lagi.",
+  202: "Sent. Waiting for operator approval.",
+  400: "Invalid text (max. 120 characters).",
+  403: "This feature is turned off in the app.",
+  429: "Wait a few seconds before sending again.",
 };
 
 let token = "";
@@ -53,7 +53,7 @@ async function send(action, value, text) {
   } catch {
     return 0;
   }
-  if (r.status === 401) askPin("Sesi berakhir, masukkan PIN lagi");
+  if (r.status === 401) askPin("Session expired, enter the PIN again");
   return r.status;
 }
 
@@ -131,8 +131,8 @@ function renderMessage(s) {
   msgForm.hidden = !m.free;
   msgHide.classList.toggle("on", !!m.on);
   if (!m.preset && !m.free) {
-    msgNote.textContent = "Pesan dari remote dimatikan di aplikasi.";
-  } else if (msgNote.textContent.startsWith("Pesan dari remote")) {
+    msgNote.textContent = "Remote messages are turned off in the app.";
+  } else if (msgNote.textContent.startsWith("Remote messages")) {
     msgNote.textContent = "";
   }
 }
@@ -151,7 +151,7 @@ function askPin(message) {
   }
   token = "";
   sessionStorage.removeItem(KEY);
-  setStatus("Belum tersambung", "bad");
+  setStatus("Not connected", "bad");
   gateErr.textContent = message || "";
   gatePin.value = "";
   gate.hidden = false;
@@ -171,11 +171,11 @@ async function probe(t) {
 function stream() {
   es = new EventSource("/api/events?t=" + encodeURIComponent(token));
   es.onmessage = (e) => {
-    setStatus("Terhubung", "ok");
+    setStatus("Connected", "ok");
     render(JSON.parse(e.data));
   };
   es.onerror = () => {
-    setStatus("Terputus", "bad");
+    setStatus("Disconnected", "bad");
     es.close();
     es = null;
     setTimeout(resume, 2000);
@@ -185,13 +185,13 @@ function stream() {
 async function resume() {
   if (es || !token) return;
   const code = await probe(token);
-  if (code === 401) askPin("Sesi berakhir, masukkan PIN lagi");
+  if (code === 401) askPin("Session expired, enter the PIN again");
   else if (code === 200) stream();
   else setTimeout(resume, 2000);
 }
 
 async function login(pin) {
-  setStatus("Menghubungkan...", "");
+  setStatus("Connecting...", "");
   let r;
   try {
     r = await fetch("/api/login", {
@@ -200,20 +200,20 @@ async function login(pin) {
       body: JSON.stringify({ pin }),
     });
   } catch {
-    askPin("Tidak dapat menjangkau aplikasi");
+    askPin("Can't reach the app");
     return;
   }
   if (r.status === 429) {
     const wait = r.headers.get("retry-after") || "30";
-    askPin("Terlalu banyak percobaan. Coba lagi dalam " + wait + " detik");
+    askPin("Too many attempts. Try again in " + wait + " seconds");
     return;
   }
   if (r.status === 401) {
-    askPin("PIN salah");
+    askPin("Wrong PIN");
     return;
   }
   if (!r.ok) {
-    askPin("Gagal masuk");
+    askPin("Sign-in failed");
     return;
   }
   token = (await r.json()).token;
@@ -244,7 +244,7 @@ msgForm.addEventListener("submit", async (e) => {
   const t = msgText.value.trim();
   if (!t) return;
   const code = await send("msg_text", undefined, t);
-  msgNote.textContent = MSG_NOTES[code] || "Gagal mengirim";
+  msgNote.textContent = MSG_NOTES[code] || "Failed to send";
   if (code === 202) msgText.value = "";
 });
 

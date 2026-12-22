@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="id">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta
@@ -13,7 +13,7 @@
   <body>
     <header>
       <span class="brand">Lentera Remote</span>
-      <span id="status">Menghubungkan...</span>
+      <span id="status">Connecting...</span>
     </header>
 
     <div id="tabs" role="tablist">
@@ -41,14 +41,12 @@
           id="msg-text"
           type="text"
           maxlength="120"
-          placeholder="Ketik pesan (maks. 120 karakter)"
+          placeholder="Type a message (max. 120 characters)"
         />
-        <button type="submit">Kirim untuk disetujui</button>
+        <button type="submit">Send for approval</button>
       </form>
       <p id="msg-note"></p>
-      <button type="button" id="msg-hide" class="wide">
-        Sembunyikan pesan
-      </button>
+      <button type="button" id="msg-hide" class="wide">Hide message</button>
     </div>
 
     <nav id="nav-slides">
@@ -64,7 +62,7 @@
     <div id="gate" hidden>
       <form id="gate-form" autocomplete="off">
         <span class="brand">Lentera Remote</span>
-        <p>Masukkan PIN dari aplikasi</p>
+        <p>Enter the PIN from the app</p>
         <input
           id="gate-pin"
           type="password"
@@ -73,7 +71,7 @@
           aria-label="PIN"
         />
         <div id="gate-err" role="alert"></div>
-        <button type="submit">Sambungkan</button>
+        <button type="submit">Connect</button>
       </form>
     </div>
     <script src="/remote.js"></script>
