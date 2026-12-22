@@ -1,7 +1,7 @@
 name: Release
 on:
   push:
-    tags: ['v*']
+    tags: ["v*"]
 
 permissions:
   contents: write
@@ -30,7 +30,7 @@ jobs:
 
       - uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          workspaces: lentera-worship/src-tauri
+          workspaces: lentera-worship
 
       - run: cargo install tauri-cli --version "=2.12.4" --locked
 
@@ -64,6 +64,35 @@ jobs:
           Copy-Item "$sdk\Bin\x64\Processing.NDI.Lib.x64.dll" lentera-worship/src-tauri/libs/
 
           "NDI_SDK_DIR=$sdk" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+
+      - name: Fetch player DLLs
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.NDI_REPO_TOKEN }}
+        run: |
+          gh release download player-dll-v1 --repo Kornelius1/lentera-private --pattern "player-dll.zip" --dir $env:RUNNER_TEMP --clobber
+          if ($LASTEXITCODE -ne 0) { throw "Download failed" }
+          Expand-Archive -Path "$env:RUNNER_TEMP\player-dll.zip" -DestinationPath lentera-worship/src-tauri/player -Force
+
+      - name: Fetch FFmpeg SDK
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.NDI_REPO_TOKEN }}
+        run: |
+          gh release download player-dll-v1 --repo Kornelius1/lentera-private --pattern "ffmpeg-sdk.zip" --dir $env:RUNNER_TEMP --clobber
+          if ($LASTEXITCODE -ne 0) { throw "Download failed" }
+          $sdk = Join-Path $env:RUNNER_TEMP "ffmpeg-sdk"
+          Expand-Archive -Path "$env:RUNNER_TEMP\ffmpeg-sdk.zip" -DestinationPath $sdk -Force
+          if (-not (Test-Path "$sdk\include\libavcodec\avcodec.h")) { throw "FFmpeg headers not found" }
+          if (-not (Test-Path "$sdk\lib\avcodec.lib")) { throw "avcodec.lib not found" }
+          "FFMPEG_DIR=$sdk" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          
+      - name: Verify bundled DLLs
+        shell: pwsh
+        run: |
+          $required = 'avcodec-63','avformat-63','avutil-61','swresample-7','swscale-10','SpoutLibrary'
+          $missing = $required | Where-Object { -not (Test-Path "lentera-worship/src-tauri/player/$_.dll") }
+          if ($missing) { throw "Missing DLLs: $($missing -join ', ')" }
 
       - id: tauri
         uses: tauri-apps/tauri-action@84b9d35b5fc46c1e45415bdb6144030364f7ebc5 # action-v0.6.2
@@ -119,4 +148,4 @@ jobs:
   #       with:
   #         identifier: Kornelius1.LenteraWorship   # samakan dengan PackageIdentifier di manifest
   #         installers-regex: '-setup\.exe$'
-          # token: 
+  # token:
