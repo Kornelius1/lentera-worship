@@ -1,0 +1,48 @@
+/* ========== AKSESIBILITAS: REDUCED MOTION ========== */
+@media (prefers-reduced-motion: reduce) {
+  #settings-dlg
+    :is(.cf-btn, .scr-btns button, .scr-actions button, .scr-timer button) {
+    transition: none;
+  }
+  #settings-dlg
+    :is(
+      .cf-btn,
+      .scr-btns button,
+      .scr-actions button,
+      .scr-timer button
+    ):active {
+    transform: none;
+  }
+  #settings-dlg button[data-bf] :is(.bf-label, .bf-status) {
+    transition: opacity 0.1s;
+    transform: none;
+  }
+  #settings-dlg button[data-bf][data-state="busy"] .bf-bar {
+    animation-duration: 0.01ms;
+  }
+  #settings-dlg .bf-ico {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+  #settings-dlg button[data-bf][data-state="pulse"] {
+    animation: none;
+  }
+}
+
+/* ========== RESPONSIF ========== */
+@media (max-width: 720px) {
+  #settings-dlg #remote-panel {
+    flex-direction: column;
+  }
+  #settings-dlg .scr-head .scr-type {
+    width: auto;
+    flex: 1 1 140px;
+  }
+  #settings-dlg .scr-btns {
+    width: 100%;
+    margin-left: 0;
+  }
+  #settings-dlg .scr-btns button {
+    flex: 1;
+  }
+}

@@ -1,0 +1,23 @@
+/* ========== TAB OUTPUT ========== */
+#settings-dlg #out-preset {
+  width: var(--st-ctl-w);
+}
+#settings-dlg .st-dim-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: var(--st-ctl-w);
+  box-sizing: border-box;
+  color: var(--fg-dim);
+}
+#settings-dlg .st-dim-group input[type="number"] {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+}
+#settings-dlg #out-status {
+  min-height: 1.2em;
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--fg-dim);
+}

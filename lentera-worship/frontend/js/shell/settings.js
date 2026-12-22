@@ -11,6 +11,8 @@ import {
 } from "../stage/native-bridge.js";
 import { runBtn } from "../core/button-feedback.js";
 import { buildTimerControls } from "../stage/timer-controls.js";
+import { copyButton } from "../ui/copy-button.js";
+import { getRemoteMsgCfg, setRemoteMsgCfg } from "../stage/remote.js";
 
 const invoke = (cmd, args) => window.__TAURI__.core.invoke(cmd, args);
 const $ = (id) => document.getElementById(id);
@@ -27,6 +29,12 @@ const preset = $("out-preset");
 const customRow = $("out-custom");
 const outW = $("out-w");
 const outH = $("out-h");
+
+const msgFree = $("rc-msg-free");
+msgFree.checked = getRemoteMsgCfg().free;
+msgFree.addEventListener("change", () =>
+  setRemoteMsgCfg({ free: msgFree.checked }),
+);
 
 function showOutput() {
   const o = loadOutput();
@@ -246,11 +254,18 @@ function readRemoteConfig() {
   return cfg;
 }
 
+let remoteInfo = null;
 function showRemoteInfo(info) {
+  remoteInfo = info;
   $("remote-qr").innerHTML = info.qr;
   $("remote-url").textContent = info.address;
   $("remote-pin").textContent = info.pin;
 }
+
+$("remote-url-copy").append(
+  copyButton(() => remoteInfo?.address, "Copy address"),
+);
+$("remote-pin-copy").append(copyButton(() => remoteInfo?.pin, "Copy PIN"));
 
 async function refreshRemote() {
   try {

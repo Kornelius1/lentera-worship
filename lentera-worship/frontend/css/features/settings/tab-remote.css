@@ -1,0 +1,62 @@
+/* ========== TAB REMOTE (WEB, OSC, MIDI) ========== */
+#settings-dlg #remote-panel {
+  display: flex;
+  align-items: flex-start;
+  gap: 20px;
+}
+#settings-dlg #remote-qr {
+  flex: none;
+  width: 160px;
+  height: 160px;
+  background: #fff;
+  border-radius: 4px;
+  overflow: hidden;
+}
+#settings-dlg #remote-qr svg,
+#settings-dlg #remote-qr img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+#settings-dlg .st-kv {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 0;
+  margin: 0 0 8px;
+}
+#settings-dlg .st-kv dt {
+  margin: 0;
+  padding-right: 16px;
+}
+#settings-dlg .st-kv dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#settings-dlg .st-remote-info .st-hint {
+  margin: 0 0 2px;
+  padding: 0;
+}
+#settings-dlg .st-remote-info .st-hint:first-of-type {
+  margin-top: 10px;
+}
+#settings-dlg .st-remote-info .st-hint:last-of-type {
+  margin-bottom: 12px;
+}
+#settings-dlg .st-grid input[type="number"],
+#settings-dlg .st-grid input[type="text"],
+#settings-dlg .st-grid select {
+  width: 100%;
+  min-width: 0;
+  text-align: left;
+}
+#settings-dlg .st-grid input[type="number"] {
+  text-align: center;
+}
+#settings-dlg .st-save {
+  align-items: center;
+  margin-top: 18px;
+}
+#settings-dlg .st-save #rc-status {
+  margin: 0;
+}

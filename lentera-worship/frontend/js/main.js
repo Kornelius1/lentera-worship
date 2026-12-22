@@ -51,6 +51,7 @@ import { initProps } from "./stage/props.js";
 import { initRemote } from "./stage/remote.js";
 import "./songs/lyrics-fill-ui.js";
 import { installColorPicker } from "./ui/color-picker.js";
+import { initContextMenu } from "./ui/context-menu.js";
 
 const applyOutputRatio = () => {
   const o = loadOutput();
@@ -76,6 +77,7 @@ initTransitionUi();
 initSettingsTabs();
 applyOutputRatio();
 installColorPicker();
+initContextMenu();
 
 await onBackgroundChange((bg) => {
   state.bg = bg;

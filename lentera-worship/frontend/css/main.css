@@ -7,6 +7,7 @@
 @import url("dialogs/screens-popup.css");
 @import url("dialogs/confirm-about.css");
 @import url("radius.css");
+@import url("dialogs/context-menu.css");
 @import url("panes/pane-colors.css");
 @import url("panes/pane-title.css");
 @import url("panes/library.css");
@@ -26,4 +27,4 @@
 @import url("chrome/bottom.css");
 @import url("features/bible.css");
 @import url("features/song.css");
-@import url("features/settings.css");
+@import url("features/settings/index.css");

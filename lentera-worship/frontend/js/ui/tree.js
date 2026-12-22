@@ -281,7 +281,7 @@ export function createTree(cfg) {
       const ok = await askConfirm({
         key: "delete",
         title: targets.length === 1 ? "Delete item" : "Delete items",
-        message: `Remove ${label} from “${g.name}”?\nThe original file on disk is not deleted.`,
+        message: `Remove ${label} from “${g.name}”?\nThe original files on disk are not deleted.`,
       });
       if (!ok) return;
       multiSel.clear();

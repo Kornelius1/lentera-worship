@@ -1,0 +1,89 @@
+/* copy remote web */
+
+.copy-btn {
+  margin-left: 6px;
+  padding: 2px 6px;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: 4px;
+  opacity: 0.7;
+  cursor: pointer;
+}
+.copy-btn:hover {
+  opacity: 1;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+/* message request remote web */
+.rm-box {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 99999;
+  width: min(360px, calc(100vw - 32px));
+  max-height: 60vh;
+  overflow: auto;
+  padding: 8px;
+  background: #252526;
+  border: 1px solid #0d0d0d;
+  border-radius: 4px;
+  font-size: 13px;
+  color: #ddd;
+}
+.rm-head {
+  margin-bottom: 6px;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #999;
+}
+.rm-item {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 6px;
+  padding: 6px 8px;
+  background: var(--c-card, #2d2d2d);
+  border-left: 4px solid #555;
+  border-radius: 2px;
+}
+.rm-item:last-child {
+  margin-bottom: 0;
+}
+.rm-item p {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: #eee;
+  word-break: break-word;
+}
+.rm-item button {
+  padding: 3px 12px;
+  font: inherit;
+  color: #ddd;
+  background: #2d2d2d;
+  border: 1px solid #3a3a3a;
+  border-radius: 2px;
+  cursor: pointer;
+}
+.rm-item button:hover {
+  background: #3a3a3a;
+}
+.rm-item .rm-ok {
+  color: #121212;
+  background: var(--accent, #e5a64b);
+  border-color: var(--accent, #e5a64b);
+}
+.rm-item .rm-ok:hover {
+  background: var(--accent-hi, #f0b866);
+}
+.st-remote-info .st-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+.st-remote-info #remote-reset {
+  margin-top: 4px;
+}

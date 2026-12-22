@@ -40,7 +40,29 @@
   cursor: pointer;
 }
 .cf-skip input {
-  accent-color: var(--accent);
+  appearance: none;
+  -webkit-appearance: none;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  background: #1b1b1b;
+  border: 1px solid #3a3a3a;
+  border-radius: 3px;
+  cursor: pointer;
+}
+.cf-skip input:hover {
+  border-color: #555;
+}
+.cf-skip input:checked {
+  background: var(--accent)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-6.5' fill='none' stroke='%23121212' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    center / 12px no-repeat;
+  border-color: var(--accent);
+}
+.cf-skip input:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--accent-ring);
 }
 .cf-btns {
   display: flex;
@@ -81,12 +103,12 @@
   box-shadow: 0 0 0 2px var(--accent-ring);
 }
 .cf-danger {
-  background: #5c2330;
-  color: #ffb3c0;
+  color: #fff;
+  background: #c62828;
 }
 .cf-danger:hover {
-  background: #702a3b;
-  color: #ffb3c0;
+  color: #fff;
+  background: #d63a3a;
 }
 
 #about-dlg {

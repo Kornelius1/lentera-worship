@@ -1,0 +1,36 @@
+@keyframes bf-fill {
+  to {
+    transform: scaleX(1);
+  }
+}
+@keyframes bf-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+#settings-dlg button[data-bf][data-state="pulse"] .bf-label {
+  opacity: 0;
+  transform: translateY(-70%);
+}
+#settings-dlg button[data-bf][data-state="pulse"] .bf-status {
+  opacity: 1;
+  transform: none;
+}
+#settings-dlg button[data-bf][data-state="pulse"] {
+  animation: bf-pulse 0.55s ease-out;
+  color: var(--st-accent);
+}
+
+@keyframes bf-pulse {
+  0% {
+    box-shadow: 0 0 0 0 var(--st-ring);
+    transform: scale(0.96);
+  }
+  60% {
+    transform: scale(1.03);
+  }
+  100% {
+    box-shadow: 0 0 0 10px rgba(74, 158, 255, 0);
+    transform: scale(1);
+  }
+}

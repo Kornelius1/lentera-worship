@@ -1,0 +1,47 @@
+/* ========== HEADER, TAB, BODY, FOOTER ========== */
+.st-head {
+  display: flex;
+  align-items: flex-end;
+  gap: 24px;
+  padding: 14px 20px 0;
+  border-bottom: 1px solid var(--st-line);
+  flex: none;
+}
+.st-tabs {
+  display: flex;
+  gap: 4px;
+}
+.st-tabs button {
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  color: inherit;
+  opacity: 0.65;
+  padding: 8px 14px;
+  cursor: pointer;
+  font: inherit;
+}
+.st-tabs button:hover {
+  opacity: 0.9;
+}
+.st-tabs button.on {
+  opacity: 1;
+  border-bottom-color: var(--st-accent);
+}
+#settings-dlg .st-tabs button:focus-visible {
+  outline: 1px solid var(--st-accent);
+  outline-offset: 2px;
+}
+.st-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 16px 20px;
+}
+.st-foot {
+  flex: none;
+  display: flex;
+  justify-content: flex-end;
+  padding: 10px 20px;
+  border-top: 1px solid var(--st-line);
+}

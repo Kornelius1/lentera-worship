@@ -144,14 +144,22 @@
         <div class="st-remote-info">
           <dl class="st-kv">
             <dt>Address</dt>
-            <dd>: <b id="remote-url"></b></dd>
+            <dd>: <b id="remote-url"></b><span id="remote-url-copy"></span></dd>
             <dt>PIN</dt>
-            <dd>: <b id="remote-pin"></b></dd>
+            <dd>: <b id="remote-pin"></b><span id="remote-pin-copy"></span></dd>
           </dl>
           <p class="st-hint">
             Your phone and computer must be on the same Wi-Fi. Scan the QR code
             to sign in instantly.
           </p>
+          <p class="st-hint">
+            Not encrypted, so a "not secure" browser warning is expected. Use
+            only on a network you trust.
+          </p>
+          <label class="st-check">
+            <input id="rc-msg-free" type="checkbox" />
+            <span>Allow typed messages from remote</span>
+          </label>
           <button id="remote-reset" type="button" class="cf-btn">
             Reset PIN
           </button>

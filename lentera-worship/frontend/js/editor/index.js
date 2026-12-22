@@ -144,9 +144,9 @@ async function cancel() {
   endEdit();
   if (!isDirty()) return close();
   const ok = await askConfirm({
-    key: "discard-edit",
     title: "Discard changes",
     message: "Changes to these slides have not been saved. Discard?",
+    okText: "Discard",
   });
   if (ok) close();
 }
