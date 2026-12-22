@@ -86,6 +86,7 @@ pub fn run() {
             props::props_save,
             remote::remote_slide_changed,
             remote_web::remote_web_state,
+            remote_web::remote_web_messages,
             remote_web::remote_web_info,
             remote_web::remote_web_reset,
             remote::remote_config_get,

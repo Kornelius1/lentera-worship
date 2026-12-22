@@ -116,9 +116,21 @@ pub fn exe_path(app: &AppHandle) -> Result<PathBuf, String> {
 
 fn player_command(app: &AppHandle, exe: &Path) -> Command {
     let mut cmd = Command::new(exe);
+    let mut paths: Vec<PathBuf> = Vec::new();
     if let Some(dir) = dll_dir(app).and_then(|d| std::path::absolute(d).ok()) {
-        let old = std::env::var("PATH").unwrap_or_default();
-        cmd.env("PATH", format!("{};{old}", dir.display()));
+        paths.push(dir);
+    }
+    if let Some(dir) = std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(Path::to_path_buf))
+    {
+        paths.push(dir);
+    }
+    paths.extend(std::env::split_paths(
+        &std::env::var_os("PATH").unwrap_or_default(),
+    ));
+    if let Ok(joined) = std::env::join_paths(paths) {
+        cmd.env("PATH", joined);
     }
     #[cfg(windows)]
     {

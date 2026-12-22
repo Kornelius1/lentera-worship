@@ -9,7 +9,7 @@ pub fn init(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         tauri::path::BaseDirectory::Resource,
     ) {
         if let Err(e) = bible_state.load_sqlite(&sqlite_path) {
-            eprintln!("Peringatan load SQLite Alkitab: {}", e);
+            eprintln!("Warning: failed to load Bible SQLite: {}", e);
         }
     }
     app.manage(bible_state);
@@ -48,7 +48,7 @@ pub fn init(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     }
     crate::remote::start(app.handle());
     if let Err(e) = crate::remote_web::start(app.handle()) {
-        eprintln!("Remote web gagal start: {e}");
+        eprintln!("Remote web failed to start: {e}");
     }
     Ok(())
 }
