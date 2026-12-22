@@ -134,6 +134,22 @@
   box-shadow: 0 0 0 1px var(--accent);
 }
 
+.pp-info {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 8px;
+  height: 8px;
+  margin-left: 1px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  font-size: 8px;
+  line-height: 1;
+  vertical-align: middle;
+  position: relative;
+  top: -1.2px;
+  cursor: help;
+}
 /* slider opacity */
 .pp-ctl > input[type="range"] {
   flex: 1;

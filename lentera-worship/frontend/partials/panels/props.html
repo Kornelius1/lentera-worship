@@ -24,14 +24,25 @@
         </div>
 
         <div class="pp-row pp-row-area">
-          <label class="pp-label" for="p-stage-text">Stage text</label>
+          <label class="pp-label" for="p-stage-text">
+            Stage text
+            <span
+              class="pp-info"
+              title="Shown only on the stage screen, not to the congregation. Useful when the stage can't read the text in a motion lyric video."
+              >i</span
+            >
+          </label>
           <textarea
             id="p-stage-text"
             rows="4"
-            placeholder="Text for the stage screen, not shown to the congregation"
+            placeholder="Stage screen text"
+            aria-describedby="p-stage-text-hint"
           ></textarea>
+          <span id="p-stage-text-hint" hidden>
+            Shown only on the stage screen, not to the congregation. Useful when
+            the stage can't read the text in a motion lyric video.
+          </span>
         </div>
-
         <div class="pp-row">
           <label class="pp-label" for="p-opacity">Opacity</label>
           <div class="pp-ctl">
