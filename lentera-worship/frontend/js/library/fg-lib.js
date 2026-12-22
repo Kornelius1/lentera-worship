@@ -9,7 +9,7 @@ import {
   showSlide,
   initBlankDeck,
 } from "../sorter/fg-slides.js";
-import { resolveTag } from "./fg-tag-presets.js";
+import { TAG_PRESETS, mergeTags } from "./fg-tag-presets.js";
 import { itemName } from "../core/store.js";
 import { createRemoteStore } from "../core/remote-store.js";
 
@@ -181,7 +181,7 @@ async function syncBundle() {
       const first = (s.content || "").trim().split("\n")[0].slice(0, 40);
       return {
         label: first || `Slide ${s.slide_number}`,
-        tag: resolveTag(s.group_name),
+        tag: resolveTag(s.group_name) ?? undefined,
         slide: s,
       };
     }),
@@ -317,6 +317,12 @@ export function initLibrary() {
     sel: () => ({ gid: lib.s.gid, iid: lib.s.iid }),
     itemName,
     filters: LIB_FILTER,
+    tagPresets: () =>
+      mergeTags(
+        lib.s.groups.flatMap((g) =>
+          g.items.map((it) => it.extra?.tag).filter(Boolean),
+        ),
+      ),
     kindOf: libKindOf,
     api: {
       selectGroup: lib.selectGroup,
@@ -336,6 +342,7 @@ export function initLibrary() {
       addFiles: (gid, paths) => lib.addFiles(gid, paths, libKindOf),
       addBlank: lib.addBlank,
       moveItem: lib.moveItem,
+      setTag: (gid, iid, tag) => lib.setTag(gid, iid, tag),
     },
     onActivate: (g, it) => {
       const t = textOf(it);
@@ -348,7 +355,6 @@ export function initLibrary() {
       if (it.kind === "image" || it.kind === "video") {
         return [
           { label: "Use as background", run: () => pick(it.src, it.kind) },
-          { label: "Add to slide", run: () => addMediaLayer(it) },
         ];
       }
       if (it.kind === "input" && it.input?.media === "video") {

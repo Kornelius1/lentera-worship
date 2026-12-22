@@ -305,6 +305,11 @@ export function createTree(cfg) {
     if (ok) cfg.api.deleteGroup(g.id);
   }
 
+  async function tagSelected(gid, tag) {
+    for (const iid of [...multiSel]) await cfg.api.setTag(gid, iid, tag);
+    render();
+  }
+
   async function addFilesToSelected() {
     let g = group(cfg.sel().gid);
     if (!g || ro(g.id))
@@ -317,6 +322,8 @@ export function createTree(cfg) {
     const paths = Array.isArray(r) ? r : [r];
     open.add(g.id);
     await cfg.api.addFiles(g.id, paths);
+    const pref = sortPref.get(g.id);
+    if (pref) await cfg.api.sortGroup(g.id, pref.by, pref.dir);
     render();
   }
 
@@ -410,9 +417,25 @@ export function createTree(cfg) {
     const it = g && g.items.find((x) => x.id === row.dataset.iid);
     if (!it) return;
     if (!multiSel.has(it.id)) setSingleSelection(g.id, it.id);
-    const entries = cfg.contextMenu(g, it);
-    if (entries && entries.length)
-      showPopup(entries, { x: e.clientX, y: e.clientY });
+
+    const entries = [...(cfg.contextMenu(g, it) || [])];
+    if (multiSel.size > 1 && cfg.api.setTag) {
+      const presets = cfg.tagPresets?.() || [];
+      entries.push({ sep: true });
+      entries.push({
+        label: `Set tag (${multiSel.size} items)`,
+        submenu: [
+          ...presets.map((t) => ({
+            label: t.name,
+            color: t.color,
+            run: () => tagSelected(g.id, t),
+          })),
+          { sep: true },
+          { label: "Clear tag", run: () => tagSelected(g.id, null) },
+        ],
+      });
+    }
+    if (entries.length) showPopup(entries, { x: e.clientX, y: e.clientY });
   });
   list.addEventListener("keydown", (e) => {
     if (e.target.closest(".ex-edit")) return;
