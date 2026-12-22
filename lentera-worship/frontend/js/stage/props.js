@@ -2,6 +2,7 @@ import { invoke, convertFileSrc, openDialog } from "../core/tauri.js";
 import { loadOutput } from "../../shared/output-state.js";
 import { setStatus } from "../core/utils.js";
 import { nativeSetProp, nativeClearProps } from "./native-bridge.js";
+import { emit } from "../core/bus.js";
 
 const POS = {
   full: {
@@ -41,6 +42,20 @@ const ALPHA = [
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, Number(v) || 0));
 const r1 = (v) => Math.round(v * 10) / 10;
+
+export const exportProps = () => ({
+  items: structuredClone(items),
+  active: [...active],
+});
+
+export async function importProps(data) {
+  if (!data || !Array.isArray(data.items)) return;
+  await clearProps();
+  lastCleared = [];
+  items = structuredClone(data.items).filter((x) => x && x.id && x.path);
+  await save();
+  await restoreProps(data.active || []);
+}
 
 function readRatio(it) {
   return new Promise((resolve) => {
@@ -91,7 +106,10 @@ const thumbs = new Map();
 
 const extOf = (p) => (p.split(".").pop() || "").toLowerCase();
 const baseOf = (p) => p.split(/[\\/]/).pop() || p;
-const notify = () => listeners.forEach((f) => f());
+const notify = () => {
+  listeners.forEach((f) => f());
+  emit("props-changed");
+};
 
 export const activeProps = () => [...active];
 export const onPropsChange = (f) => listeners.push(f);
@@ -99,11 +117,11 @@ export const onPropsChange = (f) => listeners.push(f);
 async function save() {
   try {
     await invoke("props_save", { json: JSON.stringify(items, null, 2) });
+    emit("props-changed");
   } catch (err) {
     console.error("props_save:", err);
   }
 }
-
 async function load() {
   try {
     const raw = await invoke("props_load");

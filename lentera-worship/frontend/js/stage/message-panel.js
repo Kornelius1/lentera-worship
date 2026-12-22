@@ -1,4 +1,5 @@
 import { $, setStatus } from "../core/utils.js";
+import { emit } from "../core/bus.js";
 import * as Msg from "./message-state.js";
 
 const KEY = "pc.msg.quick";
@@ -24,6 +25,27 @@ const MODES = [
   ["full", "Full screen"],
 ];
 
+let refreshQuick = null;
+const FIELDS = ["text", "mode", "pos", "size", "speed", "color", "bg"];
+export const exportMessages = () => ({
+  quick: quick.map((q) => ({ ...q })),
+  draft: readStyle ? readStyle() : null,
+  auto: readAuto ? readAuto() : 0,
+});
+
+export function importMessages(data) {
+  if (!data || !Array.isArray(data.quick)) return;
+  quick = data.quick.map((q) => ({ ...q }));
+  saveQuick();
+  refreshQuick?.();
+  if (!data.draft || !$("mg-text")) return;
+  for (const key of FIELDS) {
+    if (data.draft[key] != null) $(`mg-${key}`).value = data.draft[key];
+  }
+  $("mg-auto").value = data.auto || 0;
+  $("mg-mode").dispatchEvent(new Event("input", { bubbles: true }));
+}
+
 let quick = [];
 function loadQuick() {
   try {
@@ -39,6 +61,7 @@ function saveQuick() {
     localStorage.setItem(KEY, JSON.stringify(quick));
   } catch {}
   quickListeners.forEach((f) => f());
+  emit("message-changed");
 }
 
 let readStyle = null;
@@ -146,6 +169,7 @@ export function initMessagePanel() {
       use.onclick = () => {
         f("mg-text").value = q.text;
         updatePreview();
+        emit("message-changed");
       };
       use.ondblclick = () => {
         f("mg-text").value = q.text;
@@ -198,6 +222,9 @@ export function initMessagePanel() {
   });
 
   Msg.onMessageChange((m) => body.classList.toggle("live", m.visible));
+
+  refreshQuick = renderQuick;
+  body.addEventListener("input", () => emit("message-changed"));
 
   loadQuick();
   renderQuick();

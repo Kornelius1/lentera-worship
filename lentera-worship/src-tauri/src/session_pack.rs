@@ -2,6 +2,8 @@ use crate::pro_parser::media::safe_relative;
 use serde::Deserialize;
 use serde_json::Value;
 use std::collections::HashMap;
+use std::collections::hash_map::DefaultHasher;
+use std::hash::Hasher;
 use std::fs::{self, File};
 use std::io::{self, Read, Seek, Write};
 use std::path::{Path, PathBuf};
@@ -107,7 +109,12 @@ pub fn export_session(req: ExportRequest) -> Result<Vec<String>, String> {
     for (abs, rel) in &order {
         add_file(&mut zip, rel, Path::new(abs))?;
     }
-
+    data["origins"] = Value::Object(
+        order
+            .iter()
+            .map(|(abs, rel)| (rel.clone(), Value::from(abs.clone())))
+            .collect(),
+    );
     data["version"] = Value::from(VERSION);
     zip.start_file("manifest.json", SimpleFileOptions::default())
         .map_err(e)?;
@@ -173,25 +180,77 @@ pub fn import_session(pack: &Path, data_dir: &Path) -> Result<Value, String> {
                 "unsupported package version {ver} (expected {VERSION})"
             ));
         }
+        let origins = v["origins"].take();
+        let store = data_dir.join("sessions").join("media");
+        let mut done: HashMap<String, String> = HashMap::new();
         let mut bad: Option<String> = None;
         walk(&mut v, &mut |s: &mut String| {
-            if s.starts_with("media/") {
-                if safe_relative(s) {
-                    let abs = dir.join(s.as_str()).to_string_lossy().replace('\\', "/");
-                    *s = abs;
-                } else {
-                    bad = Some(s.clone());
+            if !s.starts_with("media/") {
+                return;
+            }
+            if let Some(path) = done.get(s.as_str()) {
+                *s = path.clone();
+                return;
+            }
+            if !safe_relative(s) {
+                bad = Some(format!("unsafe path in manifest: {s}"));
+                return;
+            }
+            let origin = origins.get(s.as_str()).and_then(Value::as_str);
+            match settle(&dir.join(s.as_str()), &store, origin) {
+                Ok(path) => {
+                    done.insert(s.clone(), path.clone());
+                    *s = path;
                 }
+                Err(x) => bad = Some(x),
             }
         });
         if let Some(b) = bad {
-            return Err(format!("unsafe path in manifest: {b}"));
+            return Err(b);
         }
         Ok(v)
     })();
-
-    if result.is_err() {
-        let _ = fs::remove_dir_all(&dir);
-    }
+    let _ = fs::remove_dir_all(&dir);
     result
+}
+
+fn settle(extracted: &Path, store: &Path, origin: Option<&str>) -> Result<String, String> {
+    let size = fs::metadata(extracted).map_err(e)?.len();
+    if let Some(o) = origin {
+        let same = fs::metadata(o)
+            .map(|m| m.is_file() && m.len() == size)
+            .unwrap_or(false);
+        if same && Path::new(o).is_absolute() {
+            return Ok(o.to_string());
+        }
+    }
+
+    let mut hasher = DefaultHasher::new();
+    let mut file = File::open(extracted).map_err(e)?;
+    let mut buf = vec![0u8; 1 << 20];
+    loop {
+        let n = file.read(&mut buf).map_err(e)?;
+        if n == 0 {
+            break;
+        }
+        hasher.write(&buf[..n]);
+    }
+    drop(file);
+
+    let name = extracted
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let clean = match name.split_once('-') {
+        Some((num, rest)) if num.chars().all(|c| c.is_ascii_digit()) => rest,
+        _ => name.as_str(),
+    };
+
+    let folder = store.join(format!("{:016x}", hasher.finish()));
+    fs::create_dir_all(&folder).map_err(e)?;
+    let target = folder.join(clean);
+    if !target.is_file() {
+        fs::rename(extracted, &target).map_err(e)?;
+    }
+    Ok(target.to_string_lossy().replace('\\', "/"))
 }

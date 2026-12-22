@@ -123,7 +123,7 @@ on("lib-changed", syncCamsSoon);
 await initScreens();
 mountScreensQuick(document.getElementById("tb-screens"));
 await initStageBridge();
+await initProps();
 await initSessionTracking();
 await openLaunchFile();
-await initProps();
 await initRemote();

@@ -316,7 +316,10 @@ impl Store {
         if g.items.iter().any(|x| x.same(&cand)) {
             return (Outcome::Dup, None);
         }
-        cand.id = new_id();
+        let keep_id = cand.kind == "slide" && incoming.contains_key("id");
+        if !keep_id {
+            cand.id = new_id();
+        }
         cand.added = now_ms();
         g.items.push(cand.clone());
         (Outcome::Ok, Some(cand))

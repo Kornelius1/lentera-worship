@@ -7,10 +7,12 @@ import { lib } from "../library/fg-lib.js";
 import * as G from "../library/bg-lib-store.js";
 import { emit, on } from "./bus.js";
 import { askSave } from "../ui/confirm.js";
+import { exportProps, importProps } from "../stage/props.js";
+import { exportMessages, importMessages } from "../stage/message-panel.js";
 
 const EXT = "lentera";
 const FILTERS = [{ name: "Lentera Worship session", extensions: [EXT] }];
-const ALL = { workspace: true, background: true };
+const ALL = { workspace: true, background: true, props: true, messages: true };
 
 const withExt = (p) =>
   p.toLowerCase().endsWith("." + EXT) ? p : `${p}.${EXT}`;
@@ -90,6 +92,8 @@ async function writeSession(dest, opt, silent = false) {
     data.workspace = { bundleName: state.bundleName, slides: state.slides };
     data.library = { groups: lib.s.groups };
   }
+  if (opt.props) data.props = exportProps();
+  if (opt.messages) data.messages = exportMessages();
   if (opt.background) {
     data.background = { groups: G.store.s.groups, active: state.bg };
   }
@@ -174,10 +178,13 @@ function chooseScope() {
     };
 
     const ws = row(
-      "Workspace",
+      "Slide Foreground",
       "Slides with your edits, and the media library",
     );
     const bg = row("Background", "Background groups and the active background");
+    const pr = row("Props", "Prop list and which props are active");
+    const msg = row("Messages", "Quick messages and the message panel");
+    const rows = [ws, bg, pr, msg];
     const cancel = mk("button", "cf-btn", "Cancel");
     const ok = mk("button", "cf-btn", "Export");
     const btns = mk("div", "cf-btns");
@@ -187,8 +194,7 @@ function chooseScope() {
     box.append(
       mk("div", "cf-title", "Export session"),
       mk("div", "cf-msg", "Choose what to include:"),
-      ws.l,
-      bg.l,
+      ...rows.map((r) => r.l),
       btns,
     );
     const overlay = mk("div", "cf-overlay");
@@ -196,10 +202,9 @@ function chooseScope() {
     document.body.appendChild(overlay);
 
     const sync = () => {
-      ok.disabled = !ws.c.checked && !bg.c.checked;
+      ok.disabled = rows.every((r) => !r.c.checked);
     };
-    ws.c.addEventListener("change", sync);
-    bg.c.addEventListener("change", sync);
+    rows.forEach((r) => r.c.addEventListener("change", sync));
 
     const onKey = (e) => {
       e.stopPropagation();
@@ -213,7 +218,12 @@ function chooseScope() {
 
     cancel.addEventListener("click", () => finish(null));
     ok.addEventListener("click", () =>
-      finish({ workspace: ws.c.checked, background: bg.c.checked }),
+      finish({
+        workspace: ws.c.checked,
+        background: bg.c.checked,
+        props: pr.c.checked,
+        messages: msg.c.checked,
+      }),
     );
     overlay.addEventListener("mousedown", (e) => {
       if (e.target === overlay) finish(null);
@@ -233,7 +243,8 @@ export async function openSessionPath(pack) {
     if (d.library) {
       for (const g of d.library.groups || []) {
         const t = await lib.ensureGroup(g.name);
-        if (t) await lib.copyInMany(t.id, g.items || []);
+        const list = (g.items || []).filter((i) => !i.placeholder);
+        if (t && list.length) await lib.copyInMany(t.id, list);
       }
     }
     if (d.background) {
@@ -245,9 +256,17 @@ export async function openSessionPath(pack) {
       if (d.background.active) await setBackground(d.background.active);
     }
     if (d.workspace) {
-      applySlides(d.workspace.slides || [], [], d.workspace.bundleName);
-      emit("bundle:imported");
+      const name = d.workspace.bundleName;
+      const group = d.library && lib.s.groups.find((g) => g.name === name);
+      if (group) {
+        lib.selectGroup(group.id);
+      } else {
+        applySlides(d.workspace.slides || [], [], name);
+        emit("bundle:imported");
+      }
     }
+    await importProps(d.props);
+    importMessages(d.messages);
     currentPath = pack;
     pushRecent(pack);
     setStatus(`Opened: ${baseName(pack)}`);
@@ -293,6 +312,8 @@ export async function initSessionTracking() {
     "slide:edited",
     "layer:added",
     "background-changed",
+    "props-changed",
+    "message-changed",
   ])
     on(ev, markDirty);
 
