@@ -10,7 +10,7 @@ import { state } from "../core/state.js";
 import { refreshPreviewBackground } from "../stage/preview.js";
 
 export const selectTile = (it) => {
-  ps.tileSel = it.id;
+ps.tileSel = it.id;
   refreshArea();
   syncSettings();
 };

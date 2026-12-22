@@ -33,10 +33,28 @@ function loadQuick() {
     quick = SEED.slice();
   }
 }
+
 function saveQuick() {
   try {
     localStorage.setItem(KEY, JSON.stringify(quick));
   } catch {}
+  quickListeners.forEach((f) => f());
+}
+
+let readStyle = null;
+let readAuto = null;
+const quickListeners = [];
+
+export const onQuickChange = (f) => quickListeners.push(f);
+export const quickMessages = () => quick.map((q) => q.text);
+export function showQuick(i) {
+  const q = quick[i];
+  if (!q || !readStyle) return undefined;
+  return Msg.showMessage({ ...readStyle(), text: q.text }, readAuto());
+}
+export function showWithPanelStyle(text) {
+  if (!readStyle) return undefined;
+  return Msg.showMessage({ ...readStyle(), text }, readAuto());
 }
 
 export function initMessagePanel() {
@@ -89,6 +107,8 @@ export function initMessagePanel() {
     bg: f("mg-bg").value,
   });
   const auto = () => Math.max(0, Number(f("mg-auto").value) || 0);
+  readStyle = read;
+  readAuto = auto;
 
   function syncVisibility() {
     const mode = f("mg-mode").value;

@@ -5,6 +5,7 @@ import {
   clearBackground,
   setBackgroundVisible,
   isBackgroundVisible,
+  onBackgroundVisible,
 } from "../../shared/background-state.js";
 import * as G from "../library/bg-lib-store.js";
 import { ps } from "./bg-slides-shared.js";
@@ -51,13 +52,15 @@ export function initBackgroundPanel() {
   eye.addEventListener("click", async () => {
     if (!ps.cur) return;
     await setBackgroundVisible(!isBackgroundVisible());
-    syncEye();
   });
   eye.addEventListener("contextmenu", async (e) => {
-    // right-click: remove the selection
     e.preventDefault();
     await clearBackground();
     syncEye();
+  });
+  onBackgroundVisible(() => {
+    syncEye();
+    refreshArea();
   });
 
   initBgMenu();

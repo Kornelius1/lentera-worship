@@ -65,7 +65,7 @@ export function refreshArea() {
   for (const it of items) {
     const t = tiles.get(it.id);
     t.tile.classList.toggle("sel", ps.tileSel === it.id);
-    t.tile.classList.toggle("live", isLive(it));
+    t.tile.classList.toggle("live", isBackgroundVisible() && isLive(it));
   }
 }
 

@@ -171,6 +171,14 @@ export async function clearProps() {
   notify();
 }
 
+export const propsList = () =>
+  items.map((it) => ({ label: it.name, on: active.has(it.id) }));
+
+export const toggleProp = (i) => {
+  const it = items[i];
+  return it ? toggle(it) : undefined;
+};
+
 export async function restoreProps(ids) {
   for (const id of ids) {
     const it = items.find((x) => x.id === id);

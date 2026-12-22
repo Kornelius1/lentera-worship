@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#14110d" />
+    <title>Lentera Remote</title>
+    <link rel="stylesheet" href="/remote.css" />
+  </head>
+  <body>
+    <header>
+      <span class="brand">Lentera Remote</span>
+      <span id="status">Menghubungkan...</span>
+    </header>
+
+    <div id="tabs" role="tablist">
+      <button type="button" data-tab="live" class="on">Live</button>
+      <button type="button" data-tab="props">Props</button>
+      <button type="button" data-tab="msg">Message</button>
+    </div>
+
+    <div id="live">
+      <div class="label">Slide Foreground</div>
+      <div id="list"></div>
+      <div class="label">Slide Background</div>
+      <div id="bgstrip"></div>
+    </div>
+
+    <div id="proppane" class="pane" hidden>
+      <button type="button" id="prop-clear" class="wide">Clear props</button>
+      <div id="propgrid" class="grid"></div>
+    </div>
+
+    <div id="msgpane" class="pane" hidden>
+      <div id="presets" class="grid"></div>
+      <form id="msg-form" autocomplete="off">
+        <input
+          id="msg-text"
+          type="text"
+          maxlength="120"
+          placeholder="Ketik pesan (maks. 120 karakter)"
+        />
+        <button type="submit">Kirim untuk disetujui</button>
+      </form>
+      <p id="msg-note"></p>
+      <button type="button" id="msg-hide" class="wide">
+        Sembunyikan pesan
+      </button>
+    </div>
+
+    <nav id="nav-slides">
+      <button id="prev">Prev</button>
+      <button id="next" class="next">Next</button>
+      <div class="row">
+        <button id="blank">Hide Foreground</button>
+        <button id="clear">Hide Background</button>
+        <button id="clearall">Clear All</button>
+      </div>
+    </nav>
+
+    <div id="gate" hidden>
+      <form id="gate-form" autocomplete="off">
+        <span class="brand">Lentera Remote</span>
+        <p>Masukkan PIN dari aplikasi</p>
+        <input
+          id="gate-pin"
+          type="password"
+          inputmode="numeric"
+          autocomplete="off"
+          aria-label="PIN"
+        />
+        <div id="gate-err" role="alert"></div>
+        <button type="submit">Sambungkan</button>
+      </form>
+    </div>
+    <script src="/remote.js"></script>
+  </body>
+</html>
