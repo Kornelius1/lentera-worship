@@ -123,10 +123,33 @@ fn pick_second(decoder: &Decoder, t: f64, fps: f64) -> Result<Vec<u8>, String> {
     last.ok_or_else(|| "klip tidak menghasilkan frame".to_string())
 }
 
+fn run_opaque(
+    path: &str,
+    info: &video_core::ClipInfo,
+    out: &str,
+    at: Option<&str>,
+) -> Result<(), String> {
+    let wanted = match parse_at(at) {
+        At::Second(t) => t,
+        At::First => 0.0,
+        _ => 1.0,
+    };
+    let start = wanted.min(info.duration / 2.0);
+    let decoder = video_core::RgbaDecoder::start_at(path, info, 1, start)?;
+    let rgba = decoder.frames.recv().map_err(|e| e.to_string())?;
+    let file = File::create(out).map_err(|e| e.to_string())?;
+    let mut enc = png::Encoder::new(BufWriter::new(file), info.width, info.height);
+    enc.set_color(png::ColorType::Rgba);
+    enc.set_depth(png::BitDepth::Eight);
+    enc.set_compression(png::Compression::Fast);
+    let mut w = enc.write_header().map_err(|e| e.to_string())?;
+    w.write_image_data(&rgba).map_err(|e| e.to_string())
+}
+
 pub fn run(path: &str, out: &str, premultiplied: bool, at: Option<&str>) -> Result<(), String> {
     let info = video_core::probe(path)?;
     if info.pix_fmt != video_core::SUPPORTED_PIX_FMT {
-        return Err(format!("format piksel {} belum didukung", info.pix_fmt));
+        return run_opaque(path, &info, out, at);
     }
     let decoder = Decoder::start(path, &info, 2)?;
     let plane = info.plane_bytes();

@@ -323,44 +323,27 @@ fn push_slide<'a>(
                 }
             }
             "video" => {
-                let key = st.keys.get(i).and_then(|key| key.as_ref());
-                match l.alpha_mode {
-                    Some(mode) => {
-                        let Some(vl) = key.and_then(|key| st.pool.get(key)) else {
-                            continue;
-                        };
-                        let (bx, fit) = layer_fit(l, rw, rh);
-                        let (boxed, uv) = fit_box(fit, bx, vl.size);
-                        items.push(DrawItem {
-                            corners: quad(boxed),
-                            uv,
-                            kind: Kind::Video {
-                                tex: &vl.tex,
-                                mode: mode as u32,
-                                opacity,
-                            },
-                            clip,
-                            blur: [0.0, 0.0],
-                        });
-                    }
-                    None => {
-                        let Some(vl) = key.and_then(|key| st.plain.get(key)) else {
-                            continue;
-                        };
-                        let (bx, fit) = layer_fit(l, rw, rh);
-                        let (boxed, uv) = fit_box(fit, bx, vl.size);
-                        items.push(DrawItem {
-                            corners: quad(boxed),
-                            uv,
-                            kind: Kind::Image {
-                                tex: &vl.tex,
-                                opacity,
-                            },
-                            clip,
-                            blur: [0.0, 0.0],
-                        });
-                    }
-                }
+                let Some(key) = st.keys.get(i).and_then(|key| key.as_ref()) else {
+                    continue;
+                };
+                let (bx, fit) = layer_fit(l, rw, rh);
+                let (kind, boxed, uv) = if let Some(vl) = st.pool.get(key) {
+                    let (boxed, uv) = fit_box(fit, bx, vl.size);
+                    let mode = l.alpha_mode.unwrap_or(0) as u32;
+                    (Kind::Video { tex: &vl.tex, mode, opacity }, boxed, uv)
+                } else if let Some(vl) = st.plain.get(key) {
+                    let (boxed, uv) = fit_box(fit, bx, vl.size);
+                    (Kind::Image { tex: &vl.tex, opacity }, boxed, uv)
+                } else {
+                    continue;
+                };
+                items.push(DrawItem {
+                    corners: quad(boxed),
+                    uv,
+                    kind,
+                    clip,
+                    blur: [0.0, 0.0],
+                });
             }
             "image" => {
                 let gif = l.path.as_deref().map_or(false, is_gif);

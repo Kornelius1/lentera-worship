@@ -126,8 +126,8 @@ pub(crate) fn prepare_layer(
                 None => match VideoLayer::open(gpu, path) {
                     Ok(v) => v,
                     Err(e) => {
-                        println!("error: {e}");
-                        return None;
+                        println!("info: {e}, memakai jalur RGBA");
+                        return prepare_plain(gpu, layer, plain, reuse_plain);
                     }
                 },
             };

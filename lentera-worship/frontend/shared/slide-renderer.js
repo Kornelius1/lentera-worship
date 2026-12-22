@@ -335,7 +335,7 @@
       const raw = layer.path || layer.src || "";
       const p = REMOTE_SRC.test(raw) ? null : raw;
       if (p) {
-        const img = thumbAt(layer);
+        const img = stillVideo(p, null, thumbAt(layer));
         img.style.position = "absolute";
         if (layer.inner) {
           positionBox(img, layer.inner);
@@ -386,7 +386,7 @@
       return ndiCanvas(inp, (layer.rect ? layer.rect.w : 100) / 100, css);
     }
     if (preview || inp.media !== "video" || inp.ndi || !window.CamSource) {
-      return placeholder(inp, PLACEHOLDER_LAYER);
+      return placeholder(inp, "position:absolute;inset:0;" + PLACEHOLDER_BG);
     }
     const el = document.createElement("img");
     el.style.cssText = css;
