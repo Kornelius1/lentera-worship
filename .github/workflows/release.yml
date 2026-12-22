@@ -86,7 +86,7 @@ jobs:
           if (-not (Test-Path "$sdk\include\libavcodec\avcodec.h")) { throw "FFmpeg headers not found" }
           if (-not (Test-Path "$sdk\lib\avcodec.lib")) { throw "avcodec.lib not found" }
           "FFMPEG_DIR=$sdk" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
-          
+
       - name: Verify bundled DLLs
         shell: pwsh
         run: |
@@ -114,7 +114,6 @@ jobs:
           $paths = @($env:ARTIFACT_PATHS | ConvertFrom-Json | Where-Object { $_ -match '\.(exe|msi)$' })
           if ($paths.Count -eq 0) { throw "No installer artifacts found" }
           $files = foreach ($p in $paths) {
-            $dest = Join-Path $env:RUNNER_TEMP ((Split-Path $p -Leaf).Replace(' ', '.'))
             Copy-Item $p $dest
             $dest
           }
