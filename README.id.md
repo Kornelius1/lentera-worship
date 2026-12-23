@@ -145,6 +145,10 @@ Penandatanganan kode gratis disediakan oleh [SignPath.io](https://signpath.io), 
 
 Isu dan pull request sangat diterima.
 
+## Dukung proyek ini
+
+Lentera Worship gratis. Kalau terbantu, Anda bisa mendukung pengembangannya lewat [Saweria](https://saweria.co/lenteraworship).
+
 ## Lisensi
 
 Dilisensikan di bawah salah satu dari

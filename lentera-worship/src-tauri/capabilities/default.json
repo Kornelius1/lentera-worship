@@ -2,19 +2,17 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "enables the default permissions",
-  "windows": [
-    "main",
-    "audience",
-    "stage-*"
-
-  ],
+  "windows": ["main", "audience", "stage-*"],
   "permissions": [
     "core:default",
     "core:event:default",
     "dialog:default",
     {
-    "identifier": "opener:allow-open-url",
-    "allow": [{ "url": "https://github.com/Kornelius1/lentera-worship*" }]
+      "identifier": "opener:allow-open-url",
+      "allow": [
+        { "url": "https://github.com/Kornelius1/lentera-worship*" },
+        { "url": "https://saweria.co/lenteraworship" }
+      ]
     },
     "core:window:allow-set-fullscreen",
     "core:window:allow-is-fullscreen",

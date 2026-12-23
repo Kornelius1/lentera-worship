@@ -30,7 +30,7 @@ const openUrl = (url) => async () => {
     await window.__TAURI__.opener.openUrl(url);
   } catch (err) {
     console.error("openUrl gagal:", err);
-    setStatus("Tidak bisa membuka link.");
+    setStatus("Couldn't open the link.");
   }
 };
 
@@ -273,6 +273,10 @@ const MENUS = [
       { label: "User guide", run: openUrl(REPO + "#readme") },
       { label: "Report an issue", run: openUrl(REPO + "/issues/new") },
       { sep: true },
+      {
+        label: "Support this project",
+        run: openUrl("https://saweria.co/lenteraworship"),
+      },
       { label: "About Lentera Worship", run: () => openAbout() },
     ],
   },

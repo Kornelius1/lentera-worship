@@ -114,6 +114,7 @@ jobs:
           $paths = @($env:ARTIFACT_PATHS | ConvertFrom-Json | Where-Object { $_ -match '\.(exe|msi)$' })
           if ($paths.Count -eq 0) { throw "No installer artifacts found" }
           $files = foreach ($p in $paths) {
+            $dest = Join-Path $env:RUNNER_TEMP (Split-Path $p -Leaf)
             Copy-Item $p $dest
             $dest
           }

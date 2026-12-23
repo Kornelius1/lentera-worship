@@ -147,6 +147,10 @@ Free code signing provided by [SignPath.io](https://signpath.io), certificate by
 
 Issues and pull requests are welcome.
 
+## Support the project
+
+Lentera Worship is free. If it helps you, you can support its development on [Saweria](https://saweria.co/lenteraworship).
+
 ## License
 
 Licensed under either of
