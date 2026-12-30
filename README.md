@@ -24,21 +24,41 @@
   <img src="https://img.shields.io/badge/license-PolyForm%20Strict-EA2227?style=flat&labelColor=0A1F3D" alt="License">
 </p>
 
-https://github.com/user-attachments/assets/71da713c-bd73-4080-beab-ed725771b907
+<table align="center">
+<tr>
+<td valign="top">
 
-## Features
+https://github.com/user-attachments/assets/f8208c0b-d99c-4ef0-bc0b-cb7eebfa18d0
 
-- **Song lyrics**: display lyrics slide by slide
-- **Bible verses**: show scripture during the service
-- **Projector view**: a clean output screen for the projector
-- **Editor**: props, messages, guide lines, copy and paste style, and media alpha support
-- **Export and save**: save or open sessions with props and messages, and export any combination of slides, props, and messages
-- **Screens and stage timer**: choose the output display and show a countdown timer for the stage
-- **Remote web**: control from a phone or computer on the same Wi-Fi, using an address and PIN or QR code
-- **MIDI input**: next, previous, clear, blank, and clear all (tested with loopMIDI)
-- **OSC and MIDI output** (beta): not yet tested with external controllers and devices
-- **NDI output**: send the output over the network to NDI-compatible software ([ndi.video](https://ndi.video))
-- **Spout output**: share the output with Spout-compatible software on Windows
+</td>
+<td valign="top">
+
+<h4>Presentation</h4>
+<ul>
+<li>Song lyrics and Bible verses</li>
+<li>Clean projector view</li>
+<li>Props, messages, and guide lines</li>
+<li>Stage countdown timer</li>
+<li>Save and export sessions</li>
+</ul>
+
+<h4>Control</h4>
+<ul>
+<li>Remote web (phone or PC)</li>
+<li>MIDI input</li>
+<li>OSC and MIDI output (beta)</li>
+</ul>
+
+<h4>Output</h4>
+<ul>
+<li>Display selection</li>
+<li><a href="https://ndi.video">NDI</a></li>
+<li>Spout (Windows)</li>
+</ul>
+
+</td>
+</tr>
+</table>
 
 <p align="center">
   <img src="docs/images/Screenshot1.png" alt="Empty workspace, ready to build a service" width="49%">
