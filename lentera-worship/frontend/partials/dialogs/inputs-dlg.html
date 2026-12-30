@@ -1,0 +1,82 @@
+<dialog id="inputs-dlg">
+  <header class="in-head">
+    <div class="in-tabs" role="tablist">
+      <button data-tab="video" class="on" role="tab">Video</button>
+      <button data-tab="audio" role="tab" hidden>Audio</button>
+    </div>
+  </header>
+  <div class="in-body">
+    <div class="in-list-wrap">
+      <ul id="in-items" class="in-list"></ul>
+      <div class="in-listbar">
+        <button id="in-add" title="Add input" aria-label="Add input"><i class="fa-solid fa-plus"></i></button>
+        <button id="in-rm" title="Remove input" aria-label="Remove input"><i class="fa-solid fa-minus"></i></button>
+      </div>
+    </div>
+
+    <section id="in-video">
+      <div class="in-preview-wrap">
+        <video id="in-preview" autoplay muted playsinline hidden></video>
+        <img id="in-preview-img" hidden alt="" />
+        <div id="in-pick" hidden></div>
+        <span id="in-res">—</span>
+      </div>
+      <div class="grp">
+        <label class="row"><span>Name</span><input id="v-name" placeholder="Input Name" /></label>
+        <label class="row"><span>Device</span><select id="v-device"></select></label>
+        <div class="row"><span>Format</span><b id="v-format" class="val">SDR</b></div>
+      </div>
+      <div class="grp" hidden>
+        <label class="row"><span>Audio Source</span><select id="v-audio"></select></label>
+        <label class="row"><span>Audio Delay</span>
+          <span class="unit"><input id="v-delay" type="number" min="0" max="5000" step="10" value="0" /><em>ms</em></span>
+        </label>
+        <label class="row"><span>Volume</span>
+          <span class="slide"><input id="v-vol" type="range" min="-60" max="6" step="0.5" value="0" /><output id="v-vol-o">0dB</output></span>
+        </label>
+      </div>
+    </section>
+
+    <section id="in-audio" hidden>
+      <div class="grp">
+        <label class="row"><span>Name</span><input id="a-name" placeholder="Input Name" /></label>
+        <label class="row"><span>Source</span><select id="a-device"></select></label>
+        <div class="row stack">
+          <span>Mode</span>
+          <div class="seg" id="a-mode">
+            <button data-m="off">Off</button>
+            <button data-m="on">On</button>
+            <button data-m="autooff">Auto Off</button>
+            <button data-m="autoon">Auto On</button>
+          </div>
+          <small id="a-mode-hint"></small>
+        </div>
+      </div>
+      <div class="grp">
+        <label class="row"><span>Delay</span>
+          <span class="unit"><input id="a-delay" type="number" min="0" max="5000" step="10" value="0" /><em>ms</em></span>
+        </label>
+        <label class="row"><span>Volume</span>
+          <span class="slide"><input id="a-vol" type="range" min="-60" max="6" step="0.5" value="0" /><output id="a-vol-o">0dB</output></span>
+        </label>
+        <div class="row stack">
+          <span class="row-h">Channels
+            <span class="links"><a href="#" id="a-ch-all">All</a><a href="#" id="a-ch-none">None</a></span>
+          </span>
+          <div id="a-channels"></div>
+        </div>
+      </div>
+    </section>
+
+    <div class="grp" hidden>
+      <label class="row"><span>Audio Transition</span>
+        <span class="slide"><input id="in-trans" type="range" min="0" max="5" step="0.1" value="1" /><output id="in-trans-o">1,0s</output></span>
+      </label>
+    </div>
+    <div id="in-ndi-box" class="grp ndi"></div>
+  </div>
+  <footer class="in-foot">
+    <button id="in-cancel" type="button">Cancel</button>
+    <button id="in-close" type="button" class="primary">Done</button>
+  </footer>
+</dialog>

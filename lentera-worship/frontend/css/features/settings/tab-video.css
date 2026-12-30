@@ -1,0 +1,9 @@
+/* ========== TAB SPOUT ========== */
+#settings-dlg select[data-sp-res] {
+  min-width: 100px;
+}
+
+/* ========== TAB NDI ========== */
+#settings-dlg select[data-nd-res] {
+  min-width: 100px;
+}

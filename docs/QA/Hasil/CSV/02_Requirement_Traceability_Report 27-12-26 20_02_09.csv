@@ -1,0 +1,46 @@
+﻿Requirement Key;Requirement Summary;Requirement Status;Test Key;Test Summary;Test Status;Test Execution Key;TestRun Status;Started On;Finished On;Defect Keys
+LWQ-79;REQ-26 Panel dapat diatur dan lagu dapat dicari;OK;LWQ-52;TC-046 Pencarian di library;PASSED;LWQ-4;PASSED;2026-12-27T12:24:44.926Z;2026-12-27T12:24:55.672Z;
+LWQ-79;REQ-26 Panel dapat diatur dan lagu dapat dicari;OK;LWQ-51;TC-045 Sembunyikan panel dan reset layout;PASSED;LWQ-83;PASSED;2026-12-27T10:10:57.676Z;2026-12-27T10:11:36.332Z;
+LWQ-78;REQ-25 Output dapat dikirim lewat NDI dan Spout;OK;LWQ-49;TC-043 Output NDI;PASSED;LWQ-83;PASSED;2026-12-27T10:10:19.478Z;2026-12-27T10:10:28.852Z;
+LWQ-78;REQ-25 Output dapat dikirim lewat NDI dan Spout;OK;LWQ-50;TC-044 Output Spout per layer;PASSED;LWQ-83;PASSED;2026-12-27T10:10:37.731Z;2026-12-27T10:10:41.741Z;
+LWQ-77;REQ-24 Aplikasi menerima kendali MIDI dan OSC;OK;LWQ-47;TC-041 Kontrol MIDI input;PASSED;LWQ-83;PASSED;2026-12-27T10:04:35.522Z;2026-12-27T10:09:29.192Z;
+LWQ-77;REQ-24 Aplikasi menerima kendali MIDI dan OSC;OK;LWQ-48;TC-042 Kontrol OSC input (beta);PASSED;LWQ-83;PASSED;2026-12-27T10:10:07.991Z;2026-12-27T10:10:07.991Z;
+LWQ-76;REQ-23 Pesan dari remote dibatasi dan dapat dinonaktifkan;OK;LWQ-46;TC-040 Pesan remote dinonaktifkan;PASSED;LWQ-82;PASSED;2026-12-27T09:46:04.868Z;2026-12-27T09:46:04.868Z;
+LWQ-76;REQ-23 Pesan dari remote dibatasi dan dapat dinonaktifkan;OK;LWQ-45;TC-039 Batas pesan dari remote;PASSED;LWQ-82;PASSED;2026-12-27T09:43:08.654Z;2026-12-27T09:45:24.965Z;
+LWQ-75;REQ-22 Akses remote dilindungi PIN, lockout, dan reset;OK;LWQ-44;TC-038 Reset PIN;PASSED;LWQ-82;PASSED;2026-12-27T09:41:07.220Z;2026-12-27T09:41:57.396Z;
+LWQ-75;REQ-22 Akses remote dilindungi PIN, lockout, dan reset;OK;LWQ-43;TC-037 Lockout PIN salah;PASSED;LWQ-82;PASSED;2026-12-27T09:40:02.293Z;2026-12-27T09:40:02.293Z;
+LWQ-74;REQ-21 Slide dapat dikendalikan dari remote web;OK;LWQ-42;TC-036 Login remote web;PASSED;LWQ-82;PASSED;2026-12-27T09:38:09.249Z;2026-12-27T09:38:10.774Z;
+LWQ-73;REQ-20 Sesi beserta media dapat diekspor ke PC lain;OK;LWQ-40;TC-034 Ekspor lalu impor di PC lain;PASSED;LWQ-82;PASSED;2026-12-27T13:01:23.170Z;2026-12-27T13:01:25.223Z;
+LWQ-72;REQ-19 Perubahan terlindungi oleh autosave dan konfirmasi;OK;LWQ-38;TC-032 Autosave;PASSED;LWQ-82;PASSED;2026-12-27T09:22:43.195Z;2026-12-27T09:22:54.616Z;
+LWQ-72;REQ-19 Perubahan terlindungi oleh autosave dan konfirmasi;OK;LWQ-39;TC-033 Konfirmasi saat menutup;PASSED;LWQ-82;PASSED;2026-12-27T09:25:25.997Z;2026-12-27T09:26:43.957Z;
+LWQ-71;REQ-18 Sesi dapat disimpan dan dibuka, file rusak ditangani;NOK;LWQ-37;TC-031 Simpan dan buka sesi;PASSED;LWQ-82;PASSED;2026-12-27T09:21:01.141Z;2026-12-27T09:22:03.415Z;
+LWQ-71;REQ-18 Sesi dapat disimpan dan dibuka, file rusak ditangani;NOK;LWQ-41;TC-035 Buka file sesi rusak;FAILED;LWQ-82;FAILED;2026-12-27T09:33:54.756Z;2026-12-27T09:36:21.063Z;LWQ-93
+LWQ-70;REQ-17 Props dapat ditambah, disembunyikan, dan dihapus;OK;LWQ-36;TC-030 Tambah, sembunyikan, hapus props;PASSED;LWQ-81;PASSED;2026-12-27T09:17:52.333Z;2026-12-27T09:18:22.097Z;
+LWQ-68;REQ-16 Pesan pengumuman dapat ditayangkan dan disimpan;OK;LWQ-33;TC-027 Tampilkan dan sembunyikan pesan;PASSED;LWQ-81;PASSED;2026-12-27T09:12:55.166Z;2026-12-27T09:13:47.748Z;
+LWQ-68;REQ-16 Pesan pengumuman dapat ditayangkan dan disimpan;OK;LWQ-35;TC-029 Quick message;PASSED;LWQ-81;PASSED;2026-12-27T09:16:28.383Z;2026-12-27T09:16:55.204Z;
+LWQ-68;REQ-16 Pesan pengumuman dapat ditayangkan dan disimpan;OK;LWQ-34;TC-028 Auto hide pesan;PASSED;LWQ-81;PASSED;2026-12-27T09:15:34.225Z;2026-12-27T09:16:09.278Z;
+LWQ-67;REQ-15 Timer countdown tampil di stage;OK;LWQ-32;TC-026 Timer countdown;PASSED;LWQ-81;PASSED;2026-12-27T09:10:34.915Z;2026-12-27T09:11:13.805Z;
+LWQ-66;REQ-14 Resolusi output dapat diatur dalam batas yang valid;OK;LWQ-31;TC-025 Resolusi output custom;PASSED;LWQ-81;PASSED;2026-12-27T09:07:29.865Z;2026-12-27T09:07:55.261Z;
+LWQ-65;REQ-13 Output tampil di layar audience pilihan dan tahan cabut pasang;OK;LWQ-29;TC-023 Tampilkan layar audience;PASSED;LWQ-81;PASSED;2026-12-27T09:06:22.509Z;2026-12-27T09:06:25.383Z;
+LWQ-65;REQ-13 Output tampil di layar audience pilihan dan tahan cabut pasang;OK;LWQ-30;TC-024 Proyektor dicabut saat tayang;PASSED;LWQ-81;PASSED;2026-12-27T12:18:24.475Z;2026-12-27T12:19:46.559Z;
+LWQ-64;REQ- 12 Jenis dan durasi transisi dapat dipilih;OK;LWQ-28;TC-022 Transisi slide dan background;PASSED;LWQ-81;PASSED;2026-12-27T09:02:10.760Z;2026-12-27T09:05:33.077Z;
+LWQ-63;REQ-11 Background gambar dan video dapat ditayangkan;OK;LWQ-27;TC-021 Pasang background gambar / video;PASSED;LWQ-81;PASSED;2026-12-27T09:01:33.632Z;2026-12-27T09:01:57.913Z;
+LWQ-62;REQ-10 Stage text hanya tampil di layar stage;OK;LWQ-26;TC-020 Teks khusus stage;PASSED;LWQ-80;PASSED;2026-12-27T08:56:58.691Z;2026-12-27T08:57:58.239Z;
+LWQ-61;REQ-09 Slide dapat diedit dam dihapus;OK;LWQ-24;TC-018 Edit teks slide;PASSED;LWQ-80;PASSED;2026-12-27T08:55:29.172Z;2026-12-27T08:56:06.447Z;
+LWQ-61;REQ-09 Slide dapat diedit dam dihapus;OK;LWQ-25;TC-019 Hapus slide;PASSED;LWQ-80;PASSED;2026-12-27T08:56:42.094Z;2026-12-27T08:56:43.869Z;
+LWQ-60;REQ-08 Layer output dapat dikosongkan sendiri atau sekaligus;OK;LWQ-21;TC-015 Clear Slide;PASSED;LWQ-80;PASSED;2026-12-27T08:52:13.519Z;2026-12-27T08:52:13.519Z;
+LWQ-60;REQ-08 Layer output dapat dikosongkan sendiri atau sekaligus;OK;LWQ-22;TC-016 Clear All;PASSED;LWQ-80;PASSED;2026-12-27T08:52:42.005Z;2026-12-27T08:52:50.540Z;
+LWQ-60;REQ-08 Layer output dapat dikosongkan sendiri atau sekaligus;OK;LWQ-23;TC-017 Clear Background dan Clear Props;PASSED;LWQ-80;PASSED;2026-12-27T08:53:06.689Z;2026-12-27T08:53:33.961Z;
+LWQ-59;REQ-07 Slide dapat dinavigasi dengan keyboard;OK;LWQ-20;TC-014 Navigasi slide dengan keyboard;PASSED;LWQ-80;PASSED;2026-12-27T08:50:24.112Z;2026-12-27T08:50:34.157Z;
+LWQ-57;REQ-06 Ayat dapat dicari dengan referensi, input salah ditolak;OK;LWQ-17;TC-011 Cari rentang ayat;PASSED;LWQ-80;PASSED;2026-12-27T08:43:39.908Z;2026-12-27T08:43:58.720Z;
+LWQ-57;REQ-06 Ayat dapat dicari dengan referensi, input salah ditolak;OK;LWQ-18;TC-012 Kitab tidak dikenal;PASSED;LWQ-80;PASSED;2026-12-27T08:45:24.390Z;2026-12-27T08:45:38.058Z;
+LWQ-56;REQ-05 Terjemahan Alkitab dapat diunduh, kegagalan ditangani;OK;LWQ-16;TC-010 Unduh terjemahan Alkitab;PASSED;LWQ-80;PASSED;2026-12-27T08:42:52.852Z;2026-12-27T08:43:13.963Z;
+LWQ-56;REQ-05 Terjemahan Alkitab dapat diunduh, kegagalan ditangani;OK;LWQ-19;TC-013 Unduh saat offline;PASSED;LWQ-80;PASSED;2026-12-27T08:46:28.684Z;2026-12-27T08:46:43.627Z;
+LWQ-55;REQ-04 File yang tidak didukung atau lebih dari 1 MB ditolak;OK;LWQ-14;TC-008 Format file tidak didukung;PASSED;LWQ-4;PASSED;2026-12-27T08:10:29.376Z;2026-12-27T08:12:28.492Z;
+LWQ-55;REQ-04 File yang tidak didukung atau lebih dari 1 MB ditolak;OK;LWQ-15;TC-009 File melebihi 1 MB;PASSED;LWQ-4;PASSED;2026-12-27T08:19:00.573Z;2026-12-27T08:19:20.041Z;
+LWQ-54;REQ-03 Pengguna dapat mengimpor lagu XML dan TXT;OK;LWQ-12;TC-006 Impor OpenLyrics / OpenSong;PASSED;LWQ-4;PASSED;2026-12-27T07:49:45.177Z;2026-12-27T07:50:06.607Z;
+LWQ-54;REQ-03 Pengguna dapat mengimpor lagu XML dan TXT;OK;LWQ-13;TC-007 Impor teks biasa;PASSED;LWQ-4;PASSED;2026-12-27T07:53:29.366Z;2026-12-27T07:54:04.604Z;
+LWQ-53;REQ-02 Lagu tidak dapat dibuat jika input kosong/dibatalkan;NOK;LWQ-10;TC-004 Judul atau lirik kosong;FAILED;LWQ-4;FAILED;2026-12-27T07:44:45.113Z;2026-12-27T07:45:13.413Z;LWQ-87
+LWQ-53;REQ-02 Lagu tidak dapat dibuat jika input kosong/dibatalkan;NOK;LWQ-11;TC-005 Batalkan dialog;PASSED;LWQ-4;PASSED;2026-12-27T07:46:34.631Z;2026-12-27T07:46:51.289Z;
+LWQ-1;REQ-01 Membuat lagu dari lirik;OK;LWQ-3;TC-001 Tambah lagu dengan lirik valid;PASSED;LWQ-4;PASSED;2026-12-27T03:08:10.886Z;2026-12-27T03:08:54.700Z;
+LWQ-1;REQ-01 Membuat lagu dari lirik;OK;LWQ-9;TC-003 Batas baris per slide;PASSED;LWQ-4;PASSED;2026-12-27T07:40:46.610Z;2026-12-27T07:41:31.947Z;

@@ -1,0 +1,68 @@
+.ed-fs {
+  padding: 0;
+  background: #111;
+}
+.ed-fs-i {
+  position: relative;
+  margin: 0;
+  padding: 10px 22px 6px;
+  background:
+    radial-gradient(circle at 50% 50%, #3a3a3c 0 3px, transparent 3.5px) 0 0 /
+      14px 16px repeat-y,
+    radial-gradient(circle at 50% 50%, #3a3a3c 0 3px, transparent 3.5px) 100%
+      0 / 14px 16px repeat-y;
+  background-color: #111;
+  background-repeat: repeat-y, repeat-y;
+  border: 0;
+  border-radius: 0;
+}
+.ed-fs-i::before {
+  content: "";
+  position: absolute;
+  inset: 0 22px;
+  background: transparent;
+  outline: 2px solid #000;
+  pointer-events: none;
+}
+.ed-fs-i:hover {
+  background-color: #1a1a1c;
+}
+.ed-fs-i.sel {
+  background-color: #1a1a1c;
+}
+.ed-fs-i.multi::before {
+  outline: 2px dashed var(--accent);
+}
+.ed-fs-th {
+  box-shadow: none;
+}
+.ed-fs-cap {
+  justify-content: center;
+  margin-top: 6px;
+  color: var(--dim);
+}
+.ed-fs-i.sel .ed-fs-cap {
+  color: var(--hi);
+}
+.ed-fs-n {
+  min-width: 14px;
+  font-weight: 600;
+}
+
+.ed-root .ed-fs {
+  scrollbar-width: auto;
+  scrollbar-color: auto;
+}
+.ed-root .ed-fs::-webkit-scrollbar {
+  width: 2px;
+}
+.ed-root .ed-fs::-webkit-scrollbar-track {
+  background: transparent;
+}
+.ed-root .ed-fs::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 0;
+}
+.ed-root .ed-fs:hover::-webkit-scrollbar-thumb {
+  background: #666;
+}

@@ -1,0 +1,108 @@
+<aside id="properties">
+  <div class="pane-title">Properties</div>
+  <div id="properties-scroll">
+    <p class="muted" id="properties-empty">Select a slide.</p>
+    <div class="body" id="properties-body" hidden>
+      <div class="pp-form" id="properties-form">
+        <div class="pp-row" id="p-thumb-row">
+          <label class="pp-label" for="p-thumb-mode">Thumbnail</label>
+          <div class="pp-ctl">
+            <select id="p-thumb-mode">
+              <option value="first">First frame</option>
+              <option value="auto">Automatic</option>
+              <option value="sec">Manual (seconds)</option>
+            </select>
+            <input
+              type="number"
+              id="p-thumb-sec"
+              min="0"
+              max="60"
+              step="0.5"
+              hidden
+            />
+          </div>
+        </div>
+
+        <div class="pp-row pp-row-area">
+          <label class="pp-label" for="p-stage-text">
+            Stage text
+            <span
+              class="pp-info"
+              title="Shown only on the stage screen, not to the congregation. Useful when the stage can't read the text in a motion lyric video."
+              >i</span
+            >
+          </label>
+          <textarea
+            id="p-stage-text"
+            rows="4"
+            placeholder="Stage screen text"
+            aria-describedby="p-stage-text-hint"
+          ></textarea>
+          <span id="p-stage-text-hint" hidden>
+            Shown only on the stage screen, not to the congregation. Useful when
+            the stage can't read the text in a motion lyric video.
+          </span>
+        </div>
+        <div class="pp-row">
+          <label class="pp-label" for="p-opacity">Opacity</label>
+          <div class="pp-ctl">
+            <input type="range" id="p-opacity" min="0" max="1" step="0.01" />
+            <span id="p-opacity-v" class="pp-value"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="preview">
+      <div class="pv-title">
+        Preview
+        <select id="pv-mode" title="Preview mode">
+          <option value="auto">Auto</option>
+          <option value="native">Full Motion</option>
+          <option value="static">Light</option>
+        </select>
+      </div>
+      <div id="pv-host" class="thumb"></div>
+      <div class="pv-seekrow">
+        <input
+          type="range"
+          id="pv-seek"
+          min="0"
+          max="1000"
+          value="0"
+          aria-label="Video position"
+        />
+        <span id="pv-time">0:00 / 0:00</span>
+      </div>
+      <div class="pv-controls">
+        <button
+          class="pv-btn"
+          id="pv-restart"
+          title="Restart from beginning"
+          aria-label="Restart from beginning"
+        ></button>
+        <button class="pv-btn pill" id="pv-back" title="Rewind 5 seconds">
+          -5s
+        </button>
+        <button
+          class="pv-btn primary"
+          id="pv-toggle"
+          title="Play / Pause"
+          aria-label="Play / Pause"
+        ></button>
+        <button class="pv-btn pill" id="pv-fwd" title="Fast forward 5 seconds">
+          +5s
+        </button>
+        <button
+          class="pv-btn"
+          id="pv-loop"
+          title="Loop continuously"
+          aria-label="Loop"
+        ></button>
+        <button class="pv-btn pill" id="pv-speed" title="Playback speed">
+          1x
+        </button>
+      </div>
+    </div>
+  </div>
+</aside>

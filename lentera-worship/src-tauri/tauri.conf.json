@@ -1,0 +1,81 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "LenteraWorship",
+  "version": "0.1.8",
+  "identifier": "com.lentera.worship",
+  "build": {
+    "frontendDist": "../frontend",
+    "beforeDevCommand": {
+      "script": "cargo build --release -p core_player --features ndi,spout",
+      "wait": true
+    },
+    "beforeBuildCommand": "cargo build --release -p core_player --features ndi,spout"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "label": "main",
+        "decorations": false,
+        "title": "Lentera Worship - Control Center",
+        "width": 1280,
+        "height": 760,
+        "minWidth": 960,
+        "minHeight": 600,
+        "resizable": true,
+        "fullscreen": false
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; img-src 'self' asset: http://asset.localhost data: blob:; media-src 'self' asset: http://asset.localhost blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost",
+      "assetProtocol": {
+        "enable": true,
+        "scope": [
+          "$APPDATA/**",
+          "$APPCACHE/**",
+          "$LOCALDATA/**",
+          "$TEMP/**",
+          "$DOWNLOAD/**",
+          "$VIDEO/**",
+          "$PICTURE/**",
+          "$DOCUMENT/**",
+          "$DESKTOP/**"
+        ]
+      }
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "publisher": "Kornelius1",
+    "copyright": "Copyright (c) 2026 Kornelius1",
+    "category": "Productivity",
+    "shortDescription": "Presentation software for song lyrics, Bible verses, and worship slides",
+    "longDescription": "Presentation software for song lyrics, Bible verses, and worship slides. Free for noncommercial use. Source available.",
+    "license": "PolyForm-Strict-1.0.0",
+    "licenseFile": "LICENSE-INSTALLER.txt",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "resources": {
+      "../target/release/core_player.exe": "player/core_player.exe"
+    },
+    "windows": {
+      "nsis": {
+        "installerIcon": "icons/icon.ico"
+      }
+    },
+    "fileAssociations": [
+      {
+        "ext": ["lentera"],
+        "name": "Lentera Worship session",
+        "description": "Lentera Worship session",
+        "role": "Editor"
+      }
+    ]
+  }
+}

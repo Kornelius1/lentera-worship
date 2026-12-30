@@ -1,0 +1,92 @@
+/* ========== TOMBOL (SEMUA TAB) ========== */
+#settings-dlg
+  :is(.cf-btn, .scr-btns button, .scr-actions button, .scr-timer button) {
+  position: relative;
+  min-width: 64px;
+  height: 30px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--bg-hover);
+  color: var(--fg);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    background-color 0.15s,
+    box-shadow 0.15s,
+    transform 0.08s;
+}
+#settings-dlg
+  :is(.cf-btn, .scr-btns button, .scr-actions button, .scr-timer button):hover {
+  background: #4a4a4a;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 2px 6px rgba(0, 0, 0, 0.35);
+}
+#settings-dlg
+  :is(
+    .cf-btn,
+    .scr-btns button,
+    .scr-actions button,
+    .scr-timer button
+  ):active {
+  background: #333;
+  box-shadow: none;
+  transform: translateY(1px) scale(0.97);
+}
+#settings-dlg
+  :is(
+    .cf-btn,
+    .scr-btns button,
+    .scr-actions button,
+    .scr-timer button
+  ):focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--st-ring);
+}
+#settings-dlg
+  :is(
+    .cf-btn,
+    .scr-btns button,
+    .scr-actions button,
+    .scr-timer button
+  ):disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* tombol utama */
+#settings-dlg
+  :is(
+    .cf-btn,
+    .scr-btns button,
+    .scr-actions button,
+    .scr-timer button
+  ).primary,
+#settings-dlg .scr-actions .scr-add {
+  background: var(--st-accent);
+  color: var(--st-on-accent);
+}
+#settings-dlg
+  :is(
+    .cf-btn,
+    .scr-btns button,
+    .scr-actions button,
+    .scr-timer button
+  ).primary:hover,
+#settings-dlg .scr-actions .scr-add:hover {
+  background: var(--accent-hi, var(--st-accent));
+  filter: brightness(1.08);
+}
+#settings-dlg
+  :is(
+    .cf-btn,
+    .scr-btns button,
+    .scr-actions button,
+    .scr-timer button
+  ).primary:active,
+#settings-dlg .scr-actions .scr-add:active {
+  filter: brightness(0.92);
+}

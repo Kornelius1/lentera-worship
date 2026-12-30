@@ -1,0 +1,123 @@
+/* ========== TAB SCREENS ========== */
+#settings-dlg .scr-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 0 0 12px;
+}
+#settings-dlg .scr-actions .scr-add {
+  margin-left: auto;
+}
+#settings-dlg .scr-card {
+  border: 1px solid var(--st-line);
+  border-radius: 4px;
+  padding: 12px;
+  margin-bottom: 10px;
+}
+#settings-dlg .scr-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 16px;
+}
+#settings-dlg .scr-head .st-field.grow {
+  flex: 1 1 140px;
+}
+#settings-dlg .scr-head .st-field.wide {
+  flex: 2 1 220px;
+}
+#settings-dlg .scr-head .scr-type {
+  width: 170px;
+}
+#settings-dlg .scr-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  padding: 0 10px;
+  box-sizing: border-box;
+  border-radius: 4px;
+  font-size: 13px;
+  color: var(--fg);
+  background: rgba(128, 128, 128, 0.25);
+}
+#settings-dlg .scr-btns {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+  justify-content: flex-end;
+}
+#settings-dlg .scr-head .scr-btns {
+  width: 144px;
+}
+#settings-dlg .scr-btns button[aria-pressed="true"] {
+  background: #c62828;
+  color: #fff;
+}
+#settings-dlg .scr-btns button[aria-pressed="true"]:hover {
+  background: #d32f2f;
+}
+#settings-dlg .scr-stage {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 16px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--st-line);
+}
+#settings-dlg .scr-stage .st-field select {
+  width: auto;
+  min-width: 160px;
+}
+#settings-dlg .scr-checks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+  min-height: 30px;
+  font-size: 13px;
+}
+#settings-dlg .scr-timer {
+  margin-top: 18px;
+}
+#settings-dlg .scr-timer select {
+  min-width: 110px;
+}
+#settings-dlg .scr-timer h3 {
+  margin-top: 0;
+}
+#settings-dlg .scr-timer .scr-btns {
+  margin-left: 0;
+}
+#settings-dlg .scr-hint {
+  margin-top: 12px;
+  opacity: 0.7;
+  font-size: 12px;
+}
+
+/* timer */
+#settings-dlg #timer-panel .scr-timer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+#settings-dlg #timer-panel .tm-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+#settings-dlg #timer-panel .tm-btns .cf-btn {
+  flex: none;
+}
+#settings-dlg #timer-panel .tm-display {
+  margin-left: 4px;
+  min-width: 64px;
+  text-align: left;
+}
+#settings-dlg #timer-panel + h3,
+#settings-dlg #screens-panel + h3 {
+  margin-top: 18px;
+}

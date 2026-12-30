@@ -1,0 +1,48 @@
+/* ========== DIALOG ========== */
+#settings-dlg {
+  --bg: #252526;
+  --bg-inset: #1b1b1b;
+  --bg-hover: #3a3a3a;
+  --fg: #ddd;
+  --fg-dim: #999;
+  --st-accent: var(--accent, #4a9eff);
+  --st-ctl-w: 200px;
+  --st-on-accent: var(--on-accent, #fff);
+  --st-ring: var(--accent-ring, rgba(74, 158, 255, 0.45));
+  --st-line: rgba(128, 128, 128, 0.3);
+  width: min(860px, 94vw);
+  height: min(640px, 88vh);
+  max-height: 88vh;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--bg);
+  color: var(--fg);
+  box-shadow: none;
+  outline: 1px solid rgba(0, 0, 0, 0.4);
+  overflow: hidden;
+}
+#settings-dlg[open] {
+  display: flex;
+  flex-direction: column;
+}
+#settings-dlg::backdrop {
+  background: rgba(0, 0, 0, 0.55);
+}
+#settings-dlg h2 {
+  margin: 0 0 8px;
+  font-size: 16px;
+  font-weight: 600;
+  color: #fff;
+}
+#settings-dlg h3 {
+  margin: 18px 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fg-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+#settings-dlg .st-pane > h3:first-child {
+  margin-top: 0;
+}
