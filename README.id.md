@@ -24,21 +24,43 @@
   <img src="https://img.shields.io/badge/license-PolyForm%20Strict-EA2227?style=flat&labelColor=0A1F3D" alt="Lisensi">
 </p>
 
-https://github.com/user-attachments/assets/71da713c-bd73-4080-beab-ed725771b907
+<h2>Fitur</h2>
 
-## Fitur
+<table align="center">
+<tr>
+<td valign="top">
 
-- **Lirik lagu**: menampilkan lirik lagu slide demi slide
-- **Ayat Alkitab**: menampilkan firman Tuhan selama ibadah
-- **Tampilan proyektor**: layar output yang bersih untuk proyektor
-- **Editor**: props, pesan, garis panduan, salin dan tempel gaya, serta dukungan alpha untuk media
-- **Ekspor dan simpan**: simpan atau buka sesi beserta props dan pesan, dan ekspor kombinasi slide, props, dan pesan sesuai kebutuhan
-- **Layar dan timer panggung**: pilih layar output dan tampilkan timer hitung mundur untuk panggung
-- **Remote web**: kendalikan dari HP atau komputer dalam Wi-Fi yang sama, memakai alamat dan PIN atau kode QR
-- **Input MIDI**: berikutnya, sebelumnya, hapus, kosongkan, dan hapus semua (diuji dengan loopMIDI)
-- **Output OSC dan MIDI** (beta): belum diuji dengan kontroler dan perangkat eksternal
-- **Output NDI**: kirim output lewat jaringan ke perangkat lunak yang mendukung NDI ([ndi.video](https://ndi.video))
-- **Output Spout**: bagikan output ke perangkat lunak yang mendukung Spout di Windows
+https://github.com/user-attachments/assets/f8208c0b-d99c-4ef0-bc0b-cb7eebfa18d0
+
+</td>
+<td valign="top">
+
+<h4>Presentasi</h4>
+<ul>
+<li>Lirik lagu dan ayat Alkitab</li>
+<li>Tampilan proyektor bersih</li>
+<li>Props, pesan, dan garis panduan</li>
+<li>Timer mundur panggung</li>
+<li>Simpan dan ekspor sesi</li>
+</ul>
+
+<h4>Kontrol</h4>
+<ul>
+<li>Remote web (HP atau PC)</li>
+<li>Input MIDI</li>
+<li>Output OSC dan MIDI (beta)</li>
+</ul>
+
+<h4>Output</h4>
+<ul>
+<li>Pilihan layar</li>
+<li><a href="https://ndi.video">NDI</a></li>
+<li>Spout (Windows)</li>
+</ul>
+
+</td>
+</tr>
+</table>
 
 <p align="center">
   <img src="docs/images/Screenshot1.png" alt="Ruang kerja kosong, siap menyusun ibadah" width="49%">
