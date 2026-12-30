@@ -34,7 +34,7 @@ tauri-plugin-log = "2"
 tauri-plugin-dialog = "2"
 zip = { version = "2", default-features = false, features = ["deflate"] }
 prost-reflect = "0.14"
-grafton-ndi = { version = "0.11", optional = true }
+grafton-ndi = { version = "3.1", optional = true }
 fast_image_resize = { version = "5", optional = true }
 uuid = { version = "1", features = ["v4"] }
 natord = "1"
