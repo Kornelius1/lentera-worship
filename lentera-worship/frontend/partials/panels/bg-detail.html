@@ -1,0 +1,59 @@
+<section id="bg-detail">
+  <div class="pane-title">
+    <span>Slide Background</span>
+    <span class="sp"></span>
+    <button
+      class="clear-btn"
+      id="bg-toggle"
+      aria-pressed="false"
+      title="Clear Background (F3). Right-click: remove background"
+      aria-label="Clear background"
+    >
+      <svg
+        class="eye-open"
+        viewBox="0 0 16 16"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.3"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M1 8s2.6-4.5 7-4.5S15 8 15 8s-2.6 4.5-7 4.5S1 8 1 8z" />
+        <circle cx="8" cy="8" r="2" />
+      </svg>
+      <svg
+        class="eye-closed"
+        viewBox="0 0 16 16"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.3"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M1.5 6.5C3.2 9.2 5.5 10.5 8 10.5s4.8-1.3 6.5-4" />
+        <path d="M3.6 9.3L2.4 11M8 10.5v2M12.4 9.3l1.2 1.7" />
+      </svg>
+    </button>
+    <span class="pane-sep"></span>
+    <include
+      src="partials/ui/view-menu.html"
+      btn-id="bg-view-btn"
+      menu-id="bg-view-menu"
+    ></include>
+  </div>
+  <div id="bg-slides" tabindex="0">
+    <div id="bg-grid" hidden></div>
+    <div id="bg-drop" role="button" tabindex="0">
+      <svg viewBox="0 0 24 24">
+        <path
+          d="M19 15v4H5v-4H3v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4zM11 4.8L7.4 8.4 6 7l6-6 6 6-1.4 1.4L13 4.8V16h-2z"
+          transform="translate(0 1)"
+        />
+      </svg>
+      <b>Drag files here</b>
+      <span>or click to upload</span>
+    </div>
+  </div>
+</section>

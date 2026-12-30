@@ -1,0 +1,30 @@
+.pane-title {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 8px;
+  height: 34px;
+  padding: 0 14px;
+  box-sizing: border-box;
+  background: var(--c-panel);
+  border-bottom: 1px solid var(--c-edge);
+  color: #fff;
+  font-weight: 600;
+}
+.pane-title .sp {
+  flex: 1;
+}
+.pane-title label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #999;
+  font-weight: 400;
+}
+.pane-sep {
+  flex: none;
+  width: 1px;
+  height: 12px;
+  margin: 0 4px;
+  background: rgba(255, 255, 255, 0.1);
+}

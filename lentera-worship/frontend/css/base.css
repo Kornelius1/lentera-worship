@@ -1,0 +1,75 @@
+:root {
+  --accent: #e5a64b;
+  --accent-hi: #f0b866;
+  --accent-tint: rgba(229, 166, 75, 0.2);
+  --accent-ring: rgba(229, 166, 75, 0.35);
+  --on-accent: #121212;
+  --sel-h: 30px;
+  --sel-bg: #1b1b1b;
+  --sel-bg-hover: #202020;
+  --sel-text: #ddd;
+  --sel-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23999' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+#inputs-dlg,
+#mixer,
+#msg-panel {
+  --d-bg: #252526;
+  --d-panel: #1b1b1b;
+  --d-field: #2f2f31;
+  --d-inset: #111112;
+  --d-hover: #3a3a3c;
+  --d-hover-hi: #48484b;
+  --d-line: rgba(255, 255, 255, 0.06);
+  --d-text: #ddd;
+  --d-dim: #999;
+  --d-hi: #fff;
+  color-scheme: dark;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+select {
+  appearance: none;
+  -webkit-appearance: none;
+  box-sizing: border-box;
+  height: var(--sel-h);
+  min-width: 0;
+  padding: 0 28px 0 10px;
+  background-color: var(--sel-bg);
+  background-image: var(--sel-arrow);
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  color: var(--sel-text);
+  border: 0;
+  border-radius: 4px;
+  font:
+    13px/normal system-ui,
+    -apple-system,
+    "Segoe UI",
+    sans-serif;
+  cursor: pointer;
+}
+select:hover {
+  background-color: var(--sel-bg-hover);
+}
+select:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 1px var(--accent);
+}
+select:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+select option {
+  background: #2d2d2e;
+  color: var(--sel-text);
+}
+#screen-targets {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font-size: 12px;
+}

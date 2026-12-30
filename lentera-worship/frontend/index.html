@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Lentera Worship - Control Center</title>
+    <link rel="stylesheet" href="css/fontawesome/css/all.min.css" />
+    <link rel="stylesheet" href="css/main.css" />
+  </head>
+
+  <body>
+    <div id="app">
+      <include src="partials/layout/svg-sprite.html"></include>
+      <include src="partials/layout/titlebar.html"></include>
+
+      <main id="workspace">
+        <include src="partials/panels/library.html"></include>
+        <include src="partials/panels/sorter.html"></include>
+        <include src="partials/panels/props.html"></include>
+      </main>
+
+      <include src="partials/layout/toolbar.html"></include>
+
+      <div id="media-panel">
+        <include src="partials/panels/bg-explorer.html"></include>
+        <include src="partials/panels/bg-detail.html"></include>
+        <include src="partials/panels/msg-panel.html"></include>
+      </div>
+    </div>
+
+    <input
+      type="color"
+      id="bg-color"
+      value="#000000"
+      style="position: fixed; left: -9999px; opacity: 0; pointer-events: none"
+      tabindex="-1"
+      aria-hidden="true"
+    />
+
+    <include src="partials/dialogs/props-dlg.html"></include>
+
+    <script src="shared/input-player.js"></script>
+    <script src="shared/cam-source.js"></script>
+    <script src="shared/slide-renderer.js"></script>
+    <script src="shared/message-renderer.js"></script>
+    <script type="module" src="js/loader.js"></script>
+  </body>
+</html>

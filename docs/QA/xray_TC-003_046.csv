@@ -1,0 +1,98 @@
+TCID,Test Type,Summary,Description,Priority,Labels,Action,Data,Expected Result
+3,Manual,TC-003 Batas baris per slide,Precondition: Dialog Add song terbuka,Medium,REQ-01,Isi Max lines per slide,"1 bait 5 baris, max 2",
+3,Manual,,,,,Add,,"Menjadi 3 slide (2, 2, 1 baris)"
+4,Manual,TC-004 Judul atau lirik kosong,Precondition: Dialog Add song terbuka,High,REQ-02;regression,Kosongkan salah satu,Judul kosong,
+4,Manual,,,,,Add,,"Lagu tidak dibuat, muncul pesan Enter a title and lyrics first."
+5,Manual,TC-005 Batalkan dialog,Precondition: Dialog Add song terbuka,Low,REQ-02,"Tekan Esc, ulangi dengan Cancel dan klik di luar dialog",Teks sembarang,"Dialog tertutup, tidak ada lagu baru"
+6,Manual,TC-006 Impor OpenLyrics / OpenSong,Precondition: Ada file lagu XML,High,REQ-03;regression,Klik Import songs,File .xml dengan urutan verse,
+6,Manual,,,,,pilih file,,"Lagu terimpor, urutan bagian mengikuti file"
+7,Manual,TC-007 Impor teks biasa,Precondition: Ada file .txt,Medium,REQ-03,Import songs,File .txt berisi lirik,
+7,Manual,,,,,pilih file,,Lagu terimpor dan terbagi per bait
+8,Manual,TC-008 Format file tidak didukung,Precondition: Aplikasi terbuka,Medium,REQ-04,Import songs,File .docx,
+8,Manual,,,,,coba pilih atau drop file lain,,"File ditolak, aplikasi tetap berjalan"
+9,Manual,TC-009 File melebihi 1 MB,Precondition: Ada file .txt besar,Medium,REQ-04,Import songs,File .txt lebih dari 1 MB,
+9,Manual,,,,,pilih file,,File ditolak
+10,Manual,TC-010 Unduh terjemahan Alkitab,Precondition: Internet aktif,High,REQ-05;regression,Klik Bible,TSI,
+10,Manual,,,,,pilih terjemahan,,
+10,Manual,,,,,unduh,,Terjemahan terunduh dan bisa dipilih
+11,Manual,TC-011 Cari rentang ayat,Precondition: Terjemahan terpasang,High,REQ-06;regression,Buka Bible,Yoh 3:16-18,
+11,Manual,,,,,ketik referensi,,
+11,Manual,,,,,tampilkan,,Ayat 16 sampai 18 tampil sebagai slide
+12,Manual,TC-012 Kitab tidak dikenal,Precondition: Dialog Bible terbuka,Medium,REQ-06,Ketik referensi salah,Abc 1:1,"Muncul pesan Unknown book, tidak ada slide dibuat"
+13,Manual,TC-013 Unduh saat offline,"Precondition: Internet mati, terjemahan belum ada",Medium,REQ-05,Coba unduh terjemahan,BSB,"Muncul pesan gagal, aplikasi tidak macet"
+14,Manual,TC-014 Navigasi slide dengan keyboard,"Precondition: Lagu dengan 3 slide, slide 1 aktif",High,REQ-07;regression,"Tekan panah kanan/bawah/spasi, lalu kiri/atas",Keyboard,Pindah ke slide berikutnya dan sebelumnya sesuai tombol
+15,Manual,TC-015 Clear Slide,Precondition: Slide dan background tampil,High,REQ-08;regression,Tekan F2 (ulangi dengan tombol B),"F2, B","Teks depan hilang, background tetap; tekan lagi tampil kembali"
+16,Manual,TC-016 Clear All,"Precondition: Slide, background, props tampil",High,REQ-08;regression,Tekan F1,F1,Semua layer di output dikosongkan
+17,Manual,TC-017 Clear Background dan Clear Props,Precondition: Background dan props tampil,Medium,REQ-08,"Tekan F3, lalu F5","F3, F5",Hanya layer terkait yang hilang
+18,Manual,TC-018 Edit teks slide,Precondition: Ada slide lagu,High,REQ-09;regression,Pilih slide,Teks baru,
+18,Manual,,,,,Enter,,
+18,Manual,,,,,ubah teks,,
+18,Manual,,,,,simpan,,"Perubahan tampil di grid, preview, dan output"
+19,Manual,TC-019 Hapus slide,Precondition: Grup berisi 2 slide atau lebih,Medium,REQ-09,Pilih slide,Del,
+19,Manual,,,,,tekan Del,,"Slide terpilih terhapus, slide lain tetap"
+20,Manual,TC-020 Teks khusus stage,Precondition: Layar audience dan stage aktif,High,REQ-10;regression,Isi Stage text di Properties,Catatan untuk singer,
+20,Manual,,,,,tayangkan slide,,Teks hanya muncul di layar stage
+21,Manual,TC-021 Pasang background gambar / video,Precondition: Ada file media,High,REQ-11;regression,Tambah ke Background library,JPG dan MP4,
+21,Manual,,,,,klik tile,,Background tampil di belakang teks; video berjalan
+22,Manual,TC-022 Transisi slide dan background,Precondition: 2 slide tersedia,Medium,REQ-12,Pilih jenis dan durasi transisi,Fade 800 ms; None,
+22,Manual,,,,,ganti slide,,Transisi sesuai pilihan; None berganti langsung
+23,Manual,TC-023 Tampilkan layar audience,Precondition: Monitor/proyektor kedua tersambung,High,REQ-13;regression,Screens,Display 2,
+23,Manual,,,,,pilih display,,
+23,Manual,,,,,aktifkan audience,,Output penuh tampil di display terpilih
+24,Manual,TC-024 Proyektor dicabut saat tayang,Precondition: Audience aktif di display 2,High,REQ-13;regression,Cabut lalu pasang lagi proyektor,Display 2,Aplikasi tidak crash dan output bisa diaktifkan lagi
+25,Manual,TC-025 Resolusi output custom,Precondition: Settings → Output,Medium,REQ-14,Pilih Custom,320x240; 319x240,
+25,Manual,,,,,isi ukuran,,
+25,Manual,,,,,Save,,320x240 diterima; 319x240 ditolak atau dikoreksi
+26,Manual,TC-026 Timer countdown,Precondition: Layar stage aktif,High,REQ-15;regression,Set durasi,2 menit,
+26,Manual,,,,,Start,,
+26,Manual,,,,,Pause,,
+26,Manual,,,,,Resume,,"Hitung mundur tampil di stage, berhenti saat Pause, lanjut saat Resume"
+27,Manual,TC-027 Tampilkan dan sembunyikan pesan,Precondition: Audience aktif,Medium,REQ-16,Ketik pesan,Mobil parkir menghalangi,
+27,Manual,,,,,Show,,
+27,Manual,,,,,Hide,,"Pesan tampil sesuai style, hilang saat Hide"
+28,Manual,TC-028 Auto hide pesan,Precondition: Panel Message terbuka,Medium,REQ-16,Set Auto hide,5 detik; 0,
+28,Manual,,,,,Show; ulangi dengan 0,,5: hilang otomatis; 0: tetap sampai Hide
+29,Manual,TC-029 Quick message,Precondition: Panel Message terbuka,Low,REQ-16,Simpan teks,Teks pengumuman,
+29,Manual,,,,,klik,,
+29,Manual,,,,,dobel klik,,
+29,Manual,,,,,hapus,,"Klik mengisi teks, dobel klik menayangkan, hapus menghilangkan"
+30,Manual,"TC-030 Tambah, sembunyikan, hapus props",Precondition: Ada file logo,Medium,REQ-17,Buka Props,logo.png transparan,
+30,Manual,,,,,tambah,,
+30,Manual,,,,,klik toggle,,
+30,Manual,,,,,Remove,,"Props tampil di atas slide, bisa disembunyikan dan dihapus"
+31,Manual,TC-031 Simpan dan buka sesi,"Precondition: Ada lagu, props, pesan",High,REQ-18;regression,Ctrl+S,File sesi baru,
+31,Manual,,,,,tutup,,
+31,Manual,,,,,Ctrl+O,,"Grup, slide, props, dan pesan kembali utuh"
+32,Manual,TC-032 Autosave,"Precondition: Autosave aktif, sesi sudah punya file",High,REQ-19;regression,Ubah slide,Perubahan teks,
+32,Manual,,,,,tunggu 30 detik,,
+32,Manual,,,,,buka ulang,,Perubahan tersimpan otomatis
+33,Manual,TC-033 Konfirmasi saat menutup,"Precondition: Autosave mati, sesi file sudah diubah",High,REQ-19;regression,Tutup aplikasi,Perubahan teks,
+33,Manual,,,,,coba Cancel,,Muncul dialog Save changes?; Cancel membatalkan penutupan
+34,Manual,TC-034 Ekspor lalu impor di PC lain,Precondition: Sesi memakai media,High,REQ-20;regression,Export session,Gambar dan video,
+34,Manual,,,,,buka di PC lain,,Sesi terbuka lengkap dengan media
+35,Manual,TC-035 Buka file sesi rusak,Precondition: Ada file rusak,Medium,REQ-18,Open session,File diubah ekstensi,
+35,Manual,,,,,pilih file,,"Muncul pesan error, data lama tidak hilang"
+36,Manual,TC-036 Login remote web,"Precondition: Remote aktif, Wi-Fi sama",High,REQ-21;regression,Buka alamat di HP,PIN benar,
+36,Manual,,,,,masukkan PIN; ulangi via QR,,"Masuk ke halaman remote, next/prev mengendalikan slide"
+37,Manual,TC-037 Lockout PIN salah,Precondition: Halaman login remote,High,REQ-22;regression,Masukkan PIN salah 5 kali lalu coba lagi,PIN salah,Ditolak; setelah 5 kali gagal terkunci 30 detik
+38,Manual,TC-038 Reset PIN,Precondition: HP sudah login,High,REQ-22;regression,Klik Reset PIN di Settings,PIN lama,
+38,Manual,,,,,pakai HP,,"Sesi HP tidak berlaku, PIN lama ditolak"
+39,Manual,TC-039 Batas pesan dari remote,Precondition: Allow typed messages aktif,Medium,REQ-23,"Kirim pesan, lalu kirim lagi sebelum 10 detik",120 dan 121 karakter,"120 diterima, 121 ditolak, kiriman kedua terlalu cepat ditolak"
+40,Manual,TC-040 Pesan remote dinonaktifkan,Precondition: Allow typed messages mati,Medium,REQ-23,Coba kirim pesan dari HP,Teks bebas,Pesan tidak dapat dikirim
+41,Manual,TC-041 Kontrol MIDI input,Precondition: loopMIDI terpasang,Medium,REQ-24,Settings,"Next, Prev, Clear, Blank, Clear All",
+41,Manual,,,,,Remote,,
+41,Manual,,,,,pilih port,,
+41,Manual,,,,,kirim note,,Tiap note menjalankan aksi sesuai daftar di Settings
+42,Manual,TC-042 Kontrol OSC input (beta),Precondition: OSC input aktif,Low,REQ-24,Kirim perintah next dari tool OSC,Port 8000; alamat lihat remote.rs,Slide berpindah
+43,Manual,TC-043 Output NDI,Precondition: NDI receiver di jaringan sama,Medium,REQ-25,Settings,"Nama source, FPS",
+43,Manual,,,,,NDI,,
+43,Manual,,,,,aktifkan,,
+43,Manual,,,,,buka receiver,,Source muncul dan isinya sama dengan output
+44,Manual,TC-044 Output Spout per layer,Precondition: Aplikasi penerima Spout,Medium,REQ-25,Settings,"Combined, Foreground",
+44,Manual,,,,,Spout,,
+44,Manual,,,,,aktifkan layer,,Layer diterima; foreground berlatar transparan
+45,Manual,TC-045 Sembunyikan panel dan reset layout,Precondition: Aplikasi terbuka,Low,REQ-26,Toggle panel dari title bar,6 panel,
+45,Manual,,,,,View,,
+45,Manual,,,,,Reset layout,,"Panel tersembunyi/tampil, layout kembali default"
+46,Manual,TC-046 Pencarian di library,Precondition: Ada beberapa lagu,Medium,REQ-26,Tekan Ctrl+F,Judul sebagian,
+46,Manual,,,,,ketik judul,,Lagu yang cocok ditemukan

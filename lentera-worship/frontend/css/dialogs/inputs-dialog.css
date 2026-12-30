@@ -1,0 +1,408 @@
+#inputs-dlg {
+  width: 440px;
+  max-width: 94vw;
+  max-height: 90vh;
+  background: var(--d-bg);
+  color: var(--d-text);
+  border: 0;
+  outline: 1px solid rgba(0, 0, 0, 0.4);
+  padding: 0;
+  font-size: 12.5px;
+}
+#inputs-dlg *,
+#inputs-dlg::backdrop {
+  box-sizing: border-box;
+}
+#inputs-dlg::backdrop {
+  background: rgba(0, 0, 0, 0.55);
+}
+#inputs-dlg[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.in-head {
+  padding: 12px 14px 0;
+}
+.in-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  background: var(--d-panel);
+  border-radius: 4px;
+  padding: 2px;
+}
+.in-tabs button {
+  background: none;
+  border: 0;
+  color: var(--d-dim);
+  padding: 6px;
+  border-radius: 4px;
+  font: inherit;
+  cursor: pointer;
+}
+.in-tabs button:hover {
+  color: var(--d-text);
+}
+.in-tabs button.on {
+  background: var(--d-hover);
+  color: var(--d-hi);
+}
+
+.in-body {
+  padding: 12px 14px;
+  overflow-y: auto;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.in-body > section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.in-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 10px 14px 14px;
+}
+
+.in-list-wrap {
+  background: var(--d-panel);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.in-list {
+  list-style: none;
+  margin: 0;
+  padding: 4px;
+  min-height: 0;
+  max-height: 120px;
+  overflow-y: auto;
+}
+.in-list:empty {
+  min-height: 44px;
+}
+.in-list:empty::before {
+  content: "No input yet. Click + to add.";
+  display: block;
+  padding: 10px 8px;
+  color: var(--d-dim);
+}
+.in-list li {
+  padding: 6px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.in-list li:hover {
+  background: var(--d-hover);
+}
+.in-list li.sel {
+  background: var(--accent-tint);
+  color: var(--d-hi);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+.in-listbar {
+  display: flex;
+  gap: 2px;
+  padding: 3px 4px;
+  border-top: 1px solid var(--d-line);
+}
+.in-listbar button {
+  width: 26px;
+  height: 24px;
+  background: none;
+  border: 0;
+  border-radius: 4px;
+  color: var(--d-dim);
+  cursor: pointer;
+  font-size: 11px;
+}
+.in-listbar button:hover {
+  background: var(--d-hover);
+  color: var(--d-hi);
+}
+
+.in-preview-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #000;
+  border-radius: 4px;
+  overflow: hidden;
+}
+.in-preview-wrap #in-preview,
+.in-preview-wrap #in-preview-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  background: #111;
+}
+#in-res {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  padding: 2px 7px;
+  background: rgba(0, 0, 0, 0.67);
+  color: var(--d-text);
+  border-radius: 4px;
+  font-size: 11px;
+}
+#in-res:empty,
+#in-res.off {
+  display: none;
+}
+
+#in-pick {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  background: var(--d-panel);
+  overflow-y: auto;
+}
+#in-pick p {
+  margin: 0 0 2px;
+  color: var(--d-dim);
+}
+#in-pick button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  border: 0;
+  border-radius: 4px;
+  padding: 8px 10px;
+  background: var(--d-field);
+  color: var(--d-text);
+  font: inherit;
+  cursor: pointer;
+}
+#in-pick button:hover {
+  background: var(--d-hover);
+  color: var(--d-hi);
+}
+#in-pick button i {
+  width: 14px;
+  text-align: center;
+  color: var(--d-dim);
+}
+
+.grp {
+  background: var(--d-panel);
+  border-radius: 4px;
+  padding: 2px 12px;
+}
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 38px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--d-line);
+}
+.row:last-child {
+  border-bottom: 0;
+}
+.row > span:first-child {
+  color: var(--d-dim);
+  flex: none;
+}
+.row.stack {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  padding: 9px 0;
+}
+.row.stack small {
+  color: var(--d-dim);
+}
+.row-h {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: var(--d-dim);
+}
+.val {
+  font-weight: 500;
+  color: var(--d-text);
+}
+
+#inputs-dlg :is(input[type="text"], input[type="number"], input:not([type])) {
+  background: var(--d-inset);
+  color: var(--d-hi);
+  border: 0;
+  border-radius: 4px;
+  padding: 4px 8px;
+  height: 26px;
+  font: inherit;
+  min-width: 0;
+}
+#inputs-dlg input:not([type]),
+#inputs-dlg select {
+  width: 230px;
+  max-width: 100%;
+}
+#inputs-dlg input[type="number"] {
+  width: 64px;
+  text-align: right;
+}
+#inputs-dlg input:disabled {
+  opacity: 0.4;
+}
+#inputs-dlg input::placeholder {
+  color: #666;
+}
+#inputs-dlg input:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.unit {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.unit em {
+  font-style: normal;
+  color: var(--d-dim);
+}
+.slide {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  justify-content: flex-end;
+}
+.slide output {
+  width: 44px;
+  text-align: right;
+  color: var(--d-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.seg {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 2px;
+  background: var(--d-inset);
+  border-radius: 4px;
+  padding: 2px;
+}
+.seg button {
+  background: none;
+  border: 0;
+  color: var(--d-dim);
+  padding: 5px 4px;
+  border-radius: 4px;
+  font: inherit;
+  cursor: pointer;
+}
+.seg button:hover {
+  color: var(--d-text);
+}
+.seg button.on {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+#a-channels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+#a-channels label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  background: var(--d-field);
+  border-radius: 4px;
+  cursor: pointer;
+}
+#a-channels input {
+  accent-color: var(--accent);
+  margin: 0;
+}
+
+.links {
+  display: inline-flex;
+  gap: 10px;
+}
+.links a {
+  color: var(--d-dim);
+  text-decoration: none;
+}
+.links a:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+#in-ndi-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+}
+#in-ndi-box b {
+  color: var(--d-hi);
+  font-weight: 600;
+}
+#in-ndi-box small,
+#in-ndi-box ol {
+  color: var(--d-dim) !important;
+}
+#in-ndi-box a {
+  color: var(--accent);
+}
+#in-ndi-box [style*="color:#3c9"] {
+  color: var(--d-text) !important;
+}
+#in-ndi-box select {
+  width: auto;
+  flex: 1;
+}
+
+#inputs-dlg :where(.in-foot, #in-ndi-box) button {
+  height: 26px;
+  background: var(--d-hover);
+  color: var(--d-text);
+  border: 0;
+  border-radius: 4px;
+  padding: 0 14px;
+  font: inherit;
+  cursor: pointer;
+}
+#inputs-dlg :where(.in-foot, #in-ndi-box) button:hover {
+  background: var(--d-hover-hi);
+  color: var(--d-hi);
+}
+#inputs-dlg #in-close,
+#inputs-dlg #in-ndi-box button {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+#inputs-dlg #in-close:hover,
+#inputs-dlg #in-ndi-box button:hover:not(:disabled) {
+  background: var(--accent-hi);
+  color: var(--on-accent);
+}
+#inputs-dlg #in-ndi-box button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+#inputs-dlg button:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--accent-ring);
+}

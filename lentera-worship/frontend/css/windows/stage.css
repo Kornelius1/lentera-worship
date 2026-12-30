@@ -1,0 +1,64 @@
+html,
+body {
+  color: #fff;
+  font-family: system-ui, sans-serif;
+}
+#root {
+  position: absolute;
+  inset: 0;
+}
+.field {
+  position: absolute;
+  box-sizing: border-box;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.lbl {
+  font-size: 2.2vh;
+  opacity: 0.6;
+  padding-bottom: 0.6vh;
+  flex: none;
+}
+.body {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+}
+.txt {
+  white-space: pre-line;
+  font-weight: 700;
+  line-height: 1.2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  height: 100%;
+}
+.dim {
+  opacity: 0.6;
+}
+.host {
+  position: relative;
+  overflow: hidden;
+  background: #111;
+  width: 100%;
+}
+.msg {
+  color: #ffd54f;
+  font-weight: 700;
+  text-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+}
+.txt {
+  position: absolute;
+  inset: 0;
+  height: auto;
+}
+.txt .fit {
+  width: 100%;
+  overflow-wrap: anywhere;
+}

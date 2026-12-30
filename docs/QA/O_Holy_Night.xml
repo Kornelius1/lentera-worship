@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<song xmlns="http://openlyrics.info/namespace/2009/song" version="0.9" xml:lang="en">
+  <properties>
+    <titles>
+      <title>O Holy Night</title>
+    </titles>
+    <authors>
+      <author type="words">Placide Cappeau</author>
+      <author type="translation" lang="en">John Sullivan Dwight</author>
+      <author type="music">Adolphe Adam</author>
+    </authors>
+    <verseOrder>v1 v2 v3</verseOrder>
+  </properties>
+  <lyrics>
+    <verse name="v1">
+      <lines>O Holy night, the stars are brightly shining<br/>It is the night of our dear Savior's birth<br/>Long lay the world in sin and error pining<br/>'Til He appeared and the soul felt its worth<br/>A thrill of hope the weary world rejoices<br/>For yonder breaks a new and glorious morn<br/>Fall on your knees; O hear the Angel voices<br/>O night divine, O night when Christ was born<br/>O night, O Holy night, O night divine</lines>
+    </verse>
+    <verse name="v2">
+      <lines>Led by the light of Faith serenely beaming<br/>With glowing hearts by His cradle we stand<br/>So led by light of a star sweetly gleaming<br/>Here come the Wise Men from Orient land<br/>The King of kings lay thus in lowly manger<br/>In all our trials born to be our friend<br/>He knows our need, to our weakness is no stranger<br/>Behold your King; before Him lowly bend<br/>Behold your King; before Him lowly bend</lines>
+    </verse>
+    <verse name="v3">
+      <lines>Truly He taught us to love one another<br/>His law is love and His Gospel is Peace<br/>Chains shall He break, for the slave is our brother<br/>And in His name, all oppression shall cease<br/>Sweet hymns of joy in grateful chorus raise we<br/>Let all within us Praise His Holy name<br/>Christ is the Lord, O praise His name forever<br/>His power and glory evermore proclaim<br/>His power and glory evermore proclaim</lines>
+    </verse>
+  </lyrics>
+</song>

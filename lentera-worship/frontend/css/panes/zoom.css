@@ -1,0 +1,70 @@
+.zoom-ctl {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.zoom-lbl {
+  margin-right: 4px;
+  color: #888;
+  font-weight: 400;
+  line-height: 1;
+}
+.clear-btn,
+.zoom-btn {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 2px;
+  cursor: pointer;
+}
+.clear-btn {
+  color: #999;
+}
+.zoom-btn {
+  color: #aaa;
+}
+.clear-btn svg,
+.zoom-btn svg {
+  display: block;
+  grid-area: 1 / 1;
+  width: 15px;
+  height: 15px;
+}
+.clear-btn:hover:not(:disabled),
+.zoom-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+}
+.zoom-btn:active:not(:disabled) {
+  background: rgba(255, 255, 255, 0.18);
+}
+.clear-btn[aria-pressed="true"] {
+  color: var(--accent);
+}
+.clear-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.zoom-btn:disabled {
+  color: #555;
+  cursor: default;
+}
+.clear-btn .eye-closed {
+  display: none;
+}
+.clear-btn[aria-pressed="true"] .eye-open {
+  display: none;
+}
+.clear-btn[aria-pressed="true"] .eye-closed {
+  display: block;
+}
+.clear-btn:focus-visible,
+.zoom-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 1px var(--accent);
+}

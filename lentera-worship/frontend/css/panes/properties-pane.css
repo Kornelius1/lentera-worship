@@ -1,0 +1,196 @@
+/* properties-panel.css */
+
+#properties {
+  --d-text: #cdcdcd;
+  --d-dim: #868686;
+  --d-hi: #f4f4f4;
+  --d-inset: #111112;
+  --d-hover: #3a3a3a;
+  --d-field: #2d2d2e;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--c-panel);
+  border-left: 1px solid var(--c-edge);
+  color: var(--d-text);
+  color-scheme: dark;
+}
+
+#properties-scroll {
+  flex: 1;
+  min-height: 0;
+  padding: 10px 0 14px;
+  overflow: auto;
+}
+
+#properties-empty {
+  margin: 12px 14px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--d-dim);
+  user-select: none;
+}
+
+#properties .muted {
+  padding: 0 14px;
+  color: var(--d-dim);
+  font-style: italic;
+}
+
+.pp-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 14px 10px;
+}
+
+.pp-row {
+  display: grid;
+  grid-template-columns: 86px minmax(0, 1fr);
+  gap: 6px 8px;
+  align-items: center;
+}
+.pp-row-area {
+  align-items: start;
+}
+.pp-row > * {
+  min-width: 0;
+}
+
+.pp-label {
+  color: var(--d-dim);
+  white-space: nowrap;
+}
+
+.pp-ctl {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+}
+
+.pp-value {
+  min-width: 40px;
+  text-align: right;
+  color: var(--d-dim);
+}
+
+/* kontrol */
+#properties input[type="number"],
+#properties textarea,
+#properties select {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  border: 0;
+  border-radius: 4px;
+  font: inherit;
+  font-size: 12.5px;
+}
+
+#properties input[type="number"],
+#properties select {
+  height: 26px;
+}
+
+#properties input[type="number"] {
+  padding: 0 8px;
+  background-color: var(--d-inset);
+  color: var(--d-hi);
+}
+
+#properties textarea {
+  min-height: 84px;
+  padding: 8px 10px;
+  resize: vertical;
+  background-color: var(--d-inset);
+  color: var(--d-hi);
+}
+
+#properties select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding: 0 28px 0 10px;
+  background-color: var(--d-inset);
+  background-image: var(--sel-arrow);
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  color: var(--sel-text);
+  cursor: pointer;
+}
+#properties select:hover {
+  background-color: var(--sel-bg-hover);
+}
+#properties select option {
+  background: #2d2d2e;
+  color: var(--sel-text);
+}
+
+#properties input:focus-visible,
+#properties select:focus-visible,
+#properties textarea:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.pp-info {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 8px;
+  height: 8px;
+  margin-left: 1px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  font-size: 8px;
+  line-height: 1;
+  vertical-align: middle;
+  position: relative;
+  top: -1.2px;
+  cursor: help;
+}
+/* slider opacity */
+.pp-ctl > input[type="range"] {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+
+.pp-ctl > input[type="number"] {
+  width: 70px;
+  flex: none;
+}
+
+/* dropdown thumbnail dan preview */
+#properties #p-thumb-mode,
+#properties #pv-mode {
+  background-color: var(--d-inset);
+}
+
+#properties #p-thumb-sec[hidden] {
+  display: none !important;
+}
+
+/* preview */
+#preview {
+  border-top: 1px solid var(--c-edge);
+  padding: 10px 14px;
+}
+#preview .pv-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+#preview #pv-mode {
+  flex-shrink: 0;
+  width: auto;
+  min-width: 90px;
+  height: 26px;
+  margin-left: 8px;
+  padding: 0 24px 0 8px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 400;
+}
