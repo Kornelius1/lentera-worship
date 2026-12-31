@@ -26,39 +26,35 @@
 
 <table align="center">
 <tr>
-<td valign="top">
+<td>
 
 https://github.com/user-attachments/assets/f8208c0b-d99c-4ef0-bc0b-cb7eebfa18d0
 
 </td>
-<td valign="top">
-
-<h4>Presentation</h4>
-<ul>
-<li>Song lyrics and Bible verses</li>
-<li>Clean projector view</li>
-<li>Props, messages, and guide lines</li>
-<li>Stage countdown timer</li>
-<li>Save and export sessions</li>
-</ul>
-
-<h4>Control</h4>
-<ul>
-<li>Remote web (phone or PC)</li>
-<li>MIDI input</li>
-<li>OSC and MIDI output (beta)</li>
-</ul>
-
-<h4>Output</h4>
-<ul>
-<li>Display selection</li>
-<li><a href="https://ndi.video">NDI</a></li>
-<li>Spout (Windows)</li>
-</ul>
-
-</td>
 </tr>
 </table>
+
+## Features
+
+#### Presentation
+
+- Song lyrics and Bible verses
+- Clean projector view
+- Props, messages, and guide lines
+- Stage countdown timer
+- Save and export sessions
+
+#### Control
+
+- Remote web (phone or PC)
+- MIDI input
+- OSC and MIDI output (beta)
+
+#### Output
+
+- Display selection
+- [NDI](https://ndi.video)
+- Spout (Windows)
 
 <p align="center">
   <img src="docs/images/Screenshot1.png" alt="Empty workspace, ready to build a service" width="49%">
