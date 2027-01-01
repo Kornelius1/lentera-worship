@@ -8,6 +8,16 @@ use crate::text::TextEngine;
 use super::layout::{load_image, BgMedia, FxKind};
 use super::media::{is_gif, ndi_name, RgbaLayer, TextTex, VideoLayer};
 
+const BUILD_MS: u32 = 500;
+
+pub(crate) fn build_progress(at: Option<Instant>, delay: u32, now: Instant) -> f32 {
+    at.map_or(1.0, |t| {
+        let ms = now.duration_since(t).as_secs_f32() * 1000.0 - delay as f32;
+        (ms / BUILD_MS as f32).clamp(0.0, 1.0)
+    })
+}
+
+
 #[derive(Default)]
 pub(crate) struct SlideState {
     pub(crate) slide: Option<Slide>,
@@ -15,6 +25,8 @@ pub(crate) struct SlideState {
     pub(crate) pool: HashMap<String, VideoLayer>,
     pub(crate) plain: HashMap<String, RgbaLayer>,
     pub(crate) texts: Vec<Option<TextTex>>,
+    pub(crate) built_at: Option<Instant>,
+    pub(crate) steps: Vec<Instant>,
 }
 
 impl SlideState {
@@ -40,6 +52,33 @@ impl SlideState {
         for v in self.plain.values_mut() {
             v.advance(gpu, now);
         }
+    }
+ 
+    pub(crate) fn build_start(&self, index: usize) -> Option<Instant> {
+        let layers = &self.slide.as_ref()?.layers;
+        let build = layers.get(index)?.build_in.as_ref()?;
+        if !build.click {
+            return self.built_at;
+        }
+        let order = layers[..index]
+            .iter()
+            .filter(|l| l.build_in.as_ref().map_or(false, |b| b.click))
+            .count();
+        self.steps.get(order).copied()
+    }
+
+    pub(crate) fn building(&self, now: Instant) -> bool {
+        let Some(s) = &self.slide else {
+            return false;
+        };
+        s.layers.iter().enumerate().any(|(i, l)| {
+            match (l.build_in.as_ref(), self.build_start(i)) {
+                (Some(b), Some(t)) => {
+                    now.duration_since(t).as_millis() < (b.delay + BUILD_MS + 50) as u128
+                }
+                _ => false,
+            }
+        })
     }
 }
 

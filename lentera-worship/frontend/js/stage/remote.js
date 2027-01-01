@@ -1,7 +1,7 @@
 import { state } from "../core/state.js";
 import { listen, invoke } from "../core/tauri.js";
 import { on } from "../core/bus.js";
-import { showSlide, toggleBlank } from "../sorter/fg-slides.js";
+import { advance, showSlide, toggleBlank } from "../sorter/fg-slides.js";
 import {
   isBackgroundVisible,
   setBackgroundVisible,
@@ -226,7 +226,7 @@ export async function initRemote() {
 
     if (state.slides.length === 0) return;
 
-    if (action === "next") showSlide(state.activeIndex + 1);
+    if (action === "next") advance();
     else if (action === "prev") showSlide(state.activeIndex - 1);
     else if (action === "goto" && Number.isInteger(value)) showSlide(value);
     else if (action === "blank") toggleBlank();

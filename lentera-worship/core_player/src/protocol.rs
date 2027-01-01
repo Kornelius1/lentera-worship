@@ -39,6 +39,15 @@ pub struct Run {
 }
 
 #[derive(Debug, Clone, Deserialize)]
+pub struct BuildIn {
+    pub effect: String,
+    #[serde(default)]
+    pub delay: u32,
+    #[serde(default)]
+    pub click: bool,
+}
+
+#[derive(Debug, Clone, Deserialize)]
 pub struct Layer {
     pub kind: String,
     pub rect: Rect,
@@ -57,6 +66,7 @@ pub struct Layer {
     pub runs: Option<Vec<Run>>,
     pub style: Option<TextStyle>,
     pub input: Option<serde_json::Value>,
+    pub build_in: Option<BuildIn>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -160,6 +170,8 @@ pub enum Cmd {
         fps: u32,
         #[serde(default)]
         instant: bool,
+        #[serde(default)]
+        lower_third: bool,        
     },    
     NdiOut {
         on: bool,
@@ -168,6 +180,8 @@ pub enum Cmd {
         fps: u32,
         #[serde(default)]
         instant: bool,
+        #[serde(default)]
+        lower_third: bool,
     },
     Quit,
     Show {
@@ -196,6 +210,10 @@ pub enum Cmd {
         screen: String,
         on: bool,
     },
+    BuildStep {
+        #[serde(default)]
+        screen: Option<String>,
+    },    
 }
 
 fn yes() -> bool {

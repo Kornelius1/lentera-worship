@@ -1,6 +1,6 @@
 import { $ } from "../core/utils.js";
 import { state } from "../core/state.js";
-import { showSlide, toggleBlank } from "../sorter/fg-slides.js";
+import { advance, showSlide, toggleBlank } from "../sorter/fg-slides.js";
 import { importFile } from "../sorter/fg-slides-import.js";
 import { closeMenus } from "./menu.js";
 import { openBible } from "../bible/bible.js";
@@ -25,10 +25,10 @@ export function initShortcuts() {
 
     if (e.key === "ArrowDown" || e.key === "ArrowRight" || e.key === " ") {
       e.preventDefault();
-      showSlide(state.activeIndex + 1);
+      advance();
     } else if (e.key === "ArrowUp" || e.key === "ArrowLeft") {
       e.preventDefault();
-      showSlide(state.activeIndex - 1);
+      advance();
     } else if (e.key === "b" || e.key === "B") {
       toggleBlank();
     }

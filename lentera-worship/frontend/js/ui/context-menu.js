@@ -45,8 +45,22 @@ function build(items, x, y, target) {
 }
 
 export function initContextMenu() {
+  let isDev = false;
+  window.__TAURI__?.core
+    .invoke("is_dev")
+    .then((v) => (isDev = v))
+    .catch(() => {});
+
+  window.addEventListener(
+    "contextmenu",
+    (e) => {
+      if (isDev && e.shiftKey) e.stopImmediatePropagation();
+    },
+    true,
+  );
+
   document.addEventListener("contextmenu", (e) => {
-    if (e.defaultPrevented) return;
+    if (e.defaultPrevented || isDev) return;
     e.preventDefault();
     const t = e.target;
     const editable =
@@ -66,3 +80,27 @@ export function initContextMenu() {
   });
   window.addEventListener("blur", close);
 }
+
+// export function initContextMenu() {
+//   document.addEventListener("contextmenu", (e) => {
+//     if (e.defaultPrevented) return;
+//     e.preventDefault();
+//     const t = e.target;
+//     const editable =
+//       t.closest?.("input, textarea, [contenteditable='true']") ?? null;
+//     const hasSel = !!window.getSelection()?.toString();
+//     if (editable) {
+//       build(ITEMS_TEXT, e.clientX, e.clientY, editable);
+//     } else if (hasSel) {
+//       build([ITEMS_TEXT[1], ITEMS_TEXT[3]], e.clientX, e.clientY, null);
+//     } else {
+//       close();
+//     }
+//   });
+//   document.addEventListener("click", close);
+//   document.addEventListener("keydown", (e) => {
+//     if (e.key === "Escape") close();
+//   });
+//   window.addEventListener("blur", close);
+// }
+

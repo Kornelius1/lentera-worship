@@ -151,6 +151,8 @@ impl Scene {
             || self.bg_old.is_some()
             || self.msg.animating()
             || self.props.iter().any(|p| p.animating())
+            || self.cur.building(Instant::now())
+
     }
 
     pub fn set_message(&mut self, m: Option<Message>) {
@@ -195,6 +197,8 @@ impl Scene {
             pool,
             plain,
             texts,
+            built_at: None,
+            steps: Vec::new(),
         };
         match self.props.iter().position(|p| p.id == id) {
             Some(i) => {
@@ -349,6 +353,8 @@ impl Scene {
             pool,
             plain,
             texts: Vec::new(),
+            built_at: Some(Instant::now()),
+            steps: Vec::new(),
         };
         self.rebuild_text(gpu);
         self.old = if animate {
@@ -539,6 +545,7 @@ impl Scene {
             msg: &self.msg,
             props: &self.props,
             prop_images: &self.prop_images,
+            builds: !instant,
         };
         build_items(&ctx, win_w, win_h, mask)
     }
@@ -615,6 +622,7 @@ impl Scene {
                 || video(&self.cur)
                 || self.old.as_ref().map_or(false, |o| video(&o.st))
                 || !self.live.is_empty())
+                || self.cur.building(Instant::now())
         {
             return true;
         }
@@ -626,4 +634,10 @@ impl Scene {
         }
         false
     }
+
+    pub fn build_step(&mut self) {
+        if self.cur.slide.is_some() {
+            self.cur.steps.push(Instant::now());
+        }
+    }    
 }

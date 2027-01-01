@@ -11,6 +11,7 @@ use crate::scene::Scene;
 use crate::spout::{LayerId, SpoutOutput};
 
 const AUDIENCE: &str = "audience";
+const STREAM: &str = "lower_third";
 
 macro_rules! scene {
     ($s:expr) => {
@@ -24,6 +25,7 @@ mod handler;
 mod outputs;
 mod preview_pump;
 mod screens;
+mod lower_third;
 
 use backgrounds::BgQueue;
 use outputs::SpoutCfg;
@@ -72,7 +74,20 @@ impl App {
             gpu: None,
             screens: HashMap::new(),
             ids: HashMap::new(),
-            scenes: HashMap::from([(AUDIENCE.to_string(), Scene::new())]),
+            scenes: {
+                let mut stream = Scene::new();
+                stream.set_transition(crate::protocol::Transition {
+                    fg: "none".to_string(),
+                    bg: "none".to_string(),
+                    ms_fg: 0,
+                    ms_bg: 0,
+                    screen: None,
+                });
+                HashMap::from([
+                    (AUDIENCE.to_string(), Scene::new()),
+                    (STREAM.to_string(), stream),
+                ])
+            },
             preview: None,
             encoder: crate::preview::Encoder::new(),
             pv_ms: 0.0,

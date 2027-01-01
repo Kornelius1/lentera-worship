@@ -52,6 +52,9 @@ function fillFields() {
   if (!l) return;
   $("p-opacity").value = l.opacity;
   $("p-opacity-v").textContent = Math.round(l.opacity * 100) + "%";
+  $("p-build").value = l.build_in?.effect || "";
+  $("p-build-delay").value = String((l.build_in?.delay || 0) / 1000);
+  $("p-build-click").checked = !!l.build_in?.click;
   // $("p-rotation").value = round(l.rotation || 0);
   const row = $("p-thumb-row");
   if (row) {
@@ -119,6 +122,29 @@ export function initProperties() {
   };
   tm.addEventListener("change", applyThumb);
   tn.addEventListener("input", applyThumb);
+
+  const applyBuild = () => {
+    const l = curLayer();
+    const index = state.activeIndex;
+    const s = state.slides[index];
+    if (!l || !s) return;
+    const effect = $("p-build").value;
+    const seconds = clamp(Number($("p-build-delay").value) || 0, 0, 10);
+    const click = $("p-build-click").checked;
+    l.build_in = effect
+      ? { effect, delay: Math.round(seconds * 1000), click }
+      : null;
+    touched();
+    emit("slide:edited", {
+      index,
+      itemId: s.itemId,
+      groupId: s.groupId,
+      layers: s.layers,
+    });
+  };
+  $("p-build").addEventListener("change", applyBuild);
+  $("p-build-delay").addEventListener("change", applyBuild);
+  $("p-build-click").addEventListener("change", applyBuild);  
 
   bind("p-opacity", (l, v) => {
     l.opacity = clamp(v, 0, 1);

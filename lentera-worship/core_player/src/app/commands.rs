@@ -10,12 +10,13 @@ use crate::spout::LayerId;
 use super::outputs::SpoutCfg;
 use super::preview_pump::PreviewCfg;
 use super::screens::{monitors_json, Screen};
-use super::{App, AUDIENCE};
+use super::lower_third::lower_third;
+use super::{App, AUDIENCE, STREAM};
 
 impl App {
     pub(super) fn handle(&mut self, event_loop: &ActiveEventLoop, cmd: Cmd) {
         let touched = match &cmd {
-            Cmd::SetSlide(_) | Cmd::Blank { .. } => LayerMask::FOREGROUND,
+            Cmd::SetSlide(_) | Cmd::Blank { .. } | Cmd::BuildStep { .. } => LayerMask::FOREGROUND,
             Cmd::SetBackground { .. } | Cmd::BackgroundVisible { .. } => LayerMask::BACKGROUND,
             Cmd::SetMessage { .. } => LayerMask::MESSAGE,
             Cmd::SetProp { .. } | Cmd::ClearProps { .. } => LayerMask::PROPS,
@@ -32,10 +33,19 @@ impl App {
                             sc.set_slide(gpu, slide.clone());
                         }
                     }
+                    if ids.iter().any(|id| id == AUDIENCE) {
+                        if let Some(sc) = self.scenes.get_mut(STREAM) {
+                            sc.set_slide(gpu, lower_third(&slide));
+                        }
+                    }                    
                 }
             }
             Cmd::Blank { screen } => {
-                for id in self.targets(&screen) {
+                let mut ids = self.targets(&screen);
+                if ids.iter().any(|id| id == AUDIENCE) {
+                    ids.push(STREAM.to_string());
+                }
+                for id in ids {
                     if let Some(sc) = self.scenes.get_mut(&id) {
                         sc.clear_slide();
                     }
@@ -85,7 +95,10 @@ impl App {
                 }
             }
             Cmd::SetOutput(o) => {
-                let ids = self.targets(&o.screen);
+                let mut ids = self.targets(&o.screen);
+                if ids.iter().any(|id| id == AUDIENCE) {
+                    ids.push(STREAM.to_string());
+                }
                 for id in &ids {
                     if let Some(sc) = self.scenes.get_mut(id) {
                         sc.set_output(o.w, o.h);
@@ -134,7 +147,13 @@ impl App {
                     self.apply_screen(event_loop, &screen);
                 }
             }
-            Cmd::Spout { on, layers, fps, instant, } => {
+            Cmd::Spout { 
+                on, 
+                layers, 
+                fps, 
+                instant, 
+                lower_third: stream_theme,
+            } => {
                 self.spout_offs.clear();
                 self.spout_out.close_all();
                 let specs: Vec<(LayerId, Option<u32>)> =
@@ -147,6 +166,7 @@ impl App {
                         since: Instant::now(),
                         state: HashMap::new(),
                         instant,
+                        lower_third: stream_theme,
                     })
                 } else {
                     None
@@ -158,6 +178,7 @@ impl App {
                 layers,
                 fps,
                 instant,
+                lower_third: stream_theme,
             } => {
                 self.ndi_offs.clear();
                 self.ndi_out.close_all();
@@ -172,6 +193,7 @@ impl App {
                         since: Instant::now(),
                         state: HashMap::new(),
                         instant,
+                        lower_third: stream_theme,
                     })
                 } else {
                     None
@@ -211,6 +233,17 @@ impl App {
                     None
                 };
             }
+            Cmd::BuildStep { screen } => {
+                let mut ids = self.targets(&screen);
+                if ids.iter().any(|id| id == AUDIENCE) {
+                    ids.push(STREAM.to_string());
+                }
+                for id in ids {
+                    if let Some(sc) = self.scenes.get_mut(&id) {
+                        sc.build_step();
+                    }
+                }
+            }            
         }
         if let Some(p) = self.preview.as_mut() {
             p.next = Instant::now();

@@ -5,7 +5,7 @@ use crate::renderer::Offscreen;
 use crate::scene::LayerMask;
 use crate::spout::{scaled_size, LayerId};
 
-use super::{App, AUDIENCE};
+use super::{App, AUDIENCE, STREAM};
 
 const SPOUT_HEARTBEAT: Duration = Duration::from_secs(1);
 const SPOUT_SETTLE: Duration = Duration::from_millis(500);
@@ -23,7 +23,8 @@ pub(super) struct SpoutCfg {
     pub(super) next: Instant,
     pub(super) since: Instant,
     pub(super) state: HashMap<LayerId, LayerStat>,
-    pub(super) instant: bool
+    pub(super) instant: bool,
+    pub(super) lower_third: bool,
 }
 
 impl App {
@@ -86,7 +87,13 @@ impl App {
                 scene!(self).prepare(gpu, w, h);
             }
             if let Some(off) = self.spout_offs.get_mut(&id) {
-                let (items, scissor) = scene!(self).build_items_output(w, h, mask, cfg.instant);
+                let key = if cfg.lower_third && id == LayerId::Foreground {
+                    STREAM
+                } else {
+                    AUDIENCE
+                };
+                let source = self.scenes.get(key).expect("scene output");
+                let (items, scissor) = source.build_items_output(w, h, mask, cfg.instant);
                 gpu.offscreen_submit(off, scissor, &items);
                 st.last = Some(now);
             }
@@ -143,7 +150,13 @@ impl App {
                 scene!(self).prepare(gpu, w, h);
             }
             if let Some(off) = self.ndi_offs.get_mut(&id) {
-                let (items, scissor) = scene!(self).build_items_output(w, h, mask, cfg.instant);
+                let key = if cfg.lower_third && id == LayerId::Foreground {
+                    STREAM
+                } else {
+                    AUDIENCE
+                };
+                let source = self.scenes.get(key).expect("scene output");
+                let (items, scissor) = source.build_items_output(w, h, mask, cfg.instant);
                 gpu.offscreen_submit(off, scissor, &items);
                 st.last = Some(now);
             }

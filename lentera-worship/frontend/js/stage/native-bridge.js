@@ -37,6 +37,7 @@ function loadSpout() {
       return {
         on: !!s.on,
         instant: !!s.instant,
+        lowerThird: !!s.lowerThird,
         layers: Array.isArray(s.layers) ? s.layers : [],
         fps: Math.min(1000, Math.max(1, Number(s.fps) || 30)),
       };
@@ -52,6 +53,7 @@ function loadNdiOut() {
       return {
         on: !!s.on,
         instant: !!s.instant,
+        lowerThird: !!s.lowerThird,
         name: String(s.name || "LenteraWorship"),
         layers: Array.isArray(s.layers) ? s.layers : [],
         fps: Math.min(60, Math.max(1, Number(s.fps) || 30)),
@@ -98,6 +100,7 @@ const spoutLine = () =>
     layers: state.spout.layers,
     fps: state.spout.fps,
     instant: !!state.spout.instant,
+    lower_third: !!state.spout.lowerThird,
   });
 
 const ndiOutLine = () =>
@@ -108,6 +111,7 @@ const ndiOutLine = () =>
     layers: state.ndiOut.layers,
     fps: state.ndiOut.fps,
     instant: !!state.ndiOut.instant,
+    lower_third: !!state.spout.lowerThird,
   });
 
 function snapshot() {
@@ -239,6 +243,7 @@ export function nativeSpout(cfg) {
   state.spout = {
     on: !!cfg.on,
     instant: !!cfg.instant,
+    lowerThird: !!cfg.lowerThird,
     layers: [...cfg.layers],
     fps: Number(cfg.fps) || 30,
   };
@@ -257,6 +262,7 @@ export function nativeNdiOut(cfg) {
   state.ndiOut = {
     on: !!cfg.on,
     instant: !!cfg.on,
+    lowerThird: !!cfg.lowerThird,
     name: String(cfg.name || "LenteraWorship"),
     layers: [...cfg.layers],
     fps: Number(cfg.fps) || 30,
@@ -498,3 +504,7 @@ export function nativeClearPropsOf(id) {
 }
 
 export const getPropSlides = () => Object.values(state.props);
+
+export function nativeBuildStep() {
+  return enqueue([out({ cmd: "build_step" })]);
+}

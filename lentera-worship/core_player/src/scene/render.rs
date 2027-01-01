@@ -42,6 +42,7 @@ pub(crate) struct RenderCtx<'a> {
     pub(crate) msg: &'a MessageState,
     pub(crate) props: &'a [PropEntry],
     pub(crate) prop_images: &'a HashMap<String, ImageTex>,
+    pub(crate) builds: bool,
 }
 
 fn push_background<'a>(ctx: &RenderCtx<'a>, items: &mut Vec<DrawItem<'a>>, g: &Geo, now: Instant) {
@@ -285,13 +286,29 @@ fn push_slide<'a>(
     let ty = (g.oh - slide.height * k) / 2.0;
     for (i, l) in slide.layers.iter().enumerate() {
         let rx = l.rect.x / 100.0 * slide.width;
-        let ry = l.rect.y / 100.0 * slide.height;
+        let build = l.build_in.as_ref().filter(|_| st.built_at.is_some());
+        let p = match build {
+            Some(b) => match st.build_start(i) {
+                None => 0.0,
+                Some(t) if ctx.builds && b.effect != "none" => {
+                    super::slide::build_progress(Some(t), b.delay, Instant::now())
+                }
+                Some(_) => 1.0,
+            },
+            None => 1.0,
+        };
+        let eased = 1.0 - (1.0 - p).powi(3);
+        let lift = match build {
+            Some(b) if b.effect == "up" => (1.0 - eased) * 0.06 * slide.height,
+            _ => 0.0,
+        };
+        let ry = l.rect.y / 100.0 * slide.height + lift;
         let rw = l.rect.w / 100.0 * slide.width;
         let rh = l.rect.h / 100.0 * slide.height;
         if rw <= 0.0 || rh <= 0.0 {
             continue;
         }
-        let opacity = l.opacity.unwrap_or(1.0).clamp(0.0, 1.0) * look.op;
+        let opacity = l.opacity.unwrap_or(1.0).clamp(0.0, 1.0) * look.op * eased;
         let angle = -l.rotation.unwrap_or(0.0).to_radians();
         let (sn, cs) = angle.sin_cos();
         let corner = |x: f32, y: f32| -> [f32; 2] {

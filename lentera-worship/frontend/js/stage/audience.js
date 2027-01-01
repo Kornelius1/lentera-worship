@@ -12,6 +12,7 @@ import {
 } from "./native-bridge.js";
 
 export function emitPayload(payload) {
+  state.buildStep = 0;
   console.log(
     "stage payload",
     payload.layers.map((l) => l.kind),

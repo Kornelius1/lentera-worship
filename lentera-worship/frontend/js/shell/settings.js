@@ -152,12 +152,14 @@ function layerForm(prefix) {
   }
   const on = $(`${prefix}-on`);
   const fps = $(`${prefix}-fps`);
-  const instant = $(`${prefix}-instant`)
+  const instant = $(`${prefix}-instant`);
+  const lower = $(`${prefix}-lower`);
   return {
     status: $(`${prefix}-status`),
     fill(cfg) {
       on.checked = cfg.on;
       instant.checked = !!cfg.instant;
+      lower.checked = !!cfg.lowerThird;
       fps.value = String(cfg.fps);
       for (const id of LAYERS) {
         const spec = cfg.layers.find((l) => l.split(":")[0] === id);
@@ -172,7 +174,13 @@ function layerForm(prefix) {
       if (on.checked && layers.length === 0) {
         throw new Error("Select at least one layer.");
       }
-      return { on: on.checked, layers, fps: Number(fps.value), instant: instant.checked,};
+      return {
+        on: on.checked,
+        layers,
+        fps: Number(fps.value),
+        instant: instant.checked,
+        lowerThird: lower.checked,
+      };
     },
   };
 }
