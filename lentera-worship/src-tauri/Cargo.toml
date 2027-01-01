@@ -38,7 +38,7 @@ grafton-ndi = { version = "0.11", optional = true }
 fast_image_resize = { version = "5", optional = true }
 uuid = { version = "1", features = ["v4"] }
 natord = "1"
-reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
+reqwest = { version = "0.13", default-features = false, features = ["rustls-tls"] }
 rusqlite = { version = "0.32", features = ["bundled"] }
 nokhwa = { version = "0.10", features = ["input-native"] }
 axum = "0.7"
