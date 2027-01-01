@@ -134,7 +134,7 @@ impl App {
                     self.apply_screen(event_loop, &screen);
                 }
             }
-            Cmd::Spout { on, layers, fps } => {
+            Cmd::Spout { on, layers, fps, instant, } => {
                 self.spout_offs.clear();
                 self.spout_out.close_all();
                 let specs: Vec<(LayerId, Option<u32>)> =
@@ -146,6 +146,7 @@ impl App {
                         next: Instant::now(),
                         since: Instant::now(),
                         state: HashMap::new(),
+                        instant,
                     })
                 } else {
                     None
@@ -156,6 +157,7 @@ impl App {
                 name,
                 layers,
                 fps,
+                instant,
             } => {
                 self.ndi_offs.clear();
                 self.ndi_out.close_all();
@@ -169,6 +171,7 @@ impl App {
                         next: Instant::now(),
                         since: Instant::now(),
                         state: HashMap::new(),
+                        instant,
                     })
                 } else {
                     None

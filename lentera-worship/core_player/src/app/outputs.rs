@@ -23,6 +23,7 @@ pub(super) struct SpoutCfg {
     pub(super) next: Instant,
     pub(super) since: Instant,
     pub(super) state: HashMap<LayerId, LayerStat>,
+    pub(super) instant: bool
 }
 
 impl App {
@@ -85,7 +86,7 @@ impl App {
                 scene!(self).prepare(gpu, w, h);
             }
             if let Some(off) = self.spout_offs.get_mut(&id) {
-                let (items, scissor) = scene!(self).build_items_masked(w, h, mask);
+                let (items, scissor) = scene!(self).build_items_output(w, h, mask, cfg.instant);
                 gpu.offscreen_submit(off, scissor, &items);
                 st.last = Some(now);
             }
@@ -142,7 +143,7 @@ impl App {
                 scene!(self).prepare(gpu, w, h);
             }
             if let Some(off) = self.ndi_offs.get_mut(&id) {
-                let (items, scissor) = scene!(self).build_items_masked(w, h, mask);
+                let (items, scissor) = scene!(self).build_items_output(w, h, mask, cfg.instant);
                 gpu.offscreen_submit(off, scissor, &items);
                 st.last = Some(now);
             }

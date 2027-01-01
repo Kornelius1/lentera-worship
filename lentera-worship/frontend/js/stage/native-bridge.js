@@ -36,6 +36,7 @@ function loadSpout() {
     if (s) {
       return {
         on: !!s.on,
+        instant: !!s.instant,
         layers: Array.isArray(s.layers) ? s.layers : [],
         fps: Math.min(1000, Math.max(1, Number(s.fps) || 30)),
       };
@@ -50,6 +51,7 @@ function loadNdiOut() {
     if (s) {
       return {
         on: !!s.on,
+        instant: !!s.instant,
         name: String(s.name || "LenteraWorship"),
         layers: Array.isArray(s.layers) ? s.layers : [],
         fps: Math.min(60, Math.max(1, Number(s.fps) || 30)),
@@ -95,6 +97,7 @@ const spoutLine = () =>
     on: state.spout.on && state.spout.layers.length > 0,
     layers: state.spout.layers,
     fps: state.spout.fps,
+    instant: !!state.spout.instant,
   });
 
 const ndiOutLine = () =>
@@ -104,6 +107,7 @@ const ndiOutLine = () =>
     name: state.ndiOut.name,
     layers: state.ndiOut.layers,
     fps: state.ndiOut.fps,
+    instant: !!state.ndiOut.instant,
   });
 
 function snapshot() {
@@ -234,6 +238,7 @@ export const getSpoutConfig = () => ({
 export function nativeSpout(cfg) {
   state.spout = {
     on: !!cfg.on,
+    instant: !!cfg.instant,
     layers: [...cfg.layers],
     fps: Number(cfg.fps) || 30,
   };
@@ -251,6 +256,7 @@ export const getNdiOutConfig = () => ({
 export function nativeNdiOut(cfg) {
   state.ndiOut = {
     on: !!cfg.on,
+    instant: !!cfg.on,
     name: String(cfg.name || "LenteraWorship"),
     layers: [...cfg.layers],
     fps: Number(cfg.fps) || 30,

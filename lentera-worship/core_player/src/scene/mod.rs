@@ -516,10 +516,20 @@ impl Scene {
         win_h: u32,
         mask: LayerMask,
     ) -> (Vec<DrawItem<'_>>, Clip) {
+        self.build_items_output(win_w, win_h, mask, false)
+    }
+
+    pub fn build_items_output(
+        &self,
+        win_w: u32,
+        win_h: u32,
+        mask: LayerMask,
+        instant: bool,
+    ) -> (Vec<DrawItem<'_>>, Clip) {
         let ctx = RenderCtx {
             out: self.out,
             cur: &self.cur,
-            old: &self.old,
+            old: if instant { &None } else { &self.old },
             images: &self.images,
             bg: &self.bg,
             bg_media: self.bg_media.as_ref(),
@@ -532,7 +542,7 @@ impl Scene {
         };
         build_items(&ctx, win_w, win_h, mask)
     }
-
+    
     fn sync_live(&mut self) {
         let mut want: HashSet<String> = HashSet::new();
         let mut slides: Vec<&SlideState> = vec![&self.cur];
