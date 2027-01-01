@@ -1,28 +1,28 @@
 export const PRESETS = {
   classic: {
-    name: "Klasik (thumbnail)",
+    name: "Classic (Thumbnail)",
     fields: [
       { t: "clock", x: 2, y: 2, w: 30, h: 8, fs: 5 },
       { t: "elapsed", x: 68, y: 2, w: 30, h: 8, fs: 5, align: "right" },
-      { t: "cur-thumb", x: 2, y: 12, w: 64, h: 70, label: "Sekarang" },
-      { t: "next-thumb", x: 68, y: 12, w: 30, h: 40, label: "Berikutnya" },
+      { t: "cur-thumb", x: 2, y: 12, w: 64, h: 70, label: "Current" },
+      { t: "next-thumb", x: 68, y: 12, w: 30, h: 40, label: "Next" },
       { t: "message", x: 2, y: 86, w: 96, h: 12, fs: 6 },
       { t: "countdown", x: 34, y: 2, w: 32, h: 8, fs: 5, align: "center" },
     ],
   },
   text: {
-    name: "Teks Besar",
+    name: "Large Text",
     fields: [
       { t: "clock", x: 2, y: 2, w: 30, h: 8, fs: 5 },
       { t: "elapsed", x: 68, y: 2, w: 30, h: 8, fs: 5, align: "right" },
-      { t: "cur-text", x: 2, y: 12, w: 96, h: 46, fs: 9, label: "Sekarang" },
-      { t: "next-text", x: 2, y: 60, w: 96, h: 24, fs: 5, label: "Berikutnya", dim: true },
+      { t: "cur-text", x: 2, y: 12, w: 96, h: 46, fs: 9, label: "Current" },
+      { t: "next-text", x: 2, y: 60, w: 96, h: 24, fs: 5, label: "Next", dim: true },
       { t: "message", x: 2, y: 86, w: 96, h: 12, fs: 6 },
       { t: "countdown", x: 34, y: 2, w: 32, h: 8, fs: 5, align: "center" },
     ],
   },
   current: {
-    name: "Hanya Sekarang",
+    name: "Current Only",
     fields: [
       { t: "clock", x: 2, y: 2, w: 30, h: 8, fs: 5 },
       { t: "elapsed", x: 68, y: 2, w: 30, h: 8, fs: 5, align: "right" },
