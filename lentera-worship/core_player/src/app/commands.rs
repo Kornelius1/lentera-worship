@@ -243,7 +243,13 @@ impl App {
                         sc.build_step();
                     }
                 }
-            }            
+            }
+            Cmd::AudienceLook { bits, instant, lower_third } => {
+                self.audience_look = (bits, instant, lower_third);
+                for sw in self.screens.values() {
+                    sw.window.request_redraw();
+                }
+            }                        
         }
         if let Some(p) = self.preview.as_mut() {
             p.next = Instant::now();

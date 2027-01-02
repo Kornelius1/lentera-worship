@@ -66,6 +66,7 @@ pub struct App {
     ndi: Option<SpoutCfg>,
     ndi_out: NdiOutput,
     ndi_offs: HashMap<LayerId, Offscreen>,
+    audience_look: (u8, bool, bool),
 }
 
 impl App {
@@ -108,6 +109,7 @@ impl App {
             ndi: None,
             ndi_out: NdiOutput::new(),
             ndi_offs: HashMap::new(),
+            audience_look: (15, false, false),            
         }
     }
 

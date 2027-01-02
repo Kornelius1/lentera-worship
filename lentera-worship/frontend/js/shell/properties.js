@@ -52,10 +52,6 @@ function fillFields() {
   if (!l) return;
   $("p-opacity").value = l.opacity;
   $("p-opacity-v").textContent = Math.round(l.opacity * 100) + "%";
-  $("p-build").value = l.build_in?.effect || "";
-  $("p-build-delay").value = String((l.build_in?.delay || 0) / 1000);
-  $("p-build-click").checked = !!l.build_in?.click;
-  // $("p-rotation").value = round(l.rotation || 0);
   const row = $("p-thumb-row");
   if (row) {
     row.hidden = l.kind !== "video";
@@ -142,9 +138,6 @@ export function initProperties() {
       layers: s.layers,
     });
   };
-  $("p-build").addEventListener("change", applyBuild);
-  $("p-build-delay").addEventListener("change", applyBuild);
-  $("p-build-click").addEventListener("change", applyBuild);  
 
   bind("p-opacity", (l, v) => {
     l.opacity = clamp(v, 0, 1);

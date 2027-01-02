@@ -23,6 +23,7 @@ mod imp {
             LayerId::Foreground => "Foreground",
             LayerId::Message => "Message",
             LayerId::Props => "Props",
+            LayerId::Look(_) => "Look",
         }
     }
 
@@ -102,7 +103,7 @@ mod imp {
                     }
                 }
             }
-            let opaque = matches!(id, LayerId::Background | LayerId::Combined);
+            let opaque = id.mask().has(crate::scene::LayerMask::BACKGROUND);
             let data: &[u8] = if rb.bgr && !opaque {
                 &rb.rgba
             } else {

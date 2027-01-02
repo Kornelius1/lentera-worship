@@ -4,10 +4,12 @@ import { advance, showSlide, toggleBlank } from "../sorter/fg-slides.js";
 import { importFile } from "../sorter/fg-slides-import.js";
 import { closeMenus } from "./menu.js";
 import { openBible } from "../bible/bible.js";
+import { initLooks } from "./looks.js";
 
 export function initToolbar() {
   $("tb-bible").addEventListener("click", openBible);
   $("tb-blank").addEventListener("click", toggleBlank);
+  initLooks();
 }
 
 export function initShortcuts() {

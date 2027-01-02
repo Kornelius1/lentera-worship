@@ -19,6 +19,7 @@ import { renderOverlay, renderPreview, updateGeometry } from "./canvas.js";
 import { push } from "./history.js";
 import { round } from "../core/utils.js";
 import { styleBar, hasStyle } from "./stylesync.js";
+import { renderBuild } from "./build-tab.js";
 
 const closedSecs = new Set(); // bagian yang sedang dilipat; diingat antar render
 
@@ -361,6 +362,7 @@ function fieldRow(f, l) {
 
 let lastLayer = null;
 export function renderFields() {
+  renderBuild();
   const box = q(".ed-fields");
   const l = L()[ed.sel];
   const a = document.activeElement;

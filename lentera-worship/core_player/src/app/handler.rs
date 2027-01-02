@@ -12,6 +12,7 @@ use winit::window::{Window, WindowId};
 use crate::renderer::Gpu;
 use crate::scene::LayerMask;
 
+use super::outputs::compose;
 use super::screens::{force_popup, monitors_json, sel_of, Screen, ScreenWin};
 use super::{App, Command, AUDIENCE};
 
@@ -120,7 +121,15 @@ impl ApplicationHandler<Command> for App {
                 let size = sw.window.inner_size();
                 let (w, h) = (size.width.max(1), size.height.max(1));
                 scene.prepare(gpu, w, h);
-                let (items, scissor) = scene.build_items(w, h);
+                let (items, scissor) = if key == AUDIENCE {
+                    let (bits, instant, lower) = self.audience_look;
+                    compose(&self.scenes, w, h, LayerMask::from_bits(bits), instant, lower)
+                } else {
+                    let Some(scene) = self.scenes.get(&key) else {
+                        return;
+                    };
+                    scene.build_items(w, h)
+                };
                 match gpu.render(&sw.target, scissor, &items) {
                     Ok(()) => {
                         self.win_n += 1;

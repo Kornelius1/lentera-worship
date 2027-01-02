@@ -7,6 +7,7 @@ pub enum LayerId {
     Foreground,
     Message,
     Props,
+    Look(u8),
 }
 
 impl LayerId {
@@ -17,7 +18,11 @@ impl LayerId {
             "foreground" => Some(LayerId::Foreground),
             "message" => Some(LayerId::Message),
             "props" => Some(LayerId::Props),
-            _ => None,
+            _ => s
+                .strip_prefix("look-")
+                .and_then(|n| n.parse::<u8>().ok())
+                .filter(|n| (1..=15).contains(n))
+                .map(LayerId::Look),
         }
     }
 
@@ -29,6 +34,7 @@ impl LayerId {
             LayerId::Foreground => M::FOREGROUND,
             LayerId::Message => M::MESSAGE,
             LayerId::Props => M::PROPS,
+            LayerId::Look(bits) => M::from_bits(bits),            
         }
     }
 
@@ -40,6 +46,7 @@ impl LayerId {
             LayerId::Foreground => "Foreground",
             LayerId::Message => "Message",
             LayerId::Props => "Props",
+            LayerId::Look(_) => "Look",
         }
     }
 

@@ -20,6 +20,7 @@ import {
   closeHelp,
   helpOpen,
 } from "./shortcuts.js";
+import { initBuildTabs } from "./build-tab.js";
 
 let ro = null; // ResizeObserver kanvas
 
@@ -254,7 +255,7 @@ const SKELETON = `
       </div>
     </section>
     <aside class="ed-dock">
-      <section class="ed-panel ed-props"><div class="ed-ph">Properties</div><div class="ed-fields"></div></section>
+      <section class="ed-panel ed-props"><div class="ed-ph"><button class="ed-btn" data-pane="fields" aria-pressed="true">Properties</button><button class="ed-btn" data-pane="build" aria-pressed="false">Build</button></div><div class="ed-fields"></div><div class="ed-build" hidden></div></section>
       <section class="ed-panel ed-lay"><div class="ed-ph">Layers</div><div class="ed-list"></div></section>
     </aside>
   </div>`;
@@ -308,6 +309,7 @@ export function openEditor(i) {
   const root = el("div", "ed-root");
   root.tabIndex = -1;
   root.innerHTML = SKELETON;
+  initBuildTabs();
   ed.root = root;
 
   zone = "layers";

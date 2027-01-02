@@ -20,10 +20,19 @@ import {
   autosaveOn,
   setAutosave,
 } from "../core/file-session.js";
+import { openLooks, getLooks, getLiveLook, goLive } from "./looks.js";
+import { nativeIdentify } from "../stage/native-bridge.js";
 
 const win = window.__TAURI__.window.getCurrentWindow();
 
 const REPO = "https://github.com/Kornelius1/lentera-worship";
+
+function openScreens() {
+  openSettings();
+  window.dispatchEvent(
+    new CustomEvent("lw-settings-tab", { detail: "screens" }),
+  );
+}
 
 const openUrl = (url) => async () => {
   try {
@@ -244,18 +253,34 @@ const MENUS = [
     ],
   },
   {
+    label: "Screens",
+    get items() {
+      return [
+        { label: "Configure Screens…", key: "Ctrl+Alt+1", run: openScreens },
+        { label: "Edit Looks…", key: "Ctrl+Alt+2", run: () => openLooks() },
+        { sep: true },
+        {
+          label: `Live: ${getLiveLook() || "none"}`,
+          submenu: getLooks().map((look) => ({
+            label: look.name,
+            checked: () => look.name === getLiveLook(),
+            run: () =>
+              goLive(look).catch((e) => setStatus(`Look failed: ${e}`)),
+          })),
+        },
+        { sep: true },
+        {
+          label: "Audience window",
+          checked: pressed("tb-audience"),
+          run: press("tb-audience"),
+        },
+        { label: "Identify Screens", run: () => nativeIdentify() },
+      ];
+    },
+  },
+  {
     label: "Tools",
     items: [
-      {
-        label: "Screens…",
-        run: () => {
-          openSettings();
-          window.dispatchEvent(
-            new CustomEvent("lw-settings-tab", { detail: "screens" }),
-          );
-        },
-      },
-      { sep: true },
       { label: "Settings…", key: "Ctrl+,", run: () => openSettings() },
       {
         label: "Reset confirmation dialogs",
@@ -368,6 +393,11 @@ export function initMenu() {
   document.addEventListener("keydown", (e) => {
     if (!(e.ctrlKey || e.metaKey)) return;
     if (document.querySelector("dialog[open]")) return;
+    if (e.altKey && e.code === "Digit1") {
+      e.preventDefault();
+      openScreens();
+      return;
+    }
     const k = e.key.toLowerCase();
     if (k === "s") {
       e.preventDefault();

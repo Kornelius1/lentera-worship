@@ -27,6 +27,13 @@ impl LayerMask {
     pub fn has(self, other: Self) -> bool {
         self.0 & other.0 != 0
     }
+    pub fn from_bits(bits: u8) -> Self {
+        Self(bits & Self::ALL.0)
+    }
+
+    pub fn only(self, other: Self) -> Self {
+        Self(self.0 & other.0)
+    }    
 }
 
 pub(crate) struct RenderCtx<'a> {

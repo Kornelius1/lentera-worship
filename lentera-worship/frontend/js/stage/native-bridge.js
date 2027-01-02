@@ -508,3 +508,14 @@ export const getPropSlides = () => Object.values(state.props);
 export function nativeBuildStep() {
   return enqueue([out({ cmd: "build_step" })]);
 }
+
+export function nativeAudienceLook(cfg) {
+  return enqueue([
+    out({
+      cmd: "audience_look",
+      bits: cfg.bits,
+      instant: !!cfg.instant,
+      lower_third: !!cfg.lowerThird,
+    }),
+  ]);
+}

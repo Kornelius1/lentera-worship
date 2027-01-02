@@ -1,9 +1,10 @@
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
-use crate::renderer::Offscreen;
-use crate::scene::LayerMask;
+use crate::renderer::{Offscreen, DrawItem};
+use crate::scene::{LayerMask, Scene};
 use crate::spout::{scaled_size, LayerId};
+use crate::message::Clip;
 
 use super::{App, AUDIENCE, STREAM};
 
@@ -25,6 +26,27 @@ pub(super) struct SpoutCfg {
     pub(super) state: HashMap<LayerId, LayerStat>,
     pub(super) instant: bool,
     pub(super) lower_third: bool,
+}
+
+pub(super) fn compose<'a>(
+    scenes: &'a HashMap<String, Scene>,
+    w: u32,
+    h: u32,
+    mask: LayerMask,
+    instant: bool,
+    lower: bool,
+) -> (Vec<DrawItem<'a>>, Clip) {
+    let audience = scenes.get(AUDIENCE).expect("scene audience");
+    if !lower || !mask.has(LayerMask::FOREGROUND) {
+        return audience.build_items_output(w, h, mask, instant);
+    }
+    let stream = scenes.get(STREAM).expect("scene stream");
+    let (mut items, scissor) =
+        audience.build_items_output(w, h, mask.only(LayerMask::BACKGROUND), instant);
+    items.extend(stream.build_items_output(w, h, LayerMask::FOREGROUND, instant).0);
+    let above = LayerMask::from_bits(12);
+    items.extend(audience.build_items_output(w, h, mask.only(above), instant).0);
+    (items, scissor)
 }
 
 impl App {
@@ -80,20 +102,15 @@ impl App {
             }
             if stale {
                 let mut off = gpu.new_offscreen(w, h);
-                off.transparent = !matches!(id, LayerId::Background | LayerId::Combined);
+                off.transparent = !mask.has(LayerMask::BACKGROUND);
                 self.spout_offs.insert(id, off);
             }
             if mask.has(LayerMask::MESSAGE) {
                 scene!(self).prepare(gpu, w, h);
             }
             if let Some(off) = self.spout_offs.get_mut(&id) {
-                let key = if cfg.lower_third && id == LayerId::Foreground {
-                    STREAM
-                } else {
-                    AUDIENCE
-                };
-                let source = self.scenes.get(key).expect("scene output");
-                let (items, scissor) = source.build_items_output(w, h, mask, cfg.instant);
+                let (items, scissor) =
+                    compose(&self.scenes, w, h, mask, cfg.instant, cfg.lower_third);
                 gpu.offscreen_submit(off, scissor, &items);
                 st.last = Some(now);
             }
@@ -143,20 +160,15 @@ impl App {
             }
             if stale {
                 let mut off = gpu.new_offscreen(w, h);
-                off.transparent = !matches!(id, LayerId::Background | LayerId::Combined);
+                off.transparent = !mask.has(LayerMask::BACKGROUND);
                 self.ndi_offs.insert(id, off);
             }
             if mask.has(LayerMask::MESSAGE) {
                 scene!(self).prepare(gpu, w, h);
             }
             if let Some(off) = self.ndi_offs.get_mut(&id) {
-                let key = if cfg.lower_third && id == LayerId::Foreground {
-                    STREAM
-                } else {
-                    AUDIENCE
-                };
-                let source = self.scenes.get(key).expect("scene output");
-                let (items, scissor) = source.build_items_output(w, h, mask, cfg.instant);
+                let (items, scissor) =
+                    compose(&self.scenes, w, h, mask, cfg.instant, cfg.lower_third);
                 gpu.offscreen_submit(off, scissor, &items);
                 st.last = Some(now);
             }

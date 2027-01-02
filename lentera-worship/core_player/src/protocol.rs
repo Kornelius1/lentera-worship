@@ -214,6 +214,11 @@ pub enum Cmd {
         #[serde(default)]
         screen: Option<String>,
     },    
+    AudienceLook {
+        bits: u8,
+        instant: bool,
+        lower_third: bool,
+    },    
 }
 
 fn yes() -> bool {
